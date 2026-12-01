@@ -12,6 +12,7 @@ use std::process::{Command, Output};
 
 const BIN: &str = env!("CARGO_BIN_EXE_loci");
 const FORMAT2: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/format2");
+const CHECK: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/check");
 const LAYOUTS: [&str; 3] = ["rooms-dir", "palace-subdir", "rooms-at-root"];
 
 struct Scratch {
@@ -446,6 +447,60 @@ fn a_same_name_clash_across_rooms_shows_only_under_the_workfolder_scope() {
         groups_of(&json(&wide), SAME_NAME),
         [["rooms/general/vendor.md:1", "rooms/work/CLAUDE.md:3"]]
     );
+}
+
+/// An anchor is measured by what it says, never by when it was saved. In the planted workfolder a
+/// stamp bump, a frontmatter bump and fresh modification times (the copy gives every file one)
+/// leave the finding; one dated line about what is true now clears it. With no handover dated in
+/// its name there is nothing to measure against, and each anchor says so.
+#[test]
+fn a_stale_anchor_clears_only_on_a_dated_line_that_says_something() {
+    let s = Scratch::new("anchor");
+    let root = s.base.join("planted");
+    copy_tree(&Path::new(CHECK).join("anchor.stale/planted"), &root);
+    let at = || {
+        let o = s.check(&root, &["--json", "--as-of", "2026-11-24"]);
+        assert_eq!(code(&o), 0, "a warn exits 0: {}", stderr(&o));
+        json(&o)
+    };
+    assert_eq!(
+        pointed_at(&at(), "anchor.stale"),
+        ["focus.md:11", "rooms/work/state.md:1"]
+    );
+    let focus = root.join("focus.md");
+    let text = fs::read_to_string(&focus).unwrap();
+    let bumped = text.replace("2026-11-20", "2026-11-24");
+    assert_ne!(
+        bumped, text,
+        "the stamp and the frontmatter carry a date to bump"
+    );
+    fs::write(&focus, &bumped).unwrap();
+    assert_eq!(
+        pointed_at(&at(), "anchor.stale"),
+        ["focus.md:11", "rooms/work/state.md:1"],
+        "a stamp is not an input"
+    );
+    fs::write(
+        &focus,
+        format!("{text}- 2026-11-23: the old edge box was retired for good.\n"),
+    )
+    .unwrap();
+    assert_eq!(pointed_at(&at(), "anchor.stale"), ["rooms/work/state.md:1"]);
+    fs::rename(
+        root.join("handovers/HANDOVER-2026-11-20.md"),
+        root.join("handovers/HANDOVER-latest.md"),
+    )
+    .unwrap();
+    fs::remove_file(root.join("handovers/HANDOVER-2026-11-18.md")).unwrap();
+    let v = at();
+    assert_eq!(
+        pointed_at(&v, "anchor.stale"),
+        ["focus.md:1", "rooms/work/state.md:1"]
+    );
+    for f in v["findings"].as_array().unwrap() {
+        let m = f["message"].as_str().unwrap();
+        assert!(m.contains("no handover has a date in its file name"), "{m}");
+    }
 }
 
 #[test]

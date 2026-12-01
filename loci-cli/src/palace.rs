@@ -253,7 +253,7 @@ fn walk_for_slug(dir: &Path, slug_lc: &str, hits: &mut Vec<PathBuf>) {
 /// case. `handover-template.md`, `template-handover.md` and `HANDOVER_TEMPLATE.md` count;
 /// `contemplate.md` does not, because it only contains the letters, and neither do
 /// `HandoverTemplate.md` (no separator) or `template2.md` (a digit glued on).
-fn says_template(name: &str) -> bool {
+pub(crate) fn says_template(name: &str) -> bool {
     name.split(['-', '_', '.', ' '])
         .any(|w| w.eq_ignore_ascii_case("template") || w.eq_ignore_ascii_case("templates"))
 }
