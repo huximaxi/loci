@@ -17,3 +17,4 @@ serde_json = "1"
 dirs = "5"
 toml = "0.8"
 loci-wal = { path = "../loci-wal" }
+unicode-normalization = "0.1"

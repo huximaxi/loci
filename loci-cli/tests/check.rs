@@ -579,6 +579,35 @@ fn a_stale_anchor_clears_only_on_a_dated_line_that_says_something() {
     }
 }
 
+/// One name in two Unicode forms is one name: `Café` precomposed (U+00E9) and decomposed (`e` +
+/// U+0301) with different facts are a clash; with one fact (also in two forms) they are not.
+#[test]
+fn a_name_in_two_unicode_forms_is_one_name() {
+    let s = Scratch::new("same-name-nfc");
+    let root = s.copy("rooms-dir");
+    let crystal = |name: &str, fact: &str| {
+        format!("---\ntype: crystal\ntier: \"◈\"\noccurred: 2026-11-20\n---\n# {name}\n{fact}\n")
+    };
+    let a = root.join("rooms/work/cafe-a.md");
+    let b = root.join("rooms/work/cafe-b.md");
+    fs::write(&a, crystal("Caf\u{e9}", "Beans from Lisbon")).unwrap();
+    fs::write(&b, crystal("Cafe\u{301}", "Beans from Porto")).unwrap();
+    let o = s.check(&root, &["--json", "--as-of", "2026-11-24"]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    assert_eq!(
+        groups_of(&json(&o), SAME_NAME),
+        [["rooms/work/cafe-a.md:1", "rooms/work/cafe-b.md:1"]]
+    );
+
+    fs::write(&a, crystal("Caf\u{e9}", "Beans from Lou\u{e9}")).unwrap();
+    fs::write(&b, crystal("Cafe\u{301}", "Beans from Loue\u{301}")).unwrap();
+    let o = s.check(&root, &["--json", "--as-of", "2026-11-24"]);
+    assert!(
+        groups_of(&json(&o), SAME_NAME).is_empty(),
+        "one fact in two forms is a duplicate, not a clash"
+    );
+}
+
 #[test]
 fn bad_input_is_exit_3_and_a_missing_workfolder_is_exit_2_with_empty_stdout() {
     let s = Scratch::new("errors");

@@ -345,6 +345,43 @@ fn same_name_unresolved_counts_a_name_two_crystals_share() {
     assert!(text.contains("same_name_unresolved: 2"), "{text}");
 }
 
+/// `Café` precomposed (U+00E9) and decomposed (`e` + U+0301, as macOS file names and pastes give
+/// it) is one name: counted together, and a `superseded_by` in one form finds the other.
+#[test]
+fn a_name_in_two_unicode_forms_is_one_name() {
+    const NFC: &str = "Caf\u{e9}";
+    const NFD: &str = "Cafe\u{301}";
+    let s = Scratch::new("a_nfc");
+    let root = s.copy(&fixture("rooms-dir"), "wf");
+    let file = |name: &str, extra: &str, body: &str| {
+        format!("---\ntype: crystal\ntier: contextual\n{extra}---\n# {name}\n\n{body}\n")
+    };
+    fs::write(
+        root.join("rooms/work/cafe-a.md"),
+        file(NFC, "", "Beans from Lisbon."),
+    )
+    .unwrap();
+    let older = root.join("rooms/work/cafe-b.md");
+    fs::write(&older, file(NFD, "", "Beans from Porto.")).unwrap();
+    let v = s.recall(&root, "beans", &[]);
+    assert_eq!(results(&v).len(), 2, "{v}");
+    for r in results(&v) {
+        assert_eq!(r["same_name_unresolved"], 2, "{r}");
+    }
+
+    // Pointer typed in the decomposed form, the newer crystal named in the precomposed one.
+    fs::write(
+        &older,
+        file(NFD, &format!("superseded_by: {NFD}\n"), "Beans from Porto."),
+    )
+    .unwrap();
+    let v = s.recall(&root, "porto", &[]);
+    let r = &results(&v)[0];
+    assert_eq!(r["path"], "rooms/work/cafe-b.md", "{r}");
+    assert_eq!(r["state"], "superseded");
+    assert_eq!(r["superseded_by_found"], true, "{r}");
+}
+
 // ── setup b: how the root is found ─────────────────────────────────────────
 
 #[test]

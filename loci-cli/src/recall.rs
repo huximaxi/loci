@@ -23,6 +23,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
+use unicode_normalization::UnicodeNormalization;
 
 pub const TOKENIZER: &str = "unicode-alnum-v1";
 pub const SCORING: &str = "bm25(k1=1.2,b=0.75)";
@@ -863,12 +864,22 @@ pub(crate) fn is_due(c: &Crystal, as_of: &str) -> bool {
 }
 
 /// A name as two crystals are compared by it: lower case, whitespace runs folded to one space,
-/// trimmed. `loci check`'s same-name rule groups by it too.
+/// trimmed, in Unicode NFC. `loci check`'s same-name rule groups by it too.
+///
+/// NFC, not NFKC: a precomposed `é` and `e` + U+0301 are the same text in two byte forms (macOS
+/// file names and pastes often give the second), so they are one name. NFKC would also merge text
+/// that looks different (`ﬁ` and `fi`, `H₂O` and `H2O`), which is a call about meaning this
+/// comparison does not make. Decomposed first so lowering sees base letters and marks apart,
+/// recomposed last so the result is one form whatever came in.
 pub(crate) fn norm_name(s: &str) -> String {
-    s.to_lowercase()
+    s.nfd()
+        .collect::<String>()
+        .to_lowercase()
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
+        .nfc()
+        .collect()
 }
 
 #[derive(Serialize)]
