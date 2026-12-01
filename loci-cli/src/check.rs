@@ -148,6 +148,12 @@ pub const RULES: &[Rule] = &[
         summary: "two or more unresolved crystals with one name and different facts, per room (--scope workfolder compares across rooms); no date is an input",
         check: same_name,
     },
+    Rule {
+        id: "anchor.stale",
+        severity: Severity::Warn,
+        summary: "an anchor (type: anchor) whose newest dated line is more than 7 days older than the latest handover, dated by its file name",
+        check: anchor_stale,
+    },
 ];
 
 // ── rules ────────────────────────────────────────────────────────────────
@@ -300,6 +306,274 @@ fn newest_hint(members: &[&format2::Crystal]) -> String {
         (Some((d, c)), None) => format!("Likely newest: {}:{} ({d}).", c.file, c.line),
         _ => format!("No date tells them apart: more than one is dated {latest}."),
     }
+}
+
+/// How many days an anchor's newest dated line may be older than the latest handover before
+/// [`anchor_stale`] flags it. The day count is the handover's date minus the line's.
+const ANCHOR_LAG_DAYS: i64 = 7;
+
+/// A dated line counts toward an anchor's freshness only when it has at least this many words
+/// besides its dates. Fewer is a stamp (`Last updated: 2026-11-30`): it says when the file was
+/// touched, not what is true.
+const STAMP_WORDS: usize = 3;
+
+/// Every real `YYYY-MM-DD` in `s` that is not part of a longer run of digits, in order.
+fn dates_in(s: &str) -> Vec<&str> {
+    let b = s.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i + 10 <= b.len() {
+        let alone = (i == 0 || !b[i - 1].is_ascii_digit())
+            && (i + 10 == b.len() || !b[i + 10].is_ascii_digit());
+        if alone
+            && s.is_char_boundary(i)
+            && s.is_char_boundary(i + 10)
+            && format2::real_date(&s[i..i + 10])
+        {
+            out.push(&s[i..i + 10]);
+            i += 10;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+/// The dates of `line` that stand on their own, in order: not glued to a letter or to `-`, `_`,
+/// `/` or `.` on either side, so a date in a link target, a path or a file name
+/// (`HANDOVER-2026-11-30.md`, `/2026-11-30-release`) is not a date the line states. A `.` right
+/// after the date counts as glue only when a letter or a digit follows it (`.md`), never at the end
+/// of a sentence.
+fn standing_dates(line: &str) -> Vec<&str> {
+    let glue = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '/' | '.');
+    dates_in(line)
+        .into_iter()
+        .filter(|d| {
+            let at = d.as_ptr() as usize - line.as_ptr() as usize;
+            let before = line[..at].chars().next_back();
+            let mut after = line[at + d.len()..].chars();
+            let next = after.next();
+            let glued_after = match next {
+                Some('.') => after.next().is_some_and(char::is_alphanumeric),
+                Some(c) => glue(c),
+                None => false,
+            };
+            !before.is_some_and(glue) && !glued_after
+        })
+        .collect()
+}
+
+/// Days since 1970-01-01 of a real `YYYY-MM-DD`.
+fn day_number(d: &str) -> i64 {
+    let n = |r: std::ops::Range<usize>| d[r].parse::<i64>().unwrap_or(0);
+    tokens::days_from_civil(n(0..4), n(5..7), n(8..10))
+}
+
+/// How many words a line has besides its dates. A word is a run without spaces that holds a
+/// letter or a digit once its dates are taken out, so `2026-11-30:` is not one.
+fn words_besides_dates(line: &str) -> usize {
+    line.split_whitespace()
+        .filter(|w| {
+            let mut rest = w.to_string();
+            for d in dates_in(w) {
+                rest = rest.replacen(d, "", 1);
+            }
+            rest.chars().any(char::is_alphanumeric)
+        })
+        .count()
+}
+
+/// A root-relative path that names a template: the word "template" in its file name, or a
+/// `templates/` directory on the way to it (any case). Neither a handover nor an anchor.
+fn templated(rel: &str) -> bool {
+    let mut parts: Vec<&str> = rel.split('/').collect();
+    let name = parts.pop().unwrap_or("");
+    crate::palace::says_template(name) || parts.iter().any(|d| d.eq_ignore_ascii_case("templates"))
+}
+
+/// The `.md` files under the workfolder root a rule may read beside the crystals, root-relative and
+/// sorted: hidden files and directories, `node_modules`, `target`, `cron` and templates are left out.
+fn side_files(ctx: &Ctx) -> Vec<(PathBuf, String)> {
+    let root = &ctx.palace.root;
+    let mut files = Vec::new();
+    format2::md_files(root, &mut files);
+    let mut out: Vec<(PathBuf, String)> = files
+        .into_iter()
+        .map(|f| {
+            let rel = format2::rel(root, &f);
+            (f, rel)
+        })
+        .filter(|(_, rel)| {
+            let name = rel.rsplit('/').next().unwrap_or("");
+            !name.starts_with('.') && !templated(rel)
+        })
+        .collect();
+    out.sort_by(|a, b| a.1.cmp(&b.1));
+    out
+}
+
+/// The latest handover by the date in its file name: (date, root-relative path). A handover is an
+/// `.md` file with HANDOVER in its name (any case) or one directly in a `handovers/` directory,
+/// and its date is the newest real date in its name, never the time the file was last touched:
+/// a checkout, a copy or a bulk edit moves that. A name with no date, or only dates after
+/// `--as-of`, gives no handover. Two on the same date resolve to the smaller path.
+fn latest_dated_handover(ctx: &Ctx, files: &[(PathBuf, String)]) -> Option<(String, String)> {
+    let mut best: Option<(String, String)> = None;
+    for (_, rel) in files {
+        let mut parts: Vec<&str> = rel.split('/').collect();
+        let name = parts.pop().unwrap_or("");
+        let is_handover = name.to_uppercase().contains("HANDOVER")
+            || parts
+                .last()
+                .is_some_and(|d| d.eq_ignore_ascii_case("handovers"));
+        if !is_handover {
+            continue;
+        }
+        let Some(d) = dates_in(name).into_iter().filter(|d| *d <= ctx.as_of).max() else {
+            continue;
+        };
+        if best
+            .as_ref()
+            .is_none_or(|(bd, bp)| d > bd.as_str() || (d == bd && rel < bp))
+        {
+            best = Some((d.to_string(), rel.clone()));
+        }
+    }
+    best
+}
+
+/// Where an anchor's body starts (a 0-based line index), or `None` when the file is not an anchor.
+/// An anchor opens with frontmatter (`---` on the first line, closed by `---`) holding
+/// `type: anchor`, key and value in any case.
+fn anchor_body(text: &str) -> Option<usize> {
+    let mut lines = text.lines();
+    if lines.next()?.trim_end() != "---" {
+        return None;
+    }
+    let mut anchor = false;
+    for (i, line) in lines.enumerate() {
+        if line.trim_end() == "---" {
+            return anchor.then_some(i + 2);
+        }
+        if let Some((k, v)) = line.split_once(':') {
+            let v = v.trim().trim_matches(|c| c == '"' || c == '\'');
+            if k.trim().eq_ignore_ascii_case("type") && v.eq_ignore_ascii_case("anchor") {
+                anchor = true;
+            }
+        }
+    }
+    None
+}
+
+/// The newest date on a body line that says something, and that line (1-based): a date that
+/// stands on its own ([`standing_dates`]), outside fenced code, on a line with at least
+/// [`STAMP_WORDS`] words besides its dates, and not after `as_of` (a later date is a plan, not a
+/// record). Fences open and close as the crystal reader's do. The first line wins a tie.
+fn newest_dated_line(text: &str, body: usize, as_of: &str) -> Option<(String, usize)> {
+    let mut fence: Option<&str> = None;
+    let mut best: Option<(String, usize)> = None;
+    for (ix, line) in text.lines().enumerate().skip(body) {
+        let t = line.trim_start();
+        if let Some(f) = fence {
+            if t.starts_with(f) {
+                fence = None;
+            }
+            continue;
+        }
+        if t.starts_with("```") {
+            fence = Some("```");
+            continue;
+        }
+        if t.starts_with("~~~") {
+            fence = Some("~~~");
+            continue;
+        }
+        if words_besides_dates(line) < STAMP_WORDS {
+            continue;
+        }
+        if let Some(d) = standing_dates(line)
+            .into_iter()
+            .filter(|d| *d <= as_of)
+            .max()
+        {
+            if best.as_ref().is_none_or(|(b, _)| d > b.as_str()) {
+                best = Some((d.to_string(), ix + 1));
+            }
+        }
+    }
+    best
+}
+
+/// An anchor that lags the latest handover. An anchor is a file that keeps the current state of
+/// something and says so with `type: anchor` in its frontmatter; the latest handover is dated by
+/// its file name. The anchor is measured by its newest dated line that says something (see
+/// [`newest_dated_line`]): the frontmatter, fenced code and stamps are never inputs, so a touch
+/// or a stamp bump cannot clear the finding, only a dated line about what is true now. It warns
+/// when that line is more than [`ANCHOR_LAG_DAYS`] older than the handover, when the anchor has
+/// no such line, and when no handover has a date in its name to measure against. A `warn`: an old
+/// anchor may still be right.
+fn anchor_stale(ctx: &Ctx) -> Vec<Hit> {
+    let files = side_files(ctx);
+    let handover = latest_dated_handover(ctx, &files);
+    let mut hits = Vec::new();
+    for (path, rel) in &files {
+        let Some((text, _)) = format2::read_capped(path, format2::CONTAINER_CAP) else {
+            continue;
+        };
+        let Some(body) = anchor_body(&text) else {
+            continue;
+        };
+        let here = Location {
+            path: rel.clone(),
+            line: 1,
+        };
+        let Some((hd, hp)) = &handover else {
+            hits.push(Hit {
+                message: "This anchor has nothing to be measured against: no handover has a \
+                          date in its file name. Name handovers by their date \
+                          (HANDOVER-2026-11-30.md)."
+                    .to_string(),
+                locations: vec![here],
+            });
+            continue;
+        };
+        let there = Location {
+            path: hp.clone(),
+            line: 1,
+        };
+        match newest_dated_line(&text, body, ctx.as_of) {
+            None => hits.push(Hit {
+                message: format!(
+                    "This anchor has no dated line that says something, so nothing shows it is \
+                     current (the latest handover is {hd}). Dates in the frontmatter, in fenced \
+                     code, after {} or on a line of fewer than {STAMP_WORDS} other words (a \
+                     stamp) do not count. Add a dated line for what is true now.",
+                    ctx.as_of
+                ),
+                locations: vec![here, there],
+            }),
+            Some((d, line)) => {
+                let lag = day_number(hd) - day_number(&d);
+                if lag > ANCHOR_LAG_DAYS {
+                    hits.push(Hit {
+                        message: format!(
+                            "This anchor's newest dated line is {d}, {lag} days before the latest \
+                             handover ({hd}). Add a dated line for what is true now, or drop \
+                             type: anchor if the file no longer keeps state."
+                        ),
+                        locations: vec![
+                            Location {
+                                path: rel.clone(),
+                                line,
+                            },
+                            there,
+                        ],
+                    });
+                }
+            }
+        }
+    }
+    hits
 }
 
 // ── engine ───────────────────────────────────────────────────────────────
@@ -1585,5 +1859,124 @@ mod tests {
         );
         assert!(bad.is_err(), "a date that is not real is bad input");
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_date_is_a_real_day_standing_alone_and_a_word_is_more_than_a_date() {
+        assert_eq!(
+            dates_in("- 2026-11-12: moved (was 2026-02-30, 12026-11-120, 2026-11-1)"),
+            ["2026-11-12"]
+        );
+        assert_eq!(
+            dates_in("2026-11-12/2026-11-13"),
+            ["2026-11-12", "2026-11-13"]
+        );
+        assert_eq!(
+            standing_dates(
+                "2026-11-01 see HANDOVER-2026-11-02.md, x/2026-11-03-y, \
+                 [2026-11-04](u) on 2026-11-05. 2026-11-06_a 2026-11-07.md"
+            ),
+            ["2026-11-01", "2026-11-04", "2026-11-05"]
+        );
+        assert_eq!(words_besides_dates("Last updated: 2026-11-30"), 2);
+        assert_eq!(
+            words_besides_dates("- 2026-11-30: (2026-11-29) router moved"),
+            2
+        );
+        assert_eq!(words_besides_dates("- 2026-11-30: the router moved"), 3);
+        assert_eq!(day_number("2026-03-01") - day_number("2026-02-28"), 1);
+        assert_eq!(day_number("2024-03-01") - day_number("2024-02-28"), 2);
+    }
+
+    #[test]
+    fn an_anchor_says_so_in_closed_frontmatter_and_its_body_starts_after_it() {
+        assert_eq!(anchor_body("---\ntype: anchor\n---\nbody\n"), Some(3));
+        assert_eq!(anchor_body("---\nTYPE: \"Anchor\"\nx: y\n---\n"), Some(4));
+        assert_eq!(anchor_body("---\ntype: anchor\n"), None, "never closed");
+        assert_eq!(anchor_body("---\ntype: crystal\n---\n"), None);
+        assert_eq!(
+            anchor_body("\n---\ntype: anchor\n---\n"),
+            None,
+            "not on line 1"
+        );
+        assert_eq!(anchor_body("type: anchor\n"), None);
+    }
+
+    #[test]
+    fn the_newest_dated_line_skips_fences_stamps_and_plans_and_keeps_the_first_of_a_tie() {
+        let text = "---\ntype: anchor\n---\n\
+                    - 2026-11-10 the router moved here\n\
+                    - 2026-11-10 the room moved too\n\
+                    ~~~\n2026-11-20 inside a fence here\n~~~\n\
+                    Updated: 2026-11-21\n\
+                    - 2026-11-25 the plan for later\n";
+        assert_eq!(
+            newest_dated_line(text, 3, "2026-11-24"),
+            Some(("2026-11-10".to_string(), 4))
+        );
+        assert_eq!(
+            newest_dated_line(text, 3, "2026-11-25"),
+            Some(("2026-11-25".to_string(), 10))
+        );
+        assert_eq!(newest_dated_line(text, 3, "2026-11-09"), None);
+    }
+
+    #[test]
+    fn the_latest_handover_is_dated_by_its_name_up_to_the_as_of_day() {
+        let root = scratch("handover-by-name");
+        workfolder(&root, "# root\n");
+        for f in [
+            "handovers/HANDOVER-2026-11-20.md",
+            "a/HANDOVER-2026-11-20.md",
+            "handovers/HANDOVER-2026-11-30.md",
+            "handovers/handover-template-2026-11-22.md",
+            "templates/HANDOVER-2026-11-23.md",
+            "handovers/undated.md",
+            "notes/2026-11-24-diary.md",
+            "handovers/.HANDOVER-2026-11-24.md",
+            "handovers/week-2026-11-21.md",
+        ] {
+            let p = root.join(f);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(&p, "# h\n").unwrap();
+        }
+        let p = crate::palace::validate(&root).unwrap();
+        let reading = format2::read_palace(&p);
+        let ctx = Ctx {
+            palace: &p,
+            reading: &reading,
+            scope: Scope::Room,
+            as_of: "2026-11-24",
+        };
+        let files = side_files(&ctx);
+        // In a `handovers/` directory a name needs no HANDOVER.
+        assert_eq!(
+            latest_dated_handover(&ctx, &files),
+            Some((
+                "2026-11-21".to_string(),
+                "handovers/week-2026-11-21.md".to_string()
+            ))
+        );
+        // Two on one date: the smaller path.
+        let ctx = Ctx {
+            as_of: "2026-11-20",
+            ..ctx
+        };
+        assert_eq!(
+            latest_dated_handover(&ctx, &files),
+            Some((
+                "2026-11-20".to_string(),
+                "a/HANDOVER-2026-11-20.md".to_string()
+            ))
+        );
+        let ctx = Ctx {
+            as_of: "2026-11-30",
+            ..ctx
+        };
+        assert_eq!(
+            latest_dated_handover(&ctx, &files).map(|h| h.0),
+            Some("2026-11-30".to_string())
+        );
+        let _ = fs::remove_dir_all(&root);
     }
 }

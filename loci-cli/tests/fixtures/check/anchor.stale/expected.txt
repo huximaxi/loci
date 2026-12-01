@@ -1,0 +1,6 @@
+# At 2026-11-24 the latest handover is 2026-11-20 (by its name). focus.md's newest line that
+# counts is 2026-11-12 (8 days before): its frontmatter, stamp, fence, plan and
+# file-name dates do not count.
+# state.md has only a stamp, so no line counts.
+focus.md:10
+rooms/work/state.md:1

@@ -138,7 +138,10 @@ flagged), located at the crystal's first line. `legacy.bullet` (`warn`), a glyph
 unresolved crystals (no `retired`, not struck, no `superseded_by`) sharing a name and differing in
 fact, both compared lower-cased with whitespace folded, grouped per room under `--scope room` and
 across rooms under `--scope workfolder`; one finding per group, located at each member's first line
-in path and line order. No date is an input.
+in path and line order. No date is an input. `anchor.stale` (`warn`), an anchor (`type: anchor`)
+whose newest dated line is more than 7 days older than the latest handover by the date in its file
+name, or that has no dated line, or when no handover is dated; located at the anchor's line (line 1
+when it has none), then the handover's first line (`templates/format-2.md`, Anchors and handovers).
 Frozen from 2.0: the keys listed above, at every level, and every released rule id. Additive: new
 keys, new rules, new flags and new `severity` values.
 

@@ -33,6 +33,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   deleting one, or making the facts equal does. The message names the likely newest from
   `occurred` or `mentioned` when a date tells them apart. Nameless crystals (`◈ : fact` included)
   are not grouped.
+- `loci check` rule `anchor.stale` (`warn`): an anchor (a file with `type: anchor` in its
+  frontmatter) whose newest dated line is more than 7 days older than the latest handover. The
+  handover is dated by the date in its file name, never by when it was saved, and the anchor by
+  the newest date on a body line of at least three other words: frontmatter, fenced code, stamps
+  (`Last updated: 2026-11-30`), dates inside a link, path or file name and dates after `--as-of`
+  never count, so a touch or a stamp bump
+  cannot clear it. It also flags an anchor with no such line, and every anchor when no handover
+  has a date in its name. The convention is in `templates/format-2.md`.
 - `loci recall <query>` (experimental): ask your files a question with no model and no network. BM25
   over a workfolder or any folder of notes, each hit a `path:line` with its crystal state (current,
   due, superseded, retired, or not a crystal). Reads one root, follows no symlink, skips hidden

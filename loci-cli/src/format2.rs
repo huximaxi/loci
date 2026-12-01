@@ -454,14 +454,14 @@ fn skipped(name: &str) -> bool {
 
 /// A container file may hold many crystal lines; a file crystal needs only its frontmatter and
 /// first paragraph. Neither is read past these caps, so a huge file cannot stall a count.
-const CONTAINER_CAP: u64 = 8 * 1024 * 1024;
+pub(crate) const CONTAINER_CAP: u64 = 8 * 1024 * 1024;
 const FILE_CAP: u64 = 64 * 1024;
 
 /// Read at most `cap` bytes of a regular file as text, and say whether the file was longer than
 /// that. A leading BOM is dropped and bytes that are not UTF-8 read as U+FFFD. `None` when the path
 /// is not a regular file or cannot be opened. The kind is checked before the open, so a FIFO is
 /// never opened (an open on one blocks until something writes to it).
-fn read_capped(path: &Path, cap: u64) -> Option<(String, bool)> {
+pub(crate) fn read_capped(path: &Path, cap: u64) -> Option<(String, bool)> {
     use std::io::Read;
     if !fs::metadata(path).ok()?.is_file() {
         return None;
@@ -551,7 +551,7 @@ pub struct NoteAt {
     pub line: usize,
 }
 
-fn rel(root: &Path, p: &Path) -> String {
+pub(crate) fn rel(root: &Path, p: &Path) -> String {
     p.strip_prefix(root)
         .unwrap_or(p)
         .components()

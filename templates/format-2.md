@@ -103,6 +103,28 @@ Frontmatter keys and `type` values are matched without regard to case. Line keys
 
 Nothing legacy is rewritten for you. You can move a line to the current form whenever you touch it.
 
+## Anchors and handovers
+
+A **handover** is an `.md` file with `HANDOVER` in its name (any case), or one that sits directly in a `handovers/` directory. Its date is the newest real date in its **file name** (`HANDOVER-2026-11-30.md`), never the time the file was last saved: a copy, a checkout or a bulk edit moves that, and a handover's date should not move with it. A file with the word `template` in its name, or under a `templates/` directory, is not a handover, and a date in a name that is later than today (or `--as-of`) is not counted. Hidden files and the `node_modules`, `target` and `cron` directories are not read, for handovers or for anchors.
+
+An **anchor** is a file that keeps the current state of something (what is in focus, who owns what) and says so in its frontmatter:
+
+```
+---
+type: anchor
+---
+```
+
+An anchor is as fresh as the newest date on a line of its body that says something. These never count:
+
+- the frontmatter (a `last_updated:` there says when the file was saved, not what is true);
+- fenced code;
+- a line with fewer than three words besides its dates: `Last updated: 2026-11-30` is a stamp, `- 2026-11-30: the router moved to the new box` counts;
+- a date after today (or `--as-of`): that is a plan, not a record;
+- a date that does not stand on its own: one inside a link target, a path or a file name (`HANDOVER-2026-11-30.md`, `/2026-11-30-release`) says where something is, not what is true.
+
+Old dated lines stay as they are; they are the history. To show an anchor is current, add a dated line about what is true now. `loci check` (rule `anchor.stale`) warns about an anchor whose newest such line is more than 7 days older than the latest handover, about an anchor with no such line, and about every anchor when no handover has a date in its name.
+
 ## Forward compatibility
 
 Readers ignore keys and `type` values they do not know.
