@@ -6,10 +6,12 @@
 //! that was replaced never ranks above the one that replaced it, and a cite (`path:line`) that
 //! `verify-cite` will accept. Experimental: the JSON is not frozen.
 //!
-//! The tokenizer is `unicode-alnum-v1`: Unicode lowercase, maximal runs of alphanumeric
+//! The tokenizer is `unicode-alnum-v2`: Unicode lowercase in canonical form (NFC, so `é` typed
+//! precomposed and `e` + combining accent are one letter), maximal runs of alphanumeric
 //! characters, and a dotted or hyphenated compound (`2.5.0`, `well-known`) also yields itself
-//! next to its parts. No stemming, no stopwords, no diacritic folding, no script segmentation.
-//! Any change to that rule bumps the id, so a result can be reproduced elsewhere.
+//! next to its parts. No stemming, no stopwords, no diacritic folding, no compatibility folding
+//! (NFKC), no script segmentation. Any change to that rule bumps the id, so a result can be
+//! reproduced elsewhere. v1 had no normalisation: a combining mark split a word in two.
 //!
 //! Nothing a folder holds may crash the command or vanish quietly: every `.md` file that was not read
 //! is counted in `coverage`, and those counts never change the exit code.
@@ -25,7 +27,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use unicode_normalization::UnicodeNormalization;
 
-pub const TOKENIZER: &str = "unicode-alnum-v1";
+pub const TOKENIZER: &str = "unicode-alnum-v2";
 pub const SCORING: &str = "bm25(k1=1.2,b=0.75)";
 const K1: f64 = 1.2;
 const B: f64 = 0.75;
@@ -138,9 +140,15 @@ pub(crate) fn resolve_root(
 
 // ── tokenizer ────────────────────────────────────────────────────────────
 
-/// `unicode-alnum-v1`. See the module comment.
+/// `unicode-alnum-v2`. See the module comment. Decomposed before lowering and recomposed after,
+/// as in [`norm_name`], so the tokens come out in one form whatever form the text came in.
 pub(crate) fn tokenize(text: &str) -> Vec<String> {
-    let chars: Vec<char> = text.to_lowercase().chars().collect();
+    let chars: Vec<char> = text
+        .nfd()
+        .collect::<String>()
+        .to_lowercase()
+        .nfc()
+        .collect();
     let mut out = Vec::new();
     let mut i = 0;
     while i < chars.len() {
@@ -1317,6 +1325,13 @@ mod tests {
         assert_eq!(tokenize("Hello, World!"), vec!["hello", "world"]);
         assert_eq!(tokenize("ÁRVÍZTŰRŐ café"), vec!["árvíztűrő", "café"]);
         assert!(tokenize("!!! ???").is_empty());
+    }
+
+    #[test]
+    fn a_word_in_either_unicode_form_is_one_token() {
+        // Café precomposed (U+00E9) and decomposed (e + U+0301): one token, in NFC.
+        assert_eq!(tokenize("Caf\u{e9}"), vec!["caf\u{e9}"]);
+        assert_eq!(tokenize("Cafe\u{301}"), vec!["caf\u{e9}"]);
     }
 
     #[test]

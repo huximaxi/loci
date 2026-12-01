@@ -70,6 +70,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   give it) are one name. This joins them in `loci recall` (`same_name_unresolved`, and a
   `superseded_by` finding its target) and in `loci check`'s `supersession.same-name`. NFC, not NFKC:
   text that only looks alike (`ﬁ` and `fi`) stays two names. New dependency `unicode-normalization`.
+- `loci recall` matches a word in either Unicode form: a query typed `Café` precomposed finds a note
+  that wrote it with a combining accent, and the other way round. The accent used to split the word
+  in two. Tokenizer `unicode-alnum-v2` (was `v1`), so `--json` says so; the existing test fixtures
+  rank exactly as before.
 - `loci handover` skips a file whose name says template. A freshly copied `handover-template.md`, or
   any handover-named file under `templates/`, used to win on modification time. A directory named
   `templates` (any case) is now not searched, and a file with the word `template` or `templates` in
