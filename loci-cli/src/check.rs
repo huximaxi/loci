@@ -22,7 +22,7 @@
 
 use crate::format2::{self, Reading};
 use crate::palace::Palace;
-use crate::recall::plain;
+use crate::recall::{is_due, plain};
 use crate::tokens;
 use crate::{Error, Outcome};
 use serde::Serialize;
@@ -32,7 +32,7 @@ use std::path::PathBuf;
 /// exit 4. A `warn` is printed and the run still exits 0, so a rule that may be wrong can ship
 /// without turning an unchanged workfolder from 0 to 4. More values may be added; each one must
 /// say which side of the exit it is on, in [`Severity::fails_the_run`], which has no wildcard arm.
-// No rule is registered yet, so neither variant is built outside the tests.
+// No registered rule is a `fail` yet, so that variant is built only in the tests.
 #[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -107,8 +107,8 @@ pub struct Finding {
 }
 
 /// What a rule can see: the workfolder as `status` reads it, plus the two flags.
-// No rule is registered yet, so these are read only by the tests' demo rules; the tests check
-// that each flag reaches the rules.
+// No registered rule reads `palace` or `scope` yet; the tests check that each flag reaches the
+// rules.
 #[allow(dead_code)]
 pub struct Ctx<'a> {
     /// For the rules that read beside the crystals (the latest handover, a rule's own files).
@@ -128,9 +128,47 @@ pub struct Rule {
     pub check: fn(&Ctx) -> Vec<Hit>,
 }
 
-/// The registered rules, in the order they run. Empty until the rules land one by one; each
-/// brings its planted and clean fixture, and [`pair_problems`] holds it to that.
-pub const RULES: &[Rule] = &[];
+/// The registered rules, in the order they run. Each brings its planted and clean fixture, and
+/// [`pair_problems`] holds it to that.
+pub const RULES: &[Rule] = &[Rule {
+    id: "valid_until.passed",
+    severity: Severity::Warn,
+    summary: "a crystal whose valid_until date has come (a label is unscheduled and never flagged)",
+    check: valid_until_passed,
+}];
+
+// ── rules ────────────────────────────────────────────────────────────────
+
+/// A live crystal whose `valid_until` is a real date on or before `--as-of`: the format says to
+/// review it on or after that day. A label (`sprint-end`, `2026-Q3`, `2026-02-30`) has no day a
+/// machine can know, so it is never flagged. Retired and superseded crystals are not live
+/// beliefs and are left alone. A `warn`: a date that has come asks for a look, it does not make
+/// the crystal wrong.
+fn valid_until_passed(ctx: &Ctx) -> Vec<Hit> {
+    ctx.reading
+        .crystals
+        .iter()
+        .filter(|c| is_due(c, ctx.as_of))
+        .map(|c| {
+            let what = match &c.name {
+                Some(n) => n.clone(),
+                None => format!("\"{}\"", c.fact),
+            };
+            Hit {
+                message: format!(
+                    "{what} was valid until {}, which has come (as of {}): review it, then give \
+                     it a new date or retire it.",
+                    c.valid_until_text().unwrap_or_default(),
+                    ctx.as_of
+                ),
+                locations: vec![Location {
+                    path: c.file.clone(),
+                    line: c.line,
+                }],
+            }
+        })
+        .collect()
+}
 
 // ── engine ───────────────────────────────────────────────────────────────
 

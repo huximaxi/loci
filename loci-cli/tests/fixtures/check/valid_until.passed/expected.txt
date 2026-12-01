@@ -1,0 +1,6 @@
+# Each crystal whose valid_until has come at 2026-11-24, on or before the day itself.
+garden/first.md:1
+rooms/work/CLAUDE.md:3
+rooms/work/CLAUDE.md:5
+rooms/work/CLAUDE.md:7
+rooms/work/CLAUDE.md:8

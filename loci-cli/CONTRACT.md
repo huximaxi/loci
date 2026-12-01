@@ -130,6 +130,9 @@ held in CI.
 locations, then rule id, then message. `message` and `summary` are free text and are not frozen. JSON
 strings are not sanitised: a message may carry any character, and the text output is the one that
 hides control characters.
+Rules: `valid_until.passed` (`warn`), a live crystal whose `valid_until` is a real date on or before
+`--as-of` (the crystals `loci recall` calls `due`; a label is never flagged), located at the
+crystal's first line.
 Frozen from 2.0: the keys listed above, at every level, and every released rule id. Additive: new
 keys, new rules, new flags and new `severity` values.
 
