@@ -177,8 +177,8 @@ Hit states: `current`, `due` (a real `valid_until` date on or before `--as-of`),
 `retired`, `none` (not a crystal). Order: state group, then score (two decimals), then recency, then
 path and line. Tokenizer `unicode-alnum-v1`: no stemming, no stopwords, no accent folding.
 `--json` keys: `query`, `query_tokens`, `unmatched_tokens`, `tokenizer`, `scoring`, `as_of`,
-`matching_chunks`, `scope`, `results`. The keys inside `scope` and `results` are not frozen until the
-mark is dropped.
+`matching_chunks`, `coverage`, `results`. The keys inside `coverage` and `results` are not frozen until
+the mark is dropped.
 
 ### `loci verify-cite`
 
@@ -207,7 +207,7 @@ name differently reaches the file the disk reaches, and is read as that file. `o
 Exit 0: every cite is `ok` (and zero cites, which prints `nothing was verified`). Exit 4: at least one is
 not, an `unclaimed` cite included. Exit 2: no root. Exit 3: no answer file, it is not a regular file, it
 is over 1 MiB or not UTF-8.
-`--json` keys: `answer_file`, `scope`, `cites`, `counts`, `verified`. The keys inside `scope` and `cites`
+`--json` keys: `answer_file`, `coverage`, `cites`, `counts`, `verified`. The keys inside `coverage` and `cites`
 are not frozen until the mark is dropped.
 
 ### `loci new`

@@ -199,7 +199,7 @@ fn a_glyphless_bullet_is_a_searchable_note_not_a_crystal() {
     assert_eq!(r["cite"], "CLAUDE.md:41");
     assert_eq!(r["kind"], "note");
     assert_eq!(r["state"], "none");
-    assert_eq!(v["scope"]["legacy_lines_not_counted"], 1);
+    assert_eq!(v["coverage"]["legacy_lines_not_counted"], 1);
 }
 
 #[test]
@@ -238,14 +238,14 @@ fn the_other_two_layouts_are_read_where_their_crystals_live() {
     let sub = s.copy(&fixture("palace-subdir"), "sub");
     let v = s.recall(&sub, "quiet", &[]);
     assert_eq!(cites(&v)[0], "_palace/ideas/CLAUDE.md:3");
-    assert_eq!(v["scope"]["roots"][0]["layout"], "palace-subdir");
+    assert_eq!(v["coverage"]["roots"][0]["layout"], "palace-subdir");
 
     let flat = s.copy(&fixture("rooms-at-root"), "flat");
     let v = s.recall(&flat, "fence", &[]);
     let c = cites(&v);
     assert!(c.contains(&"home/CLAUDE.md:3-4".to_string()), "{c:?}");
     assert!(c.iter().any(|x| x.starts_with("home/plan.md:")), "{c:?}");
-    assert_eq!(v["scope"]["roots"][0]["layout"], "rooms-at-root");
+    assert_eq!(v["coverage"]["roots"][0]["layout"], "rooms-at-root");
 }
 
 #[test]
@@ -274,8 +274,8 @@ fn an_unmatched_query_is_an_answer_and_says_what_ran() {
     let v = s.recall(&root, "zzzqqq", &[]);
     assert!(results(&v).is_empty());
     assert_eq!(v["unmatched_tokens"][0], "zzzqqq");
-    assert!(v["scope"]["files_read"].as_u64().unwrap() > 0);
-    assert!(v["scope"]["chunks"].as_u64().unwrap() > 0);
+    assert!(v["coverage"]["files_read"].as_u64().unwrap() > 0);
+    assert!(v["coverage"]["chunks"].as_u64().unwrap() > 0);
 }
 
 #[test]
@@ -414,9 +414,9 @@ fn c_a_plain_folder_is_read_when_named_and_counts_what_it_could_not() {
     assert_eq!(code(&clean), 0);
     assert!(!stdout(&clean).contains("not read"), "{}", stdout(&clean));
     let v = s.recall(&root, "kettle", &[]);
-    assert_eq!(v["scope"]["roots"][0]["kind"], "plain");
-    assert_eq!(v["scope"]["files_read"], 3);
-    assert_eq!(v["scope"]["not_read"]["total"], 0);
+    assert_eq!(v["coverage"]["roots"][0]["kind"], "plain");
+    assert_eq!(v["coverage"]["files_read"], 3);
+    assert_eq!(v["coverage"]["not_read"]["total"], 0);
     assert!(results(&v).iter().all(|r| r["state"] == "none"));
     assert_eq!(results(&v).len(), 2);
 
@@ -432,9 +432,9 @@ fn c_a_plain_folder_is_read_when_named_and_counts_what_it_could_not() {
         stdout(&o)
     );
     let v = s.recall(&root, "kettle", &[]);
-    assert_eq!(v["scope"]["not_read"]["not_utf8"], 1);
-    assert_eq!(v["scope"]["not_read"]["over_cap"], 1);
-    assert_eq!(v["scope"]["files_read"], 3);
+    assert_eq!(v["coverage"]["not_read"]["not_utf8"], 1);
+    assert_eq!(v["coverage"]["not_read"]["over_cap"], 1);
+    assert_eq!(v["coverage"]["files_read"], 3);
 }
 
 #[test]
@@ -452,8 +452,8 @@ fn c_a_symlink_is_counted_and_never_followed() {
         "a linked file was read: {:?}",
         cites(&v)
     );
-    assert_eq!(v["scope"]["skipped_symlinks"], 2);
-    assert_eq!(v["scope"]["files_read"], 3);
+    assert_eq!(v["coverage"]["skipped_symlinks"], 2);
+    assert_eq!(v["coverage"]["files_read"], 3);
 }
 
 #[test]
@@ -487,7 +487,7 @@ fn c_a_file_whose_frontmatter_never_closes_is_read_as_text_and_counted() {
     .unwrap();
     let v = s.recall(&root, "osprey", &[]);
     assert_eq!(cites(&v), vec!["open.md:4"]);
-    assert_eq!(v["scope"]["malformed_frontmatter"], 1);
+    assert_eq!(v["coverage"]["malformed_frontmatter"], 1);
 }
 
 #[test]
@@ -526,8 +526,8 @@ fn d_tags_and_link_text_are_found_and_the_config_directory_is_not_read() {
     // directory is counted as skipped.
     let v = s.recall(&root, "zebrafish", &[]);
     assert!(results(&v).is_empty());
-    assert_eq!(v["scope"]["skipped_dirs"], 1);
-    assert_eq!(v["scope"]["files_read"], 2);
+    assert_eq!(v["coverage"]["skipped_dirs"], 1);
+    assert_eq!(v["coverage"]["files_read"], 2);
 }
 
 #[test]
@@ -555,7 +555,7 @@ fn e_a_description_is_found_and_shown_and_nothing_here_is_a_crystal() {
     // A nested `metadata:` block is not a top-level key.
     assert!(r["frontmatter"].get("metadata").is_none());
     assert!(r["frontmatter"].get("type").is_none());
-    assert_eq!(v["scope"]["crystals_read"], 0);
+    assert_eq!(v["coverage"]["crystals_read"], 0);
     assert_eq!(r["kind"], "document");
     assert_eq!(r["state"], "none");
 
@@ -565,7 +565,7 @@ fn e_a_description_is_found_and_shown_and_nothing_here_is_a_crystal() {
     // The `.bak` backup beside the memories is not part of the corpus.
     let v = s.recall(&root, "tangerine", &[]);
     assert!(results(&v).is_empty());
-    assert_eq!(v["scope"]["files_read"], 3);
+    assert_eq!(v["coverage"]["files_read"], 3);
 }
 
 #[test]
@@ -644,7 +644,7 @@ fn a_workfolder_symlink_is_never_followed_and_its_target_is_never_read() {
     let s = Scratch::new("sym_palace");
     let root = s.copy(&fixture("rooms-dir"), "wf");
     let before = s.recall(&root, "walrus", &[]);
-    let crystals_before = before["scope"]["crystals_read"].as_u64().unwrap();
+    let crystals_before = before["coverage"]["crystals_read"].as_u64().unwrap();
     let outside = s.base.join("outside/room");
     fs::create_dir_all(&outside).unwrap();
     fs::write(
@@ -662,10 +662,10 @@ fn a_workfolder_symlink_is_never_followed_and_its_target_is_never_read() {
         cites(&v)
     );
     assert_eq!(
-        v["scope"]["crystals_read"].as_u64().unwrap(),
+        v["coverage"]["crystals_read"].as_u64().unwrap(),
         crystals_before
     );
-    assert_eq!(v["scope"]["skipped_symlinks"], 2);
+    assert_eq!(v["coverage"]["skipped_symlinks"], 2);
 }
 
 #[test]
@@ -703,7 +703,7 @@ fn a_root_marker_that_is_a_symlink_is_skipped_not_half_read() {
     std::os::unix::fs::symlink(s.base.join("moved.md"), &real).unwrap();
     let v = s.recall(&root, "gardening", &[]);
     assert!(results(&v).is_empty(), "{:?}", cites(&v));
-    assert!(v["scope"]["skipped_symlinks"].as_u64().unwrap() >= 1);
+    assert!(v["coverage"]["skipped_symlinks"].as_u64().unwrap() >= 1);
 }
 
 #[test]
@@ -747,7 +747,7 @@ fn a_leading_rule_above_prose_is_not_frontmatter() {
     .unwrap();
     let v = s.recall(&root, "osprey", &[]);
     assert_eq!(cites(&v), vec!["deck.md:1-4"]);
-    assert_eq!(v["scope"]["malformed_frontmatter"], 0);
+    assert_eq!(v["coverage"]["malformed_frontmatter"], 0);
 }
 
 #[test]
@@ -798,10 +798,10 @@ fn an_unreadable_directory_is_counted_not_hidden() {
     let v = s.recall(&root, "kettle", &[]);
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
     if closed {
-        assert_eq!(v["scope"]["not_read"]["unreadable"], 1);
-        assert_eq!(v["scope"]["not_read"]["total"], 1);
+        assert_eq!(v["coverage"]["not_read"]["unreadable"], 1);
+        assert_eq!(v["coverage"]["not_read"]["total"], 1);
     }
-    assert_eq!(v["scope"]["files_read"], 3);
+    assert_eq!(v["coverage"]["files_read"], 3);
 }
 
 #[test]
@@ -881,8 +881,8 @@ fn one_file_cannot_carry_a_run_past_the_chunk_cap() {
     fs::write(root.join("b.md"), &body).unwrap();
     fs::write(root.join("c.md"), "the ibis\n").unwrap();
     let v = s.recall(&root, "ibis", &[]);
-    assert_eq!(v["scope"]["truncated"], true);
-    assert!(v["scope"]["chunks"].as_u64().unwrap() <= 500_000);
+    assert_eq!(v["coverage"]["truncated"], true);
+    assert!(v["coverage"]["chunks"].as_u64().unwrap() <= 500_000);
     let o = s.run(&["recall", "ibis", "--root", root.to_str().unwrap()]);
     assert!(stdout(&o).contains("chunks"), "{}", stdout(&o));
 }
@@ -896,6 +896,6 @@ fn the_file_cap_stops_the_walk_and_says_so() {
         fs::write(root.join(format!("n{i:05}.md")), "x\n").unwrap();
     }
     let v = s.recall(&root, "x", &["--limit", "1"]);
-    assert_eq!(v["scope"]["truncated"], true);
-    assert_eq!(v["scope"]["files_read"], 20_000);
+    assert_eq!(v["coverage"]["truncated"], true);
+    assert_eq!(v["coverage"]["files_read"], 20_000);
 }

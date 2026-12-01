@@ -12,7 +12,7 @@
 //! Any change to that rule bumps the id, so a result can be reproduced elsewhere.
 //!
 //! Nothing a folder holds may crash the command or vanish quietly: every `.md` file that was not read
-//! is counted in `scope`, and those counts never change the exit code.
+//! is counted in `coverage`, and those counts never change the exit code.
 
 use crate::format2::{self, Crystal};
 use crate::palace::{self, Layout, Palace};
@@ -232,7 +232,7 @@ struct NotRead {
 }
 
 #[derive(Default, Serialize)]
-struct Scope {
+struct Coverage {
     roots: Vec<RootOut>,
     files_read: usize,
     chunks: usize,
@@ -256,7 +256,7 @@ struct Corpus {
     files: Vec<FileMeta>,
     chunks: Vec<Chunk>,
     crystals: Vec<Crystal>,
-    scope: Scope,
+    coverage: Coverage,
 }
 
 pub(crate) fn rel_path(root: &Path, p: &Path) -> String {
@@ -375,7 +375,7 @@ impl Frame {
 /// a file crystal counts only under the folder the layout scans (and `garden/`), as the reference
 /// reader does. The reference reader itself is not used here because it follows symlinks.
 fn build_corpus(root: &Root, qtokens: &[String]) -> Corpus {
-    let mut scope = Scope {
+    let mut coverage = Coverage {
         roots: vec![RootOut {
             tag: root_tag(&root.path),
             kind: if root.palace.is_some() {
@@ -389,7 +389,7 @@ fn build_corpus(root: &Root, qtokens: &[String]) -> Corpus {
                 .map(|p| layout_name(&p.layout))
                 .unwrap_or("plain"),
         }],
-        ..Scope::default()
+        ..Coverage::default()
     };
 
     // Palace crystals, grouped by the file that holds them. Room membership comes with them.
@@ -403,8 +403,8 @@ fn build_corpus(root: &Root, qtokens: &[String]) -> Corpus {
     let mut stack: Vec<PathBuf> = vec![root.path.clone()];
     'walk: while let Some(dir) = stack.pop() {
         let Ok(rd) = fs::read_dir(&dir) else {
-            scope.not_read.unreadable += 1;
-            scope.not_read.total += 1;
+            coverage.not_read.unreadable += 1;
+            coverage.not_read.total += 1;
             continue;
         };
         let mut entries: Vec<_> = Vec::new();
@@ -412,8 +412,8 @@ fn build_corpus(root: &Root, qtokens: &[String]) -> Corpus {
             match e {
                 Ok(e) => entries.push(e),
                 Err(_) => {
-                    scope.not_read.unreadable += 1;
-                    scope.not_read.total += 1;
+                    coverage.not_read.unreadable += 1;
+                    coverage.not_read.total += 1;
                 }
             }
         }
@@ -425,17 +425,17 @@ fn build_corpus(root: &Root, qtokens: &[String]) -> Corpus {
             let name = e.file_name().to_string_lossy().to_string();
             let path = e.path();
             let Ok(meta) = fs::symlink_metadata(&path) else {
-                scope.not_read.unreadable += 1;
-                scope.not_read.total += 1;
+                coverage.not_read.unreadable += 1;
+                coverage.not_read.total += 1;
                 continue;
             };
             if meta.file_type().is_symlink() {
-                scope.skipped_symlinks += 1;
+                coverage.skipped_symlinks += 1;
                 continue;
             }
             if meta.is_dir() {
                 if skipped_dir(&name) {
-                    scope.skipped_dirs += 1;
+                    coverage.skipped_dirs += 1;
                 } else {
                     subdirs.push(path);
                 }
@@ -445,44 +445,44 @@ fn build_corpus(root: &Root, qtokens: &[String]) -> Corpus {
                 continue;
             }
             if seen_md >= MAX_FILES || chunks.len() >= MAX_CHUNKS {
-                scope.truncated = true;
+                coverage.truncated = true;
                 break 'walk;
             }
             seen_md += 1;
             if meta.len() > MAX_FILE_BYTES {
-                scope.not_read.over_cap += 1;
-                scope.not_read.total += 1;
+                coverage.not_read.over_cap += 1;
+                coverage.not_read.total += 1;
                 continue;
             }
             let bytes = match read_capped(&path, &meta) {
                 Ok(Some(b)) => b,
                 Ok(None) => {
-                    scope.not_read.over_cap += 1;
-                    scope.not_read.total += 1;
+                    coverage.not_read.over_cap += 1;
+                    coverage.not_read.total += 1;
                     continue;
                 }
                 Err(_) => {
-                    scope.not_read.unreadable += 1;
-                    scope.not_read.total += 1;
+                    coverage.not_read.unreadable += 1;
+                    coverage.not_read.total += 1;
                     continue;
                 }
             };
             let text = match String::from_utf8(bytes) {
                 Ok(t) => t,
                 Err(_) => {
-                    scope.not_read.not_utf8 += 1;
-                    scope.not_read.total += 1;
+                    coverage.not_read.not_utf8 += 1;
+                    coverage.not_read.total += 1;
                     continue;
                 }
             };
             let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-            scope.files_read += 1;
+            coverage.files_read += 1;
             let rel = rel_path(&root.path, &path);
 
             // The room whose directory holds this file, and the crystals it holds.
             let room = frame.room_of(&rel);
             let (found, legacy) = frame.crystals_in(&rel, text);
-            scope.legacy_lines_not_counted += legacy;
+            coverage.legacy_lines_not_counted += legacy;
             let mut mine: Vec<usize> = Vec::new();
             for c in found {
                 mine.push(crystals.len());
@@ -492,7 +492,7 @@ fn build_corpus(root: &Root, qtokens: &[String]) -> Corpus {
             let file_ix = files.len();
             let (fm, malformed) = chunk_file(text, file_ix, &mine, &crystals, qtokens, &mut chunks);
             if malformed {
-                scope.malformed_frontmatter += 1;
+                coverage.malformed_frontmatter += 1;
             }
             files.push(FileMeta {
                 path: rel,
@@ -501,10 +501,10 @@ fn build_corpus(root: &Root, qtokens: &[String]) -> Corpus {
             });
             // One file can hold hundreds of thousands of paragraphs: the cap is on chunks, so
             // it applies inside a file too. The last file is then cut at the cap, and the
-            // scope says the walk stopped.
+            // coverage says the walk stopped.
             if chunks.len() > MAX_CHUNKS {
                 chunks.truncate(MAX_CHUNKS);
-                scope.truncated = true;
+                coverage.truncated = true;
                 break 'walk;
             }
         }
@@ -513,13 +513,13 @@ fn build_corpus(root: &Root, qtokens: &[String]) -> Corpus {
         stack.extend(subdirs);
     }
 
-    scope.chunks = chunks.len();
-    scope.crystals_read = crystals.len();
+    coverage.chunks = chunks.len();
+    coverage.crystals_read = crystals.len();
     Corpus {
         files,
         chunks,
         crystals,
-        scope,
+        coverage,
     }
 }
 
@@ -896,7 +896,7 @@ struct RecallOut {
     scoring: &'static str,
     as_of: String,
     matching_chunks: usize,
-    scope: Scope,
+    coverage: Coverage,
     results: Vec<HitOut>,
 }
 
@@ -1087,14 +1087,14 @@ fn search(corpus: &Corpus, qtokens: &[String], args: &Args, as_of: &str, tag: &s
         scoring: SCORING,
         as_of: as_of.to_string(),
         matching_chunks,
-        scope: Scope::default(),
+        coverage: Coverage::default(),
         results,
     }
 }
 
 // ── output ───────────────────────────────────────────────────────────────
 
-fn scope_line(s: &Scope) -> String {
+fn coverage_line(s: &Coverage) -> String {
     let mut parts = vec![
         format!("{} files read", s.files_read),
         format!("{} chunks", s.chunks),
@@ -1132,7 +1132,7 @@ fn scope_line(s: &Scope) -> String {
             s.legacy_lines_not_counted
         ));
     }
-    let mut line = format!("scope: {}", parts.join(", "));
+    let mut line = format!("coverage: {}", parts.join(", "));
     if s.truncated {
         line.push_str(&format!(
             "\nthe walk stopped at its cap ({MAX_FILES} files or {MAX_CHUNKS} chunks); later text was not read"
@@ -1240,7 +1240,7 @@ fn print_text(out: &RecallOut) {
         println!("   cite: {}", h.cite);
     }
     println!();
-    println!("{}", scope_line(&out.scope));
+    println!("{}", coverage_line(&out.coverage));
 }
 
 // ── entry ────────────────────────────────────────────────────────────────
@@ -1280,7 +1280,7 @@ pub fn run(args: Args, json: bool) -> Result<(), Error> {
     let corpus = build_corpus(&root, &qtokens);
     let tag = root_tag(&root.path);
     let mut out = search(&corpus, &qtokens, &args, &as_of, &tag);
-    out.scope = corpus.scope;
+    out.coverage = corpus.coverage;
     if json {
         println!("{}", serde_json::to_string_pretty(&out)?);
     } else {

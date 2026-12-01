@@ -43,6 +43,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   by `loci check` instead of being skipped in silence.
 
 ### Changed
+- `loci recall` and `loci verify-cite`: the object of read counts in `--json` (`files_read`,
+  `not_read`, `roots`, ...) is now `coverage`, and the text line that prints those counts starts
+  `coverage:`. `scope` keeps one meaning across the CLI: the string `room` or `workfolder` that
+  `loci check` takes and reports. Both commands are still experimental, so the rename lands before
+  their mark is dropped.
 - A new exit code, `4`: "ran, found problems". It is for a command that read your files and found
   something that fails the run: `loci check` on a `fail` (a `warn` exits 0), `loci verify-cite` on any
   cite that is not `ok` (`unclaimed` and `unreadable` included). `1` stays "could not run", `2` not

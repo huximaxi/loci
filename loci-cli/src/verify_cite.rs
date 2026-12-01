@@ -459,7 +459,7 @@ struct NotRead {
 }
 
 #[derive(Serialize)]
-struct Scope {
+struct Coverage {
     roots: Vec<RootOut>,
     files_read: usize,
     not_read: NotRead,
@@ -475,7 +475,7 @@ struct RootOut {
 #[derive(Serialize)]
 struct Out {
     answer_file: String,
-    scope: Scope,
+    coverage: Coverage,
     cites: Vec<CiteOut>,
     counts: Counts,
     verified: usize,
@@ -576,7 +576,7 @@ fn check(cites: Vec<Cite>, root: &Root, answer_file: &str) -> Out {
         .len();
     Out {
         answer_file: answer_file.to_string(),
-        scope: Scope {
+        coverage: Coverage {
             roots: vec![RootOut {
                 tag,
                 kind: if root.palace.is_some() {
@@ -601,9 +601,9 @@ fn check(cites: Vec<Cite>, root: &Root, answer_file: &str) -> Out {
 
 // ── output ───────────────────────────────────────────────────────────────
 
-fn scope_line(s: &Scope) -> String {
+fn coverage_line(s: &Coverage) -> String {
     let mut line = format!(
-        "scope: {} {} read",
+        "coverage: {} {} read",
         s.files_read,
         if s.files_read == 1 { "file" } else { "files" }
     );
@@ -668,7 +668,7 @@ fn print_text(out: &Out) {
         ));
     }
     p("this checks that quoted strings are present, not that they support the answer".to_string());
-    p(scope_line(&out.scope));
+    p(coverage_line(&out.coverage));
 }
 
 // ── entry ────────────────────────────────────────────────────────────────
