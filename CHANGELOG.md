@@ -90,6 +90,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   by `loci check` instead of being skipped in silence.
 
 ### Changed
+- The version line moves to `2.0.0-rc.2` (the CLI and `package.json`); `loci --version` prints
+  `loci 2.0.0-rc.2 (loci format 2)`. The methodology anchor stays `2.0-candidate`.
 - `loci recall` and `loci verify-cite`: the object of read counts in `--json` (`files_read`,
   `not_read`, `roots`, ...) is now `coverage`, and the text line that prints those counts starts
   `coverage:`. `scope` keeps one meaning across the CLI: the string `room` or `workfolder` that
