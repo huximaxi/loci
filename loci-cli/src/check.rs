@@ -107,8 +107,7 @@ pub struct Finding {
 }
 
 /// What a rule can see: the workfolder as `status` reads it, plus the two flags.
-// No registered rule reads `palace` or `scope` yet; the tests check that each flag reaches the
-// rules.
+// The tests check that each flag reaches the rules.
 #[allow(dead_code)]
 pub struct Ctx<'a> {
     /// For the rules that read beside the crystals (the latest handover, a rule's own files).
