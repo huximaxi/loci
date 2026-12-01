@@ -431,6 +431,9 @@ fn c_a_plain_folder_is_read_when_named_and_counts_what_it_could_not() {
         "{}",
         stdout(&o)
     );
+    // The counts are the last text line, under the same name as the JSON object.
+    let last = stdout(&o).lines().last().unwrap_or_default().to_string();
+    assert!(last.starts_with("coverage: 3 files read"), "{last}");
     let v = s.recall(&root, "kettle", &[]);
     assert_eq!(v["coverage"]["not_read"]["not_utf8"], 1);
     assert_eq!(v["coverage"]["not_read"]["over_cap"], 1);
