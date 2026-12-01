@@ -1,0 +1,8 @@
+# The first location of each same-name group with differing facts (members in path:line order).
+# Per room: the root group (Rhythm), and in rooms/work Vendor, OWNER team and Host (a legacy suffix). With --scope
+# workfolder, Lead across rooms/general and rooms/work as well.
+CLAUDE.md:3
+rooms/general/CLAUDE.md:3
+rooms/work/CLAUDE.md:3
+rooms/work/CLAUDE.md:6
+rooms/work/CLAUDE.md:9

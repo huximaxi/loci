@@ -862,7 +862,9 @@ pub(crate) fn is_due(c: &Crystal, as_of: &str) -> bool {
     state_of(c, as_of) == State::Due
 }
 
-fn norm_name(s: &str) -> String {
+/// A name as two crystals are compared by it: lower case, whitespace runs folded to one space,
+/// trimmed. `loci check`'s same-name rule groups by it too.
+pub(crate) fn norm_name(s: &str) -> String {
     s.to_lowercase()
         .split_whitespace()
         .collect::<Vec<_>>()

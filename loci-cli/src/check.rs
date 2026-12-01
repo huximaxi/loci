@@ -22,7 +22,7 @@
 
 use crate::format2::{self, Reading};
 use crate::palace::Palace;
-use crate::recall::{is_due, plain};
+use crate::recall::{is_due, norm_name, plain};
 use crate::tokens;
 use crate::{Error, Outcome};
 use serde::Serialize;
@@ -107,8 +107,7 @@ pub struct Finding {
 }
 
 /// What a rule can see: the workfolder as `status` reads it, plus the two flags.
-// No registered rule reads `palace` or `scope` yet; the tests check that each flag reaches the
-// rules.
+// The tests check that each flag reaches the rules.
 #[allow(dead_code)]
 pub struct Ctx<'a> {
     /// For the rules that read beside the crystals (the latest handover, a rule's own files).
@@ -142,6 +141,12 @@ pub const RULES: &[Rule] = &[
         severity: Severity::Warn,
         summary: "a bullet in the 1.x crystal shape (- **Name** = fact), read as a note and never counted",
         check: legacy_bullet,
+    },
+    Rule {
+        id: "supersession.same-name",
+        severity: Severity::Warn,
+        summary: "two or more unresolved crystals with one name and different facts, per room (--scope workfolder compares across rooms); no date is an input",
+        check: same_name,
     },
 ];
 
@@ -211,6 +216,90 @@ fn legacy_bullet(ctx: &Ctx) -> Vec<Hit> {
             }],
         })
         .collect()
+}
+
+/// Two or more unresolved crystals (not retired or struck, no `superseded_by`) that share a
+/// normalised name and differ in their normalised facts: one of them is probably stale and nothing
+/// says so. Grouped per room by default (crystals outside any room are one group);
+/// `--scope workfolder` groups across rooms. The predicate reads name, fact, `retired` and
+/// `superseded_by` only, so no date bump can clear it: it clears when the older one is marked
+/// superseded, retired, renamed, deleted or moved, or the facts are made equal. Dates only feed the
+/// hint naming the likely newest. Nameless crystals are not grouped. A `warn`: two rooms of one
+/// workfolder may mean two things by one name.
+fn same_name(ctx: &Ctx) -> Vec<Hit> {
+    use std::collections::BTreeMap;
+    let mut groups: BTreeMap<(Option<&str>, String), Vec<&format2::Crystal>> = BTreeMap::new();
+    for c in &ctx.reading.crystals {
+        if c.retired.is_some() || c.superseded_by.is_some() {
+            continue;
+        }
+        // Nameless crystals, `◈ : fact` included, are not grouped.
+        let Some(name) = c.name.as_deref().map(norm_name).filter(|n| !n.is_empty()) else {
+            continue;
+        };
+        let room = match ctx.scope {
+            Scope::Room => c.room.as_deref(),
+            Scope::Workfolder => None,
+        };
+        groups.entry((room, name)).or_default().push(c);
+    }
+    let mut hits = Vec::new();
+    for mut members in groups.into_values() {
+        let first_fact = norm_name(&members[0].fact);
+        if members.iter().all(|c| norm_name(&c.fact) == first_fact) {
+            continue;
+        }
+        members.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
+        // As written, whitespace folded: the case is the person's, the spacing is not.
+        let name = members[0]
+            .name
+            .as_deref()
+            .unwrap_or_default()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        hits.push(Hit {
+            message: format!(
+                "{} unresolved crystals named \"{}\" have different facts. Mark the older with \
+                 superseded_by, give them distinct names, or retire one. {}",
+                members.len(),
+                brief(&name),
+                newest_hint(&members)
+            ),
+            locations: members
+                .iter()
+                .map(|c| Location {
+                    path: c.file.clone(),
+                    line: c.line,
+                })
+                .collect(),
+        });
+    }
+    hits
+}
+
+/// Which of a same-name group looks newest, from `occurred` (else `mentioned`) when it is a real
+/// date: a dated crystal beats an undated one and the later date wins. A tie, or no dates, says
+/// so. Advisory only: it is never part of whether the rule fires.
+fn newest_hint(members: &[&format2::Crystal]) -> String {
+    let dated: Vec<(&str, &format2::Crystal)> = members
+        .iter()
+        .filter_map(|c| {
+            [c.occurred.as_deref(), c.mentioned.as_deref()]
+                .into_iter()
+                .flatten()
+                .find(|d| format2::real_date(d))
+                .map(|d| (d, *c))
+        })
+        .collect();
+    let Some(latest) = dated.iter().map(|(d, _)| *d).max() else {
+        return "No date tells them apart.".to_string();
+    };
+    let mut at_latest = dated.iter().filter(|(d, _)| *d == latest);
+    match (at_latest.next(), at_latest.next()) {
+        (Some((d, c)), None) => format!("Likely newest: {}:{} ({d}).", c.file, c.line),
+        _ => format!("No date tells them apart: more than one is dated {latest}."),
+    }
 }
 
 // ── engine ───────────────────────────────────────────────────────────────
@@ -1373,6 +1462,34 @@ mod tests {
         assert!(format2::real_date(&g.as_of), "{}", g.as_of);
         assert!(g.as_of.as_str() >= "2026-11-26", "{}", g.as_of);
         let _ = fs::remove_dir_all(&base);
+    }
+
+    /// The hint in a same-name finding: `occurred` before `mentioned`, a real date only, the later
+    /// date wins, and a tie or no date says so rather than guessing.
+    #[test]
+    fn the_likely_newest_is_the_one_with_the_latest_real_date() {
+        let text = "◈ A: one\noccurred: 2026-11-01\n◈ A: two\noccurred: 2026-11-20\nmentioned: 2026-01-01\n\
+                    ◈ A: three\nmentioned: 2026-11-10\n◈ A: four\noccurred: 2026-13-40\n";
+        let (c, _) = format2::read_lines(text, "CLAUDE.md");
+        let all: Vec<&format2::Crystal> = c.iter().collect();
+        assert_eq!(
+            newest_hint(&all),
+            "Likely newest: CLAUDE.md:3 (2026-11-20)."
+        );
+        // Without the 2026-11-20 one, a mentioned date can win; an unreal date never does.
+        assert_eq!(
+            newest_hint(&[all[0], all[2], all[3]]),
+            "Likely newest: CLAUDE.md:6 (2026-11-10)."
+        );
+        assert_eq!(newest_hint(&[all[3]]), "No date tells them apart.");
+        let (tie, _) = format2::read_lines(
+            "◈ B: x\noccurred: 2026-11-20\n◈ B: y\nmentioned: 2026-11-20\n",
+            "CLAUDE.md",
+        );
+        assert_eq!(
+            newest_hint(&tie.iter().collect::<Vec<_>>()),
+            "No date tells them apart: more than one is dated 2026-11-20."
+        );
     }
 
     /// A crystal with no name is quoted by its fact, and a fact can be a whole paragraph on one
