@@ -320,11 +320,11 @@ fn crystal_line(line: &str, file: &str) -> Option<Crystal> {
 }
 
 /// Crystal lines in a container file (`WORKFOLDER.md`, `PALACE.md` or a `CLAUDE.md`). Returns the crystals and the
-/// number of glyph-less bullets shaped like a legacy crystal (`- **Name** = fact`). Fenced blocks hold examples; an unclosed fence runs to
+/// 1-based lines of the glyph-less bullets shaped like a legacy crystal (`- **Name** = fact`). Fenced blocks hold examples; an unclosed fence runs to
 /// the end of the file. The key block ends at the first line that is not a key line.
-pub fn read_lines(text: &str, file: &str) -> (Vec<Crystal>, usize) {
+pub fn read_lines(text: &str, file: &str) -> (Vec<Crystal>, Vec<usize>) {
     let mut out: Vec<Crystal> = Vec::new();
-    let mut notes = 0;
+    let mut notes = Vec::new();
     let mut fence: Option<&str> = None;
     let mut open = false; // the last crystal still accepts key lines
     for (ix, line) in text.lines().enumerate() {
@@ -366,7 +366,7 @@ pub fn read_lines(text: &str, file: &str) -> (Vec<Crystal>, usize) {
         // the one a person may want to move to the glyph form. Plain instruction bullets are not.
         if let Some(rest) = t.strip_prefix("- ").or_else(|| t.strip_prefix("* ")) {
             if rest.trim_start().starts_with("**") {
-                notes += 1;
+                notes.push(n);
             }
         }
     }
@@ -527,12 +527,20 @@ pub struct Reading {
     /// `.md` files that are not crystals, other than the marker containers (`WORKFOLDER.md`,
     /// `PALACE.md`, `CLAUDE.md`).
     pub documents: Vec<String>,
-    /// Glyph-less bullets shaped like a legacy crystal (`- **Name** = fact`): read as notes.
-    pub notes: usize,
+    /// Glyph-less bullets shaped like a legacy crystal (`- **Name** = fact`): read as notes, not
+    /// crystals. Each is where it sits, in file order.
+    pub notes: Vec<NoteAt>,
     /// Files that are there but were not read in full: not readable, not a regular file, or a
     /// container (root file, room `CLAUDE.md`) longer than [`CONTAINER_CAP`]. Root-relative,
     /// sorted. A reading that skipped something must say so; silence is not health.
     pub unread: Vec<String>,
+}
+
+/// Where a legacy bullet sits: a root-relative file and a 1-based line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoteAt {
+    pub file: String,
+    pub line: usize,
 }
 
 fn rel(root: &Path, p: &Path) -> String {
@@ -564,7 +572,7 @@ pub fn read_palace(p: &palace::Palace) -> Reading {
     containers.extend(rooms.iter().map(|r| r.path.join("CLAUDE.md")));
 
     let mut crystals = Vec::new();
-    let mut notes = 0;
+    let mut notes = Vec::new();
     let mut unread = Vec::new();
     for c in containers.iter() {
         let Some((text, cut)) = read_capped(c, CONTAINER_CAP) else {
@@ -577,9 +585,13 @@ pub fn read_palace(p: &palace::Palace) -> Reading {
         if cut {
             unread.push(rel(root, c));
         }
-        let (found, n) = read_lines(&text, &rel(root, c));
+        let file = rel(root, c);
+        let (found, lines) = read_lines(&text, &file);
         crystals.extend(found);
-        notes += n;
+        notes.extend(lines.into_iter().map(|line| NoteAt {
+            file: file.clone(),
+            line,
+        }));
     }
 
     let mut files = Vec::new();
@@ -707,8 +719,12 @@ mod tests {
                 want["documents"], docs
             ));
         }
-        if want["notes"] != json!(got.notes) {
-            problems.push(format!("notes: want {} got {}", want["notes"], got.notes));
+        if want["notes"] != json!(got.notes.len()) {
+            problems.push(format!(
+                "notes: want {} got {}",
+                want["notes"],
+                got.notes.len()
+            ));
         }
         let want_c = sorted_strings(want["crystals"].as_array().unwrap().clone());
         let got_c = sorted_strings(
@@ -1306,7 +1322,11 @@ mod tests {
         let text = "- Ask before you write\n* Keep it short\n- **Gardening** = old style\n* **Other** = too\n";
         let (c, notes) = read_lines(text, "CLAUDE.md");
         assert!(c.is_empty());
-        assert_eq!(notes, 2);
+        assert_eq!(
+            notes,
+            vec![3, 4],
+            "the lines of the two legacy-shaped bullets"
+        );
     }
 
     #[test]

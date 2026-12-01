@@ -548,7 +548,7 @@ fn status_out(p: &palace::Palace) -> StatusOut {
         crystal_total: files_total,
         files_total,
         tiered: format2::Tally::of(&reading.crystals),
-        legacy_lines_not_counted: reading.notes,
+        legacy_lines_not_counted: reading.notes.len(),
         documents: reading.documents.len(),
     }
 }

@@ -1,0 +1,7 @@
+# Each glyph-less bullet in the 1.x crystal shape (- **Name** = fact) in a container file.
+CLAUDE.md:3
+CLAUDE.md:4
+PALACE.md:3
+WORKFOLDER.md:3
+rooms/work/CLAUDE.md:5
+rooms/work/CLAUDE.md:6
