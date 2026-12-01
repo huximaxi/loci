@@ -25,6 +25,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   exists and a quote that is on those lines; it reports presence, not support, and says so. Anything
   outside the root, or not a corpus file, is reported without being opened, so the command is not a
   way to read or find files that are not notes. Exit 0 when every cite holds, 4 when one does not.
+- `templates/quarantine-fixtures.md` has its first recorded run: all six fixtures, each against a
+  fresh agent session on a scratch copy, passed (F4 on a second run; the first never reached the
+  protocol). The record names the model, the limits and what one run does not show. Status moves
+  from `draft` to `stable`.
 
 ### Fixed
 - `loci handover` skips a file whose name says template. A freshly copied `handover-template.md`, or
