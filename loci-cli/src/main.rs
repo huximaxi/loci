@@ -85,6 +85,11 @@ enum Cmd {
         /// Treat this day (YYYY-MM-DD) as today when a rule compares against a date.
         #[arg(long, value_name = "DATE")]
         as_of: Option<String>,
+        /// Also scan every markdown file for text written to an agent (the quarantine skill's
+        /// shapes): an order to drop earlier instructions, a new role, a fake end of a quote, a
+        /// note to an AI. Each is a warn; nothing is edited.
+        #[arg(long)]
+        injection: bool,
     },
     /// Ask the workfolder a question, no model (experimental): BM25 over every markdown file, results marked current, due, superseded or retired.
     ///
@@ -246,12 +251,17 @@ fn run(cli: Cli) -> Result<Outcome, Error> {
         Cmd::Crystals { room } => cmd_crystals(cli.palace, room, cli.json),
         Cmd::Read { slug, room } => cmd_read(cli.palace, &slug, room.as_deref(), cli.json),
         Cmd::Handover => cmd_handover(cli.palace, cli.json),
-        Cmd::Check { scope, as_of } => {
+        Cmd::Check {
+            scope,
+            as_of,
+            injection,
+        } => {
             return check::run(
                 check::Args {
                     workfolder: cli.palace,
                     scope,
                     as_of,
+                    injection,
                 },
                 cli.json,
             )

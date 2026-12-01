@@ -41,6 +41,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   never count, so a touch or a stamp bump
   cannot clear it. It also flags an anchor with no such line, and every anchor when no handover
   has a date in its name. The convention is in `templates/format-2.md`.
+- `loci check --injection`: also scan every `.md` file in the workfolder, frontmatter and fenced
+  code included, for the shapes the quarantine skill tells you to look for, each a `warn` rule:
+  `injection.override` (an order to drop earlier instructions), `injection.role-shift` (a new role
+  for the reader), `injection.fake-boundary` (a fake end of a quote or a chat turn marker) and
+  `injection.agent-address` (text written to an AI reading the file). A finding quotes only the
+  words it matched, in lower case, never the rest of the line. A phrase standing alone in quotes or backticks is a
+  mention and is skipped, so a note that warns about a shape does not trip it. Phrases are matched
+  within one line and are beaten by a paraphrase: the scan asks for a read, it does not clear a file.
 - `loci recall <query>` (experimental): ask your files a question with no model and no network. BM25
   over a workfolder or any folder of notes, each hit a `path:line` with its crystal state (current,
   due, superseded, retired, or not a crystal). Reads one root, follows no symlink, skips hidden
