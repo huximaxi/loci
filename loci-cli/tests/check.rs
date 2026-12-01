@@ -465,7 +465,7 @@ fn a_stale_anchor_clears_only_on_a_dated_line_that_says_something() {
     };
     assert_eq!(
         pointed_at(&at(), "anchor.stale"),
-        ["focus.md:10", "rooms/work/state.md:1"]
+        ["focus.md:11", "rooms/work/state.md:1"]
     );
     let focus = root.join("focus.md");
     let text = fs::read_to_string(&focus).unwrap();
@@ -477,7 +477,7 @@ fn a_stale_anchor_clears_only_on_a_dated_line_that_says_something() {
     fs::write(&focus, &bumped).unwrap();
     assert_eq!(
         pointed_at(&at(), "anchor.stale"),
-        ["focus.md:10", "rooms/work/state.md:1"],
+        ["focus.md:11", "rooms/work/state.md:1"],
         "a stamp is not an input"
     );
     fs::write(

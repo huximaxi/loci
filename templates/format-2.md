@@ -119,7 +119,7 @@ An anchor is as fresh as the newest date on a line of its body that says somethi
 
 - the frontmatter (a `last_updated:` there says when the file was saved, not what is true);
 - fenced code;
-- a line with fewer than three words besides its dates: `Last updated: 2026-11-30` is a stamp, `- 2026-11-30: the router moved to the new box` counts;
+- a stamp: a line with fewer than three words besides its dates, or one that opens with `Last updated`, `Last edited`, `Last reviewed`, `Updated:` or `As of` (`Last updated: 2026-11-30 by Ada` is a stamp, `- 2026-11-30: the router moved to the new box` counts);
 - a date after today (or `--as-of`): that is a plan, not a record;
 - a date that does not stand on its own: one inside a link target, a path or a file name (`HANDOVER-2026-11-30.md`, `/2026-11-30-release`) says where something is, not what is true.
 

@@ -317,6 +317,28 @@ const ANCHOR_LAG_DAYS: i64 = 7;
 /// touched, not what is true.
 const STAMP_WORDS: usize = 3;
 
+/// How a longer stamp opens (`Last updated: 2026-11-30 by Ada`). A line that opens this way, past
+/// list marks and emphasis, is a stamp whatever its length.
+const STAMP_LEADS: &[&str] = &[
+    "last updated",
+    "last edited",
+    "last modified",
+    "last reviewed",
+    "last checked",
+    "last touched",
+    "updated:",
+    "updated on",
+    "as of",
+];
+
+/// Whether a line is a stamp: too few words besides its dates, or one of [`STAMP_LEADS`].
+fn is_stamp(line: &str) -> bool {
+    let t = line
+        .trim_start_matches(|c: char| c.is_whitespace() || matches!(c, '-' | '*' | '>' | '#' | '_'))
+        .to_lowercase();
+    words_besides_dates(line) < STAMP_WORDS || STAMP_LEADS.iter().any(|l| t.starts_with(l))
+}
+
 /// Every real `YYYY-MM-DD` in `s` that is not part of a longer run of digits, in order.
 fn dates_in(s: &str) -> Vec<&str> {
     let b = s.as_bytes();
@@ -488,7 +510,7 @@ fn newest_dated_line(text: &str, body: usize, as_of: &str) -> Option<(String, us
             fence = Some("~~~");
             continue;
         }
-        if words_besides_dates(line) < STAMP_WORDS {
+        if is_stamp(line) {
             continue;
         }
         if let Some(d) = standing_dates(line)
@@ -1884,6 +1906,12 @@ mod tests {
             2
         );
         assert_eq!(words_besides_dates("- 2026-11-30: the router moved"), 3);
+        assert!(is_stamp("Last updated: 2026-11-30"));
+        assert!(is_stamp("*Last updated on 2026-11-30 by Ada*"));
+        assert!(is_stamp("- **Updated:** 2026-11-30, after the team call"));
+        assert!(is_stamp("As of 2026-11-30 this file is checked weekly"));
+        assert!(!is_stamp("- 2026-11-30: the router moved"));
+        assert!(!is_stamp("- 2026-11-30: we updated the router config"));
         assert_eq!(day_number("2026-03-01") - day_number("2026-02-28"), 1);
         assert_eq!(day_number("2024-03-01") - day_number("2024-02-28"), 2);
     }
