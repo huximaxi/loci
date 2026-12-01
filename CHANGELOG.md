@@ -65,6 +65,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   from `draft` to `stable`.
 
 ### Fixed
+- Crystal names compare in one Unicode form (NFC) as well as folding case and whitespace, so
+  `Café` typed precomposed and `Café` with a combining accent (as macOS file names and pastes often
+  give it) are one name. This joins them in `loci recall` (`same_name_unresolved`, and a
+  `superseded_by` finding its target) and in `loci check`'s `supersession.same-name`. NFC, not NFKC:
+  text that only looks alike (`ﬁ` and `fi`) stays two names. New dependency `unicode-normalization`.
 - `loci handover` skips a file whose name says template. A freshly copied `handover-template.md`, or
   any handover-named file under `templates/`, used to win on modification time. A directory named
   `templates` (any case) is now not searched, and a file with the word `template` or `templates` in
