@@ -856,6 +856,12 @@ fn state_of(c: &Crystal, as_of: &str) -> State {
     }
 }
 
+/// Due in the sense `recall` reports: a live, unsuperseded crystal whose `valid_until` is a real
+/// date that `as_of` has reached. `loci check` flags the same crystals, so the two never disagree.
+pub(crate) fn is_due(c: &Crystal, as_of: &str) -> bool {
+    state_of(c, as_of) == State::Due
+}
+
 fn norm_name(s: &str) -> String {
     s.to_lowercase()
         .split_whitespace()

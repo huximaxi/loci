@@ -143,9 +143,9 @@ fn it_says_how_much_it_read_on_every_layout() {
     }
 }
 
-// No rule is registered yet, so every run here has no findings and this can only hold that such a run
-// exits 0 with nothing on stderr. The severity mapping itself is held by the unit test in check.rs;
-// this one gets its teeth when the first rule lands.
+// Every registered rule is a `warn` so far, so the fixtures here exit 0 with findings printed; this
+// holds that the exit follows the severities in the output. The severity mapping itself is held by
+// the unit test in check.rs; this one gets its teeth when the first `fail` rule lands.
 #[test]
 fn the_exit_code_is_four_exactly_when_a_finding_is_a_fail_and_zero_otherwise() {
     let s = Scratch::new("exit");
@@ -224,6 +224,63 @@ fn the_flags_reach_the_output() {
     ));
     assert_eq!(v["scope"], "workfolder");
     assert_eq!(v["as_of"], "2027-01-02");
+}
+
+/// The locations one rule pointed at, in output order.
+fn pointed_at(v: &Value, rule: &str) -> Vec<String> {
+    v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["rule"] == rule)
+        .map(|f| {
+            let l = &f["locations"][0];
+            format!("{}:{}", l["path"].as_str().unwrap(), l["line"])
+        })
+        .collect()
+}
+
+/// `Contract` in `rooms-dir` is valid until 2026-12-31: current on 2026-11-24, due by 2027-01-02,
+/// along with `Sprint`. Labels, a superseded crystal, dates still ahead and a key the reader does
+/// not take (`Promoted`'s, after its `→` line) stay quiet, and a `warn` leaves the exit at 0.
+#[test]
+fn a_valid_until_date_that_has_come_is_a_warn_at_the_crystal() {
+    let s = Scratch::new("valid-until");
+    let root = s.copy("rooms-dir");
+    let before = s.check(&root, &["--json", "--as-of", "2026-11-24"]);
+    assert_eq!(code(&before), 0, "{}", stderr(&before));
+    assert_eq!(
+        pointed_at(&json(&before), "valid_until.due"),
+        Vec::<String>::new()
+    );
+    let after = s.check(&root, &["--json", "--as-of", "2027-01-02"]);
+    assert_eq!(code(&after), 0, "a warn exits 0: {}", stderr(&after));
+    let v = json(&after);
+    assert_eq!(
+        pointed_at(&v, "valid_until.due"),
+        ["CLAUDE.md:9", "rooms/work/CLAUDE.md:7"]
+    );
+    let contract = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| {
+            f["locations"][0] == serde_json::json!({"path": "rooms/work/CLAUDE.md", "line": 7})
+        })
+        .unwrap();
+    assert_eq!(contract["severity"], "warn");
+    let m = contract["message"].as_str().unwrap();
+    assert!(
+        m.starts_with("Contract is due: valid until 2026-12-31 (as of 2027-01-02)."),
+        "{m}"
+    );
+    let text =
+        String::from_utf8_lossy(&s.check(&root, &["--as-of", "2027-01-02"]).stdout).into_owned();
+    assert!(
+        text.contains("warn  valid_until.due  Contract is due: valid until 2026-12-31"),
+        "{text}"
+    );
+    assert!(text.contains("2 findings (0 fail)"), "{text}");
 }
 
 #[test]

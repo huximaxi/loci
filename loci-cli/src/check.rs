@@ -22,7 +22,7 @@
 
 use crate::format2::{self, Reading};
 use crate::palace::Palace;
-use crate::recall::plain;
+use crate::recall::{is_due, plain};
 use crate::tokens;
 use crate::{Error, Outcome};
 use serde::Serialize;
@@ -32,7 +32,7 @@ use std::path::PathBuf;
 /// exit 4. A `warn` is printed and the run still exits 0, so a rule that may be wrong can ship
 /// without turning an unchanged workfolder from 0 to 4. More values may be added; each one must
 /// say which side of the exit it is on, in [`Severity::fails_the_run`], which has no wildcard arm.
-// No rule is registered yet, so neither variant is built outside the tests.
+// No registered rule is a `fail` yet, so that variant is built only in the tests.
 #[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -107,8 +107,8 @@ pub struct Finding {
 }
 
 /// What a rule can see: the workfolder as `status` reads it, plus the two flags.
-// No rule is registered yet, so these are read only by the tests' demo rules; the tests check
-// that each flag reaches the rules.
+// No registered rule reads `palace` or `scope` yet; the tests check that each flag reaches the
+// rules.
 #[allow(dead_code)]
 pub struct Ctx<'a> {
     /// For the rules that read beside the crystals (the latest handover, a rule's own files).
@@ -128,9 +128,62 @@ pub struct Rule {
     pub check: fn(&Ctx) -> Vec<Hit>,
 }
 
-/// The registered rules, in the order they run. Empty until the rules land one by one; each
-/// brings its planted and clean fixture, and [`pair_problems`] holds it to that.
-pub const RULES: &[Rule] = &[];
+/// The registered rules, in the order they run. Each brings its planted and clean fixture, and
+/// [`pair_problems`] holds it to that.
+pub const RULES: &[Rule] = &[Rule {
+    id: "valid_until.due",
+    severity: Severity::Warn,
+    summary: "a crystal whose valid_until date has come, the day itself included (a label is unscheduled and never flagged)",
+    check: valid_until_due,
+}];
+
+// ── rules ────────────────────────────────────────────────────────────────
+
+/// How much of a name or fact a message quotes. The location already says where the crystal is;
+/// the quote only has to let a person recognise it.
+const QUOTE_CHARS: usize = 80;
+
+/// `s` cut to [`QUOTE_CHARS`] characters, with `…` when something was cut.
+fn brief(s: &str) -> String {
+    let mut chars = s.chars();
+    let head: String = chars.by_ref().take(QUOTE_CHARS).collect();
+    if chars.next().is_some() {
+        format!("{head}…")
+    } else {
+        head
+    }
+}
+
+/// A live crystal whose `valid_until` is a real date on or before `--as-of`: the format says to
+/// review it on or after that day. A label (`sprint-end`, `2026-Q3`, `2026-02-30`) has no day a
+/// machine can know, so it is never flagged. Retired and superseded crystals are not live
+/// beliefs and are left alone. A `warn`: a date that has come asks for a look, it does not make
+/// the crystal wrong.
+fn valid_until_due(ctx: &Ctx) -> Vec<Hit> {
+    ctx.reading
+        .crystals
+        .iter()
+        .filter(|c| is_due(c, ctx.as_of))
+        .map(|c| {
+            let what = match &c.name {
+                Some(n) => brief(n),
+                None => format!("\"{}\"", brief(&c.fact)),
+            };
+            Hit {
+                message: format!(
+                    "{what} is due: valid until {} (as of {}). Review it, then give it a new \
+                     date or retire it.",
+                    c.valid_until_text().unwrap_or_default(),
+                    ctx.as_of
+                ),
+                locations: vec![Location {
+                    path: c.file.clone(),
+                    line: c.line,
+                }],
+            }
+        })
+        .collect()
+}
 
 // ── engine ───────────────────────────────────────────────────────────────
 
@@ -1291,6 +1344,45 @@ mod tests {
         assert!(m.starts_with("scope=room as_of=20"), "{m}");
         assert!(format2::real_date(&g.as_of), "{}", g.as_of);
         assert!(g.as_of.as_str() >= "2026-11-26", "{}", g.as_of);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    /// A crystal with no name is quoted by its fact, and a fact can be a whole paragraph on one
+    /// line: the message quotes at most [`QUOTE_CHARS`] characters of it, cut on a character, never
+    /// a byte, and marks the cut.
+    #[test]
+    fn a_due_crystal_is_quoted_briefly_however_long_its_fact_or_name() {
+        let base = scratch("brief");
+        let long = "é".repeat(QUOTE_CHARS + 40);
+        workfolder(
+            &base,
+            &format!("◆ {long}\nvalid_until: 2026-01-01\n◆ {long}: a named one\nvalid_until: 2026-01-01\n"),
+        );
+        let g = gather(
+            RULES,
+            Args {
+                workfolder: Some(base.clone()),
+                scope: Scope::Room,
+                as_of: Some("2026-11-24".into()),
+            },
+        )
+        .unwrap();
+        let cut = format!("{}…", "é".repeat(QUOTE_CHARS));
+        let messages: Vec<&str> = g
+            .report
+            .findings
+            .iter()
+            .map(|f| f.message.as_str())
+            .collect();
+        assert_eq!(
+            messages,
+            [
+                format!("\"{cut}\" is due: valid until 2026-01-01 (as of 2026-11-24). Review it, then give it a new date or retire it."),
+                format!("{cut} is due: valid until 2026-01-01 (as of 2026-11-24). Review it, then give it a new date or retire it."),
+            ]
+        );
+        assert_eq!(brief("short"), "short");
+        assert_eq!(brief(&"a".repeat(QUOTE_CHARS)), "a".repeat(QUOTE_CHARS));
         let _ = fs::remove_dir_all(&base);
     }
 
