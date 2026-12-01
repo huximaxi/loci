@@ -77,6 +77,7 @@ nothing is printed about the other, so unset it (or use `--workfolder`) for a pe
 | `loci tokens` | Approximate status of your agent runtime's 5-hour session window, read from local transcripts (timing, not quota) |
 | `loci reads` | How often your agent read the workfolder: user turns followed by a read, counts only, from local transcripts. `--days <n>` (default 7) |
 | `loci recall <query>` | Ask the files a question, no model, no network (experimental): BM25 ranked hits as `path:line`, each with its crystal state (current, due, superseded, retired). `--root <dir>` reads any folder of notes; `--limit`, `--room`, `--as-of` narrow it |
+| `loci verify-cite <answer-file>` | Check an answer's citations against the files, no model (experimental): each `path:line "quoted text"` is looked up, and the quote must be on those lines. It proves the quote is present, not that it supports the answer. Exit 0 when every cite holds, 4 when one does not. `--root <dir>` as for `recall` |
 | `loci rain` | Garden watering weather: window headroom, garden state, last rain. Start the round yourself, in your own agent |
 | `loci new <path>` | Scaffold a starter workfolder at `<path>`, then offer `loci init`. `--force` writes into a non-empty directory |
 | `loci init` | Interactive wizard. Writes `~/.config/loci/config.toml` |
@@ -116,11 +117,11 @@ crate docs for the exact guarantees.
 
 | Code | Meaning |
 |---|---|
-| `0` | Clean (for `loci check`: no `fail` finding; a `warn` is printed and still exits 0) |
+| `0` | Clean (for `loci check`: no `fail` finding; a `warn` is printed and still exits 0. For `loci verify-cite`: every cite is `ok`, or there were none, which it says) |
 | `1` | I/O or unexpected error |
 | `2` | Workfolder or crystal not found (nothing else) |
 | `3` | Bad input: a usage error (unknown flag or command, missing argument), an ambiguous slug |
-| `4` | Ran, found problems: the command read your files and a finding failed the run (for `loci check`, a `fail`); the findings are its output, not an error |
+| `4` | Ran, found problems: the command read your files and a finding failed the run (for `loci check`, a `fail`; for `loci verify-cite`, a cite that is not `ok`); the findings are its output, not an error |
 
 Errors go to stderr and leave stdout empty, with or without `--json`. The full contract, with each
 command's flags and `--json` keys, is [`CONTRACT.md`](CONTRACT.md); tests hold it.
