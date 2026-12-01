@@ -624,7 +624,7 @@ fn g_words_match_whole_and_the_limits_are_visible() {
     let root = s.copy(&setup("g/notes"), "notes");
     let v = s.recall(&root, "árvíztűrő", &[]);
     assert_eq!(results(&v)[0]["path"], "hu.md");
-    assert_eq!(v["tokenizer"], "unicode-alnum-v1");
+    assert_eq!(v["tokenizer"], "unicode-alnum-v2");
     assert_eq!(v["scoring"], "bm25(k1=1.2,b=0.75)");
 
     // Known limits, asserted so they cannot change without notice: no accent folding, no
@@ -634,12 +634,6 @@ fn g_words_match_whole_and_the_limits_are_visible() {
     assert_eq!(v["unmatched_tokens"][0], "arvizturo");
     let v = s.recall(&root, "házban", &[]);
     assert!(results(&v).is_empty());
-    // No Unicode normalisation either: a decomposed é (e + combining accent) does not match the
-    // precomposed one in the file.
-    let v = s.recall(&root, "cafe\u{301}", &[]);
-    assert!(results(&v).is_empty());
-    assert_eq!(v["unmatched_tokens"][0], "cafe");
-
     let v = s.recall(&root, "café", &[]);
     let paths: Vec<&str> = results(&v)
         .iter()
@@ -649,6 +643,33 @@ fn g_words_match_whole_and_the_limits_are_visible() {
         paths.contains(&"fr.md") && paths.contains(&"mixed.md"),
         "{paths:?}"
     );
+}
+
+/// A query and a body in different Unicode forms of `Café` find each other, both ways round: the
+/// combining accent no longer splits the word, and the query is echoed in NFC.
+#[test]
+fn g_a_word_in_either_unicode_form_finds_the_other() {
+    const NFC: &str = "Caf\u{e9}";
+    const NFD: &str = "Cafe\u{301}";
+    let s = Scratch::new("g_nfc");
+    for (body_form, query_form) in [(NFD, NFC), (NFC, NFD)] {
+        let root = s.base.join(format!("nfc-{}", body_form.len()));
+        fs::create_dir_all(&root).unwrap();
+        fs::write(
+            root.join("menu.md"),
+            format!("The {body_form} on the corner.\n"),
+        )
+        .unwrap();
+        fs::write(root.join("other.md"), "A cafe without an accent.\n").unwrap();
+        let v = s.recall(&root, query_form, &[]);
+        assert_eq!(v["query_tokens"], serde_json::json!(["caf\u{e9}"]), "{v}");
+        assert_eq!(v["unmatched_tokens"], serde_json::json!([]), "{v}");
+        let paths: Vec<&str> = results(&v)
+            .iter()
+            .map(|r| r["path"].as_str().unwrap())
+            .collect();
+        assert_eq!(paths, ["menu.md"], "{v}");
+    }
 }
 
 #[test]
