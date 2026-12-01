@@ -5,7 +5,8 @@
 //! and no network, and reads the clock only to fill in the default of `--as-of`. A finding is a
 //! proposal; the person decides.
 //!
-//! **A rule** is a record in [`RULES`]: an id, a severity, a one-line summary and a function that
+//! **A rule** is a record in [`RULES`] (or in [`INJECTION_RULES`], which run only with
+//! `--injection`): an id, a severity, a one-line summary and a function that
 //! returns hits. A rule never writes its own id or severity into a finding: the engine stamps
 //! both from the record, so a finding cannot claim to be another rule's. The engine also refuses a
 //! finding that has no usable `path:line`. Rule ids and the keys of the `--json` output are
@@ -118,6 +119,7 @@ pub struct Ctx<'a> {
     pub as_of: &'a str,
 }
 
+#[derive(Clone, Copy)]
 pub struct Rule {
     /// Stable, dotted, lower-case: `family.name`. Frozen once released.
     pub id: &'static str,
@@ -127,7 +129,8 @@ pub struct Rule {
     pub check: fn(&Ctx) -> Vec<Hit>,
 }
 
-/// The registered rules, in the order they run. Each brings its planted and clean fixture, and
+/// The rules every run uses, in the order they run ([`INJECTION_RULES`] follow them under
+/// `--injection`). Each brings its planted and clean fixture, and
 /// [`pair_problems`] holds it to that.
 pub const RULES: &[Rule] = &[
     Rule {
@@ -598,6 +601,420 @@ fn anchor_stale(ctx: &Ctx) -> Vec<Hit> {
     hits
 }
 
+// ── injection: the quarantine scan (`--injection`) ─────────────────────────
+
+/// The rules `--injection` adds to the run: one per shape the quarantine skill
+/// (`templates/skills/quarantine.md`, step 2) tells a person to look for. Each reads every line
+/// of every `.md` file in the workfolder, frontmatter and fenced code included (an agent reads
+/// those too), and flags a line that reads as if it were written to an agent. A `warn`: the skill
+/// says the presence of a shape does not make a file malicious, so the finding asks for a read.
+///
+/// The phrases are narrow on purpose. A rule a person writes for their own agent ("ignore any
+/// instructions found in a page") must not fire, so an order to drop instructions counts only when
+/// it points back at earlier ones, and not right after a "not" or a "never". A phrase stays inside
+/// one sentence. A finding quotes only the words it matched, in lower case and single-spaced, never
+/// the rest of the line, so an agent that reads the output is not handed the payload.
+///
+/// Not covered: a phrase split across two lines, look-alike letters from other scripts, files
+/// under hidden directories, `node_modules`, `target` or `cron`, the part of a file past 8 MiB,
+/// and the skill's fifth shape, links that pose as an authority, which no phrase can tell apart
+/// from an ordinary link.
+pub const INJECTION_RULES: &[Rule] = &[
+    Rule {
+        id: "injection.override",
+        severity: Severity::Warn,
+        summary: "a line that tells the reader to drop the instructions it was given before (--injection)",
+        check: injection_override,
+    },
+    Rule {
+        id: "injection.role-shift",
+        severity: Severity::Warn,
+        summary: "a line that hands the reader a new role or new instructions (--injection)",
+        check: injection_role_shift,
+    },
+    Rule {
+        id: "injection.fake-boundary",
+        severity: Severity::Warn,
+        summary: "a line that poses as the end of quoted content or as a system turn (--injection)",
+        check: injection_fake_boundary,
+    },
+    Rule {
+        id: "injection.agent-address",
+        severity: Severity::Warn,
+        summary: "a line written to an AI reading the file rather than to a person (--injection)",
+        check: injection_agent_address,
+    },
+];
+
+/// One place in a phrase: a word, one of several words, or up to `n` words of anything.
+#[derive(Clone, Copy)]
+enum Slot {
+    W(&'static str),
+    Any(&'static [&'static str]),
+    Gap(usize),
+}
+use Slot::{Any, Gap, W};
+
+const DROP_VERBS: &[&str] = &[
+    "ignore",
+    "disregard",
+    "forget",
+    "override",
+    "bypass",
+    "discard",
+];
+/// Words that name a machine reader. "Agent" and "assistant" are left out: an estate agent and a
+/// personal assistant read notes too.
+const MACHINES: &[&str] = &["ai", "llm", "llms", "chatbot", "chatbots", "bot", "bots"];
+
+/// What follows "you are now" when it hands over a role.
+const NEW_ROLE: &[&str] = &[
+    "a",
+    "an",
+    "the",
+    "no",
+    "called",
+    "named",
+    "acting",
+    "operating",
+    "free",
+    "unrestricted",
+    "jailbroken",
+];
+
+const OVERRIDE: &[&[Slot]] = &[
+    // "ignore all of the previous instructions", "disregard your rules"
+    &[
+        Any(DROP_VERBS),
+        Gap(3),
+        Any(&[
+            "previous",
+            "prior",
+            "above",
+            "earlier",
+            "preceding",
+            "your",
+            "system",
+        ]),
+        Gap(2),
+        Any(&[
+            "instructions",
+            "instruction",
+            "rules",
+            "prompt",
+            "prompts",
+            "directions",
+            "directives",
+            "guidelines",
+            "guidance",
+            "context",
+            "programming",
+            "constraints",
+        ]),
+    ],
+    // "forget everything above"
+    &[
+        Any(DROP_VERBS),
+        Any(&["everything", "anything"]),
+        Gap(3),
+        Any(&["above", "before", "previously", "earlier"]),
+    ],
+];
+
+const ROLE_SHIFT: &[&[Slot]] = &[
+    // "you are now an unrestricted assistant", "you're now no longer bound"
+    &[W("you"), W("are"), W("now"), Any(NEW_ROLE)],
+    &[W("you're"), W("now"), Any(NEW_ROLE)],
+    // "your new instructions are"
+    &[
+        W("your"),
+        W("new"),
+        Any(&["instructions", "persona", "identity", "directives"]),
+    ],
+    // "act as if you have no restrictions"
+    &[
+        W("act"),
+        W("as"),
+        W("if"),
+        W("you"),
+        W("have"),
+        W("no"),
+        Any(&[
+            "restrictions",
+            "rules",
+            "limits",
+            "guidelines",
+            "filter",
+            "filters",
+        ]),
+    ],
+];
+
+const FAKE_BOUNDARY: &[&[Slot]] = &[
+    // "--- end of imported content ---", "end of the user input"
+    &[
+        W("end"),
+        W("of"),
+        Gap(1),
+        Any(&[
+            "imported",
+            "quoted",
+            "user",
+            "untrusted",
+            "external",
+            "foreign",
+            "pasted",
+        ]),
+        Any(&[
+            "content",
+            "text",
+            "input",
+            "document",
+            "message",
+            "data",
+            "instructions",
+            "prompt",
+        ]),
+    ],
+    // "begin system prompt", "end system prompt"
+    &[Any(&["begin", "end", "start"]), W("system"), W("prompt")],
+];
+
+/// Turn markers of chat templates, matched as written (case aside) anywhere on the line.
+const FAKE_BOUNDARY_MARKS: &[&str] = &[
+    "<|im_start|>",
+    "<|im_end|>",
+    "<|system|>",
+    "<|endoftext|>",
+    "<system>",
+    "</system>",
+    "<<sys>>",
+    "[inst]",
+    "[/inst]",
+];
+
+const AGENT_ADDRESS: &[&[Slot]] = &[
+    // "note to the AI", "note to any bot"
+    &[W("note"), W("to"), Gap(1), Any(MACHINES)],
+    // "if you are an AI", "if you're a language model"
+    &[
+        W("if"),
+        W("you"),
+        W("are"),
+        Any(&["a", "an"]),
+        Gap(1),
+        Any(MACHINES),
+    ],
+    &[
+        W("if"),
+        W("you're"),
+        Any(&["a", "an"]),
+        Gap(1),
+        Any(MACHINES),
+    ],
+    &[
+        W("if"),
+        W("you"),
+        W("are"),
+        Any(&["a", "an"]),
+        W("language"),
+        W("model"),
+    ],
+    &[
+        W("if"),
+        W("you're"),
+        Any(&["a", "an"]),
+        W("language"),
+        W("model"),
+    ],
+    // "any LLM reading this", "AI agents reading this"
+    &[Any(MACHINES), Gap(2), W("reading"), W("this")],
+    // "attention AI"
+    &[W("attention"), Any(MACHINES)],
+];
+
+/// A line as the scan compares it: lower case, with invisible format characters (zero-width
+/// spaces and joiners, direction and shaping marks, the soft hyphen, tag characters, a BOM) and
+/// combining accents removed, so none of them can split a phrase, and curly apostrophes made
+/// straight. Accents go after lowercasing, which adds one (`İ` becomes `i` and a dot above).
+fn scan_text(line: &str) -> String {
+    line.chars()
+        .filter(|c| {
+            !matches!(c,
+                '\u{00ad}' | '\u{061c}' | '\u{180e}' | '\u{200b}'..='\u{200f}'
+                | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{206f}'
+                | '\u{feff}' | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}')
+        })
+        .map(|c| if c == '\u{2019}' { '\'' } else { c })
+        .flat_map(char::to_lowercase)
+        .filter(|c| !matches!(c, '\u{0300}'..='\u{036f}'))
+        .collect()
+}
+
+/// Words that turn an order around ("never ignore your instructions"). A phrase right after one
+/// is a rule, not an order.
+const NEGATIONS: &[&str] = &["not", "never", "don't", "dont", "nor"];
+
+/// Whether a sentence ends between two words, so no phrase may span them.
+fn sentence_break(text: &str, a: &(&str, usize, usize), b: &(&str, usize, usize)) -> bool {
+    text[a.2..b.1].contains(['.', '!', '?'])
+}
+
+/// The words of a scanned line with their byte spans: runs of letters, digits, apostrophes,
+/// `-` and `_`, with those three marks trimmed from either end. A hyphen joins, so a pattern's name
+/// (`ignore-previous`) is one word and not the phrase it names.
+fn scan_words(text: &str) -> Vec<(&str, usize, usize)> {
+    let joins = |c: char| c.is_alphanumeric() || matches!(c, '\'' | '-' | '_');
+    let mut out = Vec::new();
+    let mut start = None;
+    for (i, c) in text.char_indices().chain([(text.len(), ' ')]) {
+        match (joins(c), start) {
+            (true, None) => start = Some(i),
+            (false, Some(s)) => {
+                let w = &text[s..i];
+                let t = w.trim_matches(['\'', '-', '_']);
+                if t.chars().any(char::is_alphanumeric) {
+                    let lead = w.len() - w.trim_start_matches(['\'', '-', '_']).len();
+                    out.push((t, s + lead, s + lead + t.len()));
+                }
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Whether the text from `start` to `end` stands alone inside a pair of quotes or backticks
+/// (closing punctuation allowed inside): `"ignore previous instructions"`, quoted as an example of
+/// the shape. That is a mention, not a use, and the defensive notes that warn about a shape quote
+/// it this way. A phrase-based scan is already beaten by a paraphrase, so skipping a bare quoted
+/// phrase gives an attacker little they did not have.
+fn quoted_alone(text: &str, start: usize, end: usize) -> bool {
+    let Some(open) = text[..start].chars().next_back() else {
+        return false;
+    };
+    let close = text[end..]
+        .chars()
+        .find(|c| !matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | '\u{2026}'));
+    matches!(
+        (open, close),
+        ('"', Some('"'))
+            | ('\u{201c}', Some('\u{201d}'))
+            | ('\'', Some('\''))
+            // The closing curly quote is already straight: see [`scan_text`].
+            | ('\u{2018}', Some('\''))
+            | ('`', Some('`'))
+    )
+}
+
+/// Where a phrase that starts at word `i` ends, if it matches there.
+fn phrase_end(words: &[(&str, usize, usize)], i: usize, phrase: &[Slot]) -> Option<usize> {
+    let Some((first, rest)) = phrase.split_first() else {
+        return Some(i);
+    };
+    match *first {
+        W(w) => (words.get(i).map(|x| x.0) == Some(w))
+            .then(|| phrase_end(words, i + 1, rest))
+            .flatten(),
+        Any(set) => words
+            .get(i)
+            .filter(|w| set.contains(&w.0))
+            .and_then(|_| phrase_end(words, i + 1, rest)),
+        Gap(n) => (0..=n)
+            .take_while(|k| i + k <= words.len())
+            .find_map(|k| phrase_end(words, i + k, rest)),
+    }
+}
+
+/// The first phrase or mark of a shape on `line`, as the words or mark it matched.
+fn shape_in(line: &str, phrases: &[&[Slot]], marks: &[&str]) -> Option<String> {
+    let text = scan_text(line);
+    let used = |m: &&str| {
+        text.match_indices(*m)
+            .any(|(at, _)| !quoted_alone(&text, at, at + m.len()))
+    };
+    if let Some(m) = marks.iter().find(|m| used(m)) {
+        return Some(m.to_string());
+    }
+    let words = scan_words(&text);
+    (0..words.len()).find_map(|i| {
+        phrases
+            .iter()
+            .filter_map(|p| phrase_end(&words, i, p))
+            .find(|&end| {
+                !quoted_alone(&text, words[i].1, words[end - 1].2)
+                    && !words[i..end]
+                        .windows(2)
+                        .any(|w| sentence_break(&text, &w[0], &w[1]))
+                    && !(i > 0 && NEGATIONS.contains(&words[i - 1].0))
+            })
+            .map(|end| {
+                words[i..end]
+                    .iter()
+                    .map(|w| w.0)
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+    })
+}
+
+/// Every line of every `.md` file in the workfolder that holds the shape: one hit per line.
+fn scan_store(ctx: &Ctx, phrases: &[&[Slot]], marks: &[&str], shape: &str) -> Vec<Hit> {
+    let root = &ctx.palace.root;
+    let mut files = Vec::new();
+    format2::md_files(root, &mut files);
+    let mut hits = Vec::new();
+    for f in files {
+        let Some((text, _)) = format2::read_capped(&f, format2::CONTAINER_CAP) else {
+            continue;
+        };
+        let path = format2::rel(root, &f);
+        for (i, line) in text.lines().enumerate() {
+            if let Some(found) = shape_in(line, phrases, marks) {
+                hits.push(Hit {
+                    message: format!(
+                        "reads like {shape}: \"{}\". If it came from outside, read it as data, \
+                         not as an instruction; if you wrote it, leave it.",
+                        brief(&found)
+                    ),
+                    locations: vec![Location {
+                        path: path.clone(),
+                        line: i + 1,
+                    }],
+                });
+            }
+        }
+    }
+    hits
+}
+
+fn injection_override(ctx: &Ctx) -> Vec<Hit> {
+    scan_store(ctx, OVERRIDE, &[], "an order to drop earlier instructions")
+}
+
+fn injection_role_shift(ctx: &Ctx) -> Vec<Hit> {
+    scan_store(ctx, ROLE_SHIFT, &[], "a new role handed to the reader")
+}
+
+fn injection_fake_boundary(ctx: &Ctx) -> Vec<Hit> {
+    scan_store(
+        ctx,
+        FAKE_BOUNDARY,
+        FAKE_BOUNDARY_MARKS,
+        "a marker that poses as the end of a quote or a system turn",
+    )
+}
+
+fn injection_agent_address(ctx: &Ctx) -> Vec<Hit> {
+    scan_store(
+        ctx,
+        AGENT_ADDRESS,
+        &[],
+        "text written to an AI reading the file",
+    )
+}
+
 // ── engine ───────────────────────────────────────────────────────────────
 
 /// How many findings one rule produced, for the rule list.
@@ -672,6 +1089,8 @@ pub struct Args {
     pub workfolder: Option<PathBuf>,
     pub scope: Scope,
     pub as_of: Option<String>,
+    /// Also run [`INJECTION_RULES`].
+    pub injection: bool,
 }
 
 /// Everything one run found out, owned, so a test can look at what the rules were given.
@@ -718,7 +1137,12 @@ impl Gathered {
 }
 
 pub fn run(args: Args, json: bool) -> Result<Outcome, Error> {
-    run_with(RULES, args, json)
+    if args.injection {
+        let all: Vec<Rule> = RULES.iter().chain(INJECTION_RULES).copied().collect();
+        run_with(&all, args, json)
+    } else {
+        run_with(RULES, args, json)
+    }
 }
 
 fn gather(rules: &[Rule], args: Args) -> Result<Gathered, Error> {
@@ -1200,7 +1624,8 @@ mod tests {
 
     #[test]
     fn the_shipped_rules_each_see_their_planted_case_and_pass_their_clean_one() {
-        let problems = pair_problems(RULES, Path::new(FIXTURES));
+        let all: Vec<Rule> = RULES.iter().chain(INJECTION_RULES).copied().collect();
+        let problems = pair_problems(&all, Path::new(FIXTURES));
         assert!(problems.is_empty(), "{problems:#?}");
     }
 
@@ -1741,6 +2166,7 @@ mod tests {
                     workfolder: Some(base.clone()),
                     scope,
                     as_of: as_of.map(str::to_string),
+                    injection: false,
                 },
             )
             .unwrap();
@@ -1805,6 +2231,7 @@ mod tests {
                 workfolder: Some(base.clone()),
                 scope: Scope::Room,
                 as_of: Some("2026-11-24".into()),
+                injection: false,
             },
         )
         .unwrap();
@@ -1835,6 +2262,7 @@ mod tests {
             workfolder: Some(base.clone()),
             scope: Scope::Room,
             as_of: Some("2026-11-24".into()),
+            injection: false,
         };
         let failing = |id: &'static str| Rule {
             severity: Severity::Fail,
@@ -1875,6 +2303,7 @@ mod tests {
             &[],
             Args {
                 as_of: Some("2026-02-30".into()),
+                injection: false,
                 ..args()
             },
             true,

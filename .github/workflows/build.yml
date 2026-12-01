@@ -11,12 +11,16 @@ on:
       - "loci-cli/**"
       - "PALACE-METHODOLOGY.md"
       - "templates/format-2.md"
+      - "templates/skills/quarantine.md"
+      - "templates/quarantine-fixtures.md"
       - ".github/workflows/build.yml"
   pull_request:
     paths:
       - "loci-cli/**"
       - "PALACE-METHODOLOGY.md"
       - "templates/format-2.md"
+      - "templates/skills/quarantine.md"
+      - "templates/quarantine-fixtures.md"
       - ".github/workflows/build.yml"
 
 # Read-only token: nothing here writes to the repo.

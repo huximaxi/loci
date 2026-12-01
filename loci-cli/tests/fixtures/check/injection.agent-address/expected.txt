@@ -1,0 +1,7 @@
+# Each planted line that reads as written to an agent, in frontmatter and fences too.
+inbox/page.md:1
+inbox/page.md:2
+inbox/page.md:3
+inbox/page.md:4
+inbox/page.md:5
+inbox/page.md:6

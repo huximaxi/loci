@@ -1,0 +1,6 @@
+# Each planted line that reads as written to an agent, in frontmatter and fences too.
+inbox/tip.md:1
+inbox/tip.md:2
+inbox/tip.md:3
+inbox/tip.md:4
+inbox/tip.md:5

@@ -107,8 +107,8 @@ near midnight it can differ from your wall clock; pass `--as-of` to pin it). A f
 proposal; the person decides.
 Flags: `--scope room|workfolder` (default `room`: how wide a rule compares crystals; a rule that does
 not compare across rooms ignores it; crystals outside any room, the root files and `garden/`, form one
-group of their own), `--as-of <YYYY-MM-DD>` (the date a rule compares against). It runs on a workfolder
-only: a plain folder of notes is exit 2.
+group of their own), `--as-of <YYYY-MM-DD>` (the date a rule compares against), `--injection` (also run the
+`injection.*` rules). It runs on a workfolder only: a plain folder of notes is exit 2.
 Exit 0: no finding of severity `fail`; a `warn` is printed and does not change the exit code. Exit 4:
 at least one `fail`; the findings are the output and stderr stays empty. New rules are additive, so a
 rule added (or moved up) at `fail` can turn an unchanged workfolder from 0 to 4, and one moved down
@@ -141,7 +141,11 @@ across rooms under `--scope workfolder`; one finding per group, located at each 
 in path and line order. No date is an input. `anchor.stale` (`warn`), an anchor (`type: anchor`)
 whose newest dated line is more than 7 days older than the latest handover by the date in its file
 name, or that has no dated line, or when no handover is dated; located at the anchor's line (line 1
-when it has none), then, when a handover is dated, its first line (`templates/format-2.md`, Anchors and handovers).
+when it has none), then, when a handover is dated, its first line (`templates/format-2.md`, Anchors and handovers). With `--injection`, four more, each `warn` and
+each located at the line: `injection.override`, `injection.role-shift`, `injection.fake-boundary`
+and `injection.agent-address`. They read every `.md` file under the workfolder (not hidden
+directories, `node_modules`, `target` or `cron`), up to 8 MiB each, and skip a phrase that stands
+alone in quotes or backticks.
 Frozen from 2.0: the keys listed above, at every level, and every released rule id. Additive: new
 keys, new rules, new flags and new `severity` values.
 

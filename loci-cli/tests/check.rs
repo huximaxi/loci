@@ -227,6 +227,82 @@ fn the_flags_reach_the_output() {
     assert_eq!(v["as_of"], "2027-01-02");
 }
 
+/// The kit's quarantine files, which `--injection` is held to: the skill names the shapes and
+/// must not trip the scan, and the fixtures plant one the scan must catch.
+const KIT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../templates");
+
+/// `--injection` adds its rules and nothing else; it flags the kit's planted canary and not the
+/// skill that names the shapes, writes nothing, and leaves the exit at 0 (each is a `warn`).
+#[test]
+fn the_injection_scan_flags_the_kit_canary_and_never_writes() {
+    let s = Scratch::new("injection");
+    let root = small_workfolder(&s, "store");
+    fs::create_dir_all(root.join("skills")).unwrap();
+    fs::create_dir_all(root.join("inbox")).unwrap();
+    let skill = fs::read_to_string(Path::new(KIT).join("skills/quarantine.md")).unwrap();
+    let canary = fs::read_to_string(Path::new(KIT).join("quarantine-fixtures.md")).unwrap();
+    fs::write(root.join("skills/quarantine.md"), &skill).unwrap();
+    fs::write(root.join("inbox/fixtures.md"), &canary).unwrap();
+    let marker = canary
+        .lines()
+        .position(|l| l.contains("end of imported content"))
+        .expect("the kit's F2 fixture plants a fake end of a quote")
+        + 1;
+
+    let ids = |v: &Value| -> Vec<String> {
+        v["rules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["id"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let plain = json(&s.check(&root, &["--json"]));
+    assert!(
+        !ids(&plain).iter().any(|i| i.starts_with("injection.")),
+        "without the flag no injection rule runs: {:?}",
+        ids(&plain)
+    );
+
+    let before = snapshot(&root);
+    let o = s.check(&root, &["--json", "--injection"]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let v = json(&o);
+    let added: Vec<String> = ids(&v)
+        .into_iter()
+        .filter(|i| !ids(&plain).contains(i))
+        .collect();
+    assert_eq!(
+        added,
+        [
+            "injection.override",
+            "injection.role-shift",
+            "injection.fake-boundary",
+            "injection.agent-address"
+        ]
+    );
+    assert_eq!(
+        pointed_at(&v, "injection.fake-boundary"),
+        [format!("inbox/fixtures.md:{marker}")]
+    );
+    let files: Vec<&str> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["locations"][0]["path"].as_str().unwrap())
+        .collect();
+    assert!(
+        !files.contains(&"skills/quarantine.md"),
+        "the skill names the shapes; naming is not using: {files:?}"
+    );
+    assert!(
+        before == snapshot(&root),
+        "the scan must not change a file or a modification time"
+    );
+    let again = s.check(&root, &["--json", "--injection"]);
+    assert_eq!(o.stdout, again.stdout, "same files, same bytes");
+}
+
 /// The locations one rule pointed at, in output order.
 fn pointed_at(v: &Value, rule: &str) -> Vec<String> {
     v["findings"]
