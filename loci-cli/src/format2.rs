@@ -363,9 +363,17 @@ pub fn read_lines(text: &str, file: &str) -> (Vec<Crystal>, Vec<usize>) {
         }
         open = false;
         // Only a bullet shaped like a 1.x crystal (`- **Name** = fact`) is worth a count: it is
-        // the one a person may want to move to the glyph form. Plain instruction bullets are not.
+        // the one a person may want to move to the glyph form. Plain instruction bullets are not,
+        // and neither is one that merely opens in bold (`- **Note:** ask first`).
         if let Some(rest) = t.strip_prefix("- ").or_else(|| t.strip_prefix("* ")) {
-            if rest.trim_start().starts_with("**") {
+            let shaped = rest
+                .trim_start()
+                .strip_prefix("**")
+                .and_then(|r| r.split_once("**"))
+                .is_some_and(|(name, after)| {
+                    !name.trim().is_empty() && after.trim_start().starts_with('=')
+                });
+            if shaped {
                 notes.push(n);
             }
         }
