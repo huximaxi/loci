@@ -202,13 +202,13 @@ fn every_json_command_emits_one_document_with_the_contract_keys() {
                 "scoring",
                 "as_of",
                 "matching_chunks",
-                "scope",
+                "coverage",
                 "results",
             ],
         ),
         (
             vec!["verify-cite", ANSWER],
-            vec!["answer_file", "scope", "cites", "counts", "verified"],
+            vec!["answer_file", "coverage", "cites", "counts", "verified"],
         ),
         (
             vec!["audit"],

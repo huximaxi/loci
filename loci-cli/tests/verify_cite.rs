@@ -180,7 +180,7 @@ fn a_grounded_answer_exits_zero_and_every_cite_is_ok() {
     assert_eq!(v["counts"]["ok"], 2);
     assert_eq!(v["counts"]["ungrounded"], 0);
     assert_eq!(v["verified"], 2);
-    assert_eq!(v["scope"]["roots"][0]["layout"], "rooms-dir");
+    assert_eq!(v["coverage"]["roots"][0]["layout"], "rooms-dir");
     let first = &v["cites"][0];
     assert_eq!(first["style"], "S1");
     assert_eq!(first["path"], "rooms/work/decision.md");
@@ -295,7 +295,7 @@ fn a_claim_that_matches_changes_when_the_file_changes() {
 }
 
 #[test]
-fn text_output_ends_with_the_presence_not_support_line_and_the_scope_line() {
+fn text_output_ends_with_the_presence_not_support_line_and_the_coverage_line() {
     let s = Scratch::new("text");
     let root = s.copy(&fixture("rooms-dir"), "rooms-dir");
     let a = s.answer(GOOD_A);
@@ -320,7 +320,7 @@ fn text_output_ends_with_the_presence_not_support_line_and_the_scope_line() {
         lines[n - 2],
         "this checks that quoted strings are present, not that they support the answer"
     );
-    assert!(lines[n - 1].starts_with("scope: 2 files read"), "{out}");
+    assert!(lines[n - 1].starts_with("coverage: 2 files read"), "{out}");
     assert!(
         stderr(&o).is_empty(),
         "findings are output, not an error: {}",
@@ -352,7 +352,7 @@ fn one_cite_and_one_file_read_say_so_in_the_singular() {
     assert_eq!(code(&o), 0, "{}", stderr(&o));
     let out = String::from_utf8_lossy(&o.stdout).to_string();
     assert!(out.contains("1 cite: 1 ok, 0 ungrounded"), "{out}");
-    assert!(out.contains("scope: 1 file read"), "{out}");
+    assert!(out.contains("coverage: 1 file read"), "{out}");
 }
 
 #[test]
@@ -453,7 +453,7 @@ fn a_plain_note_cite_is_ok_and_an_unreadable_file_is_counted_not_read() {
         "notes/alpha.md:3 \"The kettle boils at the top of the hour.\"\n",
     );
     assert_eq!((c, statuses(&v)), (0, vec!["ok".to_string()]));
-    assert_eq!(v["scope"]["roots"][0]["kind"], "plain");
+    assert_eq!(v["coverage"]["roots"][0]["kind"], "plain");
 
     fs::write(root.join("notes/bad.md"), [b'a', b'\n', 0xff, 0xfe, b'\n']).unwrap();
     let big = vec![b'x'; 1024 * 1024 + 10];
@@ -461,9 +461,9 @@ fn a_plain_note_cite_is_ok_and_an_unreadable_file_is_counted_not_read() {
     let (c, v) = s.verify(&root, "notes/bad.md:1 \"a\" notes/big.md:1 \"x\"\n");
     assert_eq!(c, 4);
     assert_eq!(statuses(&v), ["unreadable", "unreadable"]);
-    assert_eq!(v["scope"]["not_read"]["total"], 2);
-    assert_eq!(v["scope"]["not_read"]["not_utf8"], 1);
-    assert_eq!(v["scope"]["not_read"]["over_cap"], 1);
+    assert_eq!(v["coverage"]["not_read"]["total"], 2);
+    assert_eq!(v["coverage"]["not_read"]["not_utf8"], 1);
+    assert_eq!(v["coverage"]["not_read"]["over_cap"], 1);
 }
 
 // ── V-d: an Obsidian-style vault ───────────────────────────────────────────
@@ -686,7 +686,7 @@ fn a_cite_that_spells_the_case_differently_is_read_as_the_file_it_reaches() {
         );
         assert_eq!(v["cites"][0]["warning"], "stale: superseded");
         assert_eq!(v["cites"][1]["warning"], "stale: superseded");
-        assert_eq!(v["scope"]["files_read"], 1);
+        assert_eq!(v["coverage"]["files_read"], 1);
     }
 }
 
