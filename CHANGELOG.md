@@ -25,6 +25,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   nothing counts or checks it; the warning says how to make it a crystal, or to leave it. Bullets
   inside a fence and tiered crystal lines are not flagged. `status --json`'s
   `legacy_lines_not_counted` is the same set, counted.
+- `loci check` rule `supersession.same-name` (`warn`): two or more unresolved crystals (not retired
+  or struck, no `superseded_by`) with one name and different facts, compared after folding case and
+  whitespace. One finding per group, at every member's line. Per room by default (crystals outside
+  any room are one group); `--scope workfolder` compares across rooms. No date is an input, so a
+  date bump cannot clear it: marking the older one superseded, retiring, renaming, moving or
+  deleting one, or making the facts equal does. The message names the likely newest from
+  `occurred` or `mentioned` when a date tells them apart. Nameless crystals (`◈ : fact` included)
+  are not grouped.
 - `loci recall <query>` (experimental): ask your files a question with no model and no network. BM25
   over a workfolder or any folder of notes, each hit a `path:line` with its crystal state (current,
   due, superseded, retired, or not a crystal). Reads one root, follows no symlink, skips hidden

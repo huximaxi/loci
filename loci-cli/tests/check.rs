@@ -311,6 +311,143 @@ fn a_legacy_bullet_is_a_warn_at_its_line() {
     }
 }
 
+/// Every location of every finding one rule gave, one list per finding.
+fn groups_of(v: &Value, rule: &str) -> Vec<Vec<String>> {
+    v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["rule"] == rule)
+        .map(|f| {
+            f["locations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|l| format!("{}:{}", l["path"].as_str().unwrap(), l["line"]))
+                .collect()
+        })
+        .collect()
+}
+
+const SAME_NAME: &str = "supersession.same-name";
+const VENDOR_LINE: &str = "◈ Vendor: Acme for hosting - valid_until: 2027-01-15\n";
+
+/// The newer `Vendor` from the spec: a dated file crystal with a different fact.
+fn vendor_change(dated: &str) -> String {
+    format!("---\ntype: crystal\ntier: \"◈\"\n{dated}---\n# Vendor\nBolt for hosting\n")
+}
+
+/// Rewrite one line of a file in the scratch copy; the line must be there exactly once.
+fn rewrite(path: &Path, from: &str, to: &str) {
+    let text = fs::read_to_string(path).unwrap();
+    assert_eq!(
+        text.matches(from).count(),
+        1,
+        "{from:?} in {}",
+        path.display()
+    );
+    fs::write(path, text.replacen(from, to, 1)).unwrap();
+}
+
+/// Spec 7.2 on `rooms-dir`: unmodified it has no two unresolved crystals sharing a name
+/// (`Framing` carries `superseded_by`). A dated `Vendor` with another fact in the same room is one
+/// finding at both places, naming the dated one as likely newest; bumping dates or the `--as-of`
+/// leaves it; striking, retiring, superseding or equalising the facts clears it.
+#[test]
+fn two_unresolved_crystals_with_one_name_and_two_facts_are_one_warn() {
+    let s = Scratch::new("same-name");
+    let root = s.copy("rooms-dir");
+    let findings = |as_of: &str| {
+        let o = s.check(&root, &["--json", "--as-of", as_of]);
+        assert_eq!(code(&o), 0, "a warn exits 0: {}", stderr(&o));
+        json(&o)
+    };
+    assert!(groups_of(&findings("2026-11-24"), SAME_NAME).is_empty());
+
+    let work = root.join("rooms/work/CLAUDE.md");
+    let change = root.join("rooms/work/vendor-change.md");
+    fs::write(&change, vendor_change("occurred: 2026-11-20\n")).unwrap();
+    let both = vec![vec![
+        "rooms/work/CLAUDE.md:3".to_string(),
+        "rooms/work/vendor-change.md:1".to_string(),
+    ]];
+    let v = findings("2026-11-24");
+    assert_eq!(groups_of(&v, SAME_NAME), both);
+    let f = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["rule"] == SAME_NAME)
+        .unwrap();
+    assert_eq!(f["severity"], "warn");
+    let m = f["message"].as_str().unwrap();
+    assert!(
+        m.starts_with("2 unresolved crystals named \"Vendor\" have different facts.")
+            && m.ends_with("Likely newest: rooms/work/vendor-change.md:1 (2026-11-20)."),
+        "{m}"
+    );
+
+    // No date is an input: a later valid_until, a mentioned stamp, an as-of past both.
+    rewrite(&work, "valid_until: 2027-01-15", "valid_until: 2028-01-01");
+    fs::write(
+        &change,
+        vendor_change("occurred: 2026-11-20\nmentioned: 2027-03-01\nvalid_until: 2027-02-01\n"),
+    )
+    .unwrap();
+    for as_of in ["2026-11-24", "2027-01-16", "2029-01-01"] {
+        assert_eq!(groups_of(&findings(as_of), SAME_NAME), both, "{as_of}");
+    }
+    rewrite(&work, "valid_until: 2028-01-01", "valid_until: 2027-01-15");
+
+    // Content clears it: each edit on its own, undone before the next.
+    for (what, to) in [
+        ("struck", format!("~~{}~~\n", VENDOR_LINE.trim_end())),
+        ("retired", format!("{VENDOR_LINE}retired: 2026-11-21\n")),
+        (
+            "superseded",
+            format!("{VENDOR_LINE}superseded_by: Vendor (Bolt)\n"),
+        ),
+        ("renamed", VENDOR_LINE.replace("Vendor:", "Old vendor:")),
+    ] {
+        rewrite(&work, VENDOR_LINE, &to);
+        assert!(
+            groups_of(&findings("2026-11-24"), SAME_NAME).is_empty(),
+            "{what} should clear it"
+        );
+        rewrite(&work, &to, VENDOR_LINE);
+    }
+    rewrite(&change, "Bolt for hosting", "Acme  for hosting");
+    assert!(
+        groups_of(&findings("2026-11-24"), SAME_NAME).is_empty(),
+        "equal facts (whitespace aside) are a duplicate, not a clash"
+    );
+}
+
+/// The same `Vendor` in another room is no clash by default (two rooms may mean two things by
+/// one name) and one finding with `--scope workfolder`.
+#[test]
+fn a_same_name_clash_across_rooms_shows_only_under_the_workfolder_scope() {
+    let s = Scratch::new("same-name-rooms");
+    let root = s.copy("rooms-dir");
+    fs::write(
+        root.join("rooms/general/vendor.md"),
+        vendor_change("occurred: 2026-11-20\n"),
+    )
+    .unwrap();
+    let narrow = s.check(&root, &["--json", "--as-of", "2026-11-24"]);
+    assert_eq!(code(&narrow), 0, "{}", stderr(&narrow));
+    assert!(groups_of(&json(&narrow), SAME_NAME).is_empty());
+    let wide = s.check(
+        &root,
+        &["--json", "--as-of", "2026-11-24", "--scope", "workfolder"],
+    );
+    assert_eq!(code(&wide), 0, "{}", stderr(&wide));
+    assert_eq!(
+        groups_of(&json(&wide), SAME_NAME),
+        [["rooms/general/vendor.md:1", "rooms/work/CLAUDE.md:3"]]
+    );
+}
+
 #[test]
 fn bad_input_is_exit_3_and_a_missing_workfolder_is_exit_2_with_empty_stdout() {
     let s = Scratch::new("errors");
