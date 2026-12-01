@@ -1,4 +1,4 @@
-# Each crystal whose valid_until has come at 2026-11-24, on or before the day itself.
+# Each crystal due at 2026-11-24: a valid_until on or before that day, the day itself included.
 garden/first.md:1
 rooms/work/CLAUDE.md:3
 rooms/work/CLAUDE.md:5

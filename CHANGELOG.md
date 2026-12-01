@@ -15,10 +15,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   against; the clock only fills its default). The command and its `--json` output are frozen from
   2.0. The rules land one at a time, each with a planted and a clean fixture and the `path:line` it
   must point at, which CI holds it to.
-- `loci check` rule `valid_until.passed` (`warn`): a live crystal whose `valid_until` is a real date
-  on or before `--as-of`, pointed at the crystal's line. The same crystals `loci recall` calls `due`;
-  a label (`sprint-end`, `2026-Q3`, `2026-02-30`) is unscheduled and never flagged, and retired or
-  superseded crystals are left alone.
+- `loci check` rule `valid_until.due` (`warn`): a live crystal whose `valid_until` is a real date
+  on or before `--as-of` (the day itself counts), pointed at the crystal's line. The same crystals
+  `loci recall` calls `due`; a label (`sprint-end`, `2026-Q3`, `2026-02-30`) is unscheduled and never
+  flagged, and retired or superseded crystals are left alone. A name or fact is quoted up to 80
+  characters.
 - `loci recall <query>` (experimental): ask your files a question with no model and no network. BM25
   over a workfolder or any folder of notes, each hit a `path:line` with its crystal state (current,
   due, superseded, retired, or not a crystal). Reads one root, follows no symlink, skips hidden

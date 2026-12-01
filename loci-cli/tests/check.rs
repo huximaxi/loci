@@ -250,14 +250,14 @@ fn a_valid_until_date_that_has_come_is_a_warn_at_the_crystal() {
     let before = s.check(&root, &["--json", "--as-of", "2026-11-24"]);
     assert_eq!(code(&before), 0, "{}", stderr(&before));
     assert_eq!(
-        pointed_at(&json(&before), "valid_until.passed"),
+        pointed_at(&json(&before), "valid_until.due"),
         Vec::<String>::new()
     );
     let after = s.check(&root, &["--json", "--as-of", "2027-01-02"]);
     assert_eq!(code(&after), 0, "a warn exits 0: {}", stderr(&after));
     let v = json(&after);
     assert_eq!(
-        pointed_at(&v, "valid_until.passed"),
+        pointed_at(&v, "valid_until.due"),
         ["CLAUDE.md:9", "rooms/work/CLAUDE.md:7"]
     );
     let contract = v["findings"]
@@ -270,11 +270,14 @@ fn a_valid_until_date_that_has_come_is_a_warn_at_the_crystal() {
         .unwrap();
     assert_eq!(contract["severity"], "warn");
     let m = contract["message"].as_str().unwrap();
-    assert!(m.starts_with("Contract was valid until 2026-12-31"), "{m}");
+    assert!(
+        m.starts_with("Contract is due: valid until 2026-12-31 (as of 2027-01-02)."),
+        "{m}"
+    );
     let text =
         String::from_utf8_lossy(&s.check(&root, &["--as-of", "2027-01-02"]).stdout).into_owned();
     assert!(
-        text.contains("warn  valid_until.passed  Contract was valid until 2026-12-31"),
+        text.contains("warn  valid_until.due  Contract is due: valid until 2026-12-31"),
         "{text}"
     );
     assert!(text.contains("2 findings (0 fail)"), "{text}");
