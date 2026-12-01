@@ -5,7 +5,8 @@
 //! and no network, and reads the clock only to fill in the default of `--as-of`. A finding is a
 //! proposal; the person decides.
 //!
-//! **A rule** is a record in [`RULES`]: an id, a severity, a one-line summary and a function that
+//! **A rule** is a record in [`RULES`] (or in [`INJECTION_RULES`], which run only with
+//! `--injection`): an id, a severity, a one-line summary and a function that
 //! returns hits. A rule never writes its own id or severity into a finding: the engine stamps
 //! both from the record, so a finding cannot claim to be another rule's. The engine also refuses a
 //! finding that has no usable `path:line`. Rule ids and the keys of the `--json` output are
@@ -128,7 +129,8 @@ pub struct Rule {
     pub check: fn(&Ctx) -> Vec<Hit>,
 }
 
-/// The registered rules, in the order they run. Each brings its planted and clean fixture, and
+/// The rules every run uses, in the order they run ([`INJECTION_RULES`] follow them under
+/// `--injection`). Each brings its planted and clean fixture, and
 /// [`pair_problems`] holds it to that.
 pub const RULES: &[Rule] = &[
     Rule {
