@@ -188,7 +188,8 @@ either: crystals come from the same walk, so a linked room is skipped like any l
 20,000 files and 500,000 chunks per run; past a cap the run stops (the last file is cut at the chunk
 cap) and says so. Text output never prints a control character, a bidi override, a zero-width mark or a
 line separator from a note; `--json` carries the text as it is, so read it with a program, not a terminal. Words are
-compared in Unicode NFC: a decomposed `é` (`e` + combining accent) matches a precomposed one. No compatibility
+compared in Unicode NFC: a decomposed `é` (`e` + combining accent) matches a precomposed one. A mark with no precomposed form (`q` + combining
+tilde) still splits a word, in the query and the notes alike. No compatibility
 folding (NFKC): `ﬁ` does not match `fi`.
 Hit states: `current`, `due` (a real `valid_until` date on or before `--as-of`), `superseded`,
 `retired`, `none` (not a crystal). Order: state group, then score (two decimals), then recency, then
