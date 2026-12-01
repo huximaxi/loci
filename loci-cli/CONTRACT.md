@@ -132,7 +132,9 @@ strings are not sanitised: a message may carry any character, and the text outpu
 hides control characters.
 Rules: `valid_until.due` (`warn`), a live crystal whose `valid_until` is a real date on or before
 `--as-of`, the day itself included (the crystals `loci recall` calls `due`; a label is never
-flagged), located at the crystal's first line.
+flagged), located at the crystal's first line. `legacy.bullet` (`warn`), a glyph-less bullet in the
+1.x crystal shape (`- **Name** = fact`) in a container file, read as a note, located at its line
+(the bullets `status` counts as `legacy_lines_not_counted`).
 Frozen from 2.0: the keys listed above, at every level, and every released rule id. Additive: new
 keys, new rules, new flags and new `severity` values.
 

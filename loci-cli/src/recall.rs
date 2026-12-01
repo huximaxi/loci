@@ -353,9 +353,9 @@ impl Frame {
         let mut found: Vec<Crystal> = Vec::new();
         let mut legacy = 0;
         if container {
-            let (c, n) = format2::read_lines(text, rel);
+            let (c, lines) = format2::read_lines(text, rel);
             found.extend(c);
-            legacy = n;
+            legacy = lines.len();
         }
         if scanned {
             if let Some(c) = format2::read_file_crystal(text, rel) {

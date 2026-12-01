@@ -280,7 +280,35 @@ fn a_valid_until_date_that_has_come_is_a_warn_at_the_crystal() {
         text.contains("warn  valid_until.due  Contract is due: valid until 2026-12-31"),
         "{text}"
     );
-    assert!(text.contains("2 findings (0 fail)"), "{text}");
+    // The third is `rooms-dir`'s legacy bullet, which another rule reports.
+    assert!(text.contains("3 findings (0 fail)"), "{text}");
+}
+
+/// `rooms-dir` keeps one 1.x bullet (`- **Gardening** = ...`, line 41 of the root `CLAUDE.md`):
+/// a warn at that line, on any date. The tiered crystals, and the bullet shapes inside its fences,
+/// are not flagged.
+#[test]
+fn a_legacy_bullet_is_a_warn_at_its_line() {
+    let s = Scratch::new("legacy-bullet");
+    let root = s.copy("rooms-dir");
+    for as_of in ["2026-11-24", "2027-01-02"] {
+        let o = s.check(&root, &["--json", "--as-of", as_of]);
+        assert_eq!(code(&o), 0, "a warn exits 0: {}", stderr(&o));
+        let v = json(&o);
+        assert_eq!(pointed_at(&v, "legacy.bullet"), ["CLAUDE.md:41"], "{as_of}");
+        let f = v["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["rule"] == "legacy.bullet")
+            .unwrap();
+        assert_eq!(f["severity"], "warn");
+        assert!(
+            f["message"].as_str().unwrap().contains("read as a note"),
+            "{}",
+            f["message"]
+        );
+    }
 }
 
 #[test]

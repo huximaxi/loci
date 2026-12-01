@@ -20,6 +20,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `loci recall` calls `due`; a label (`sprint-end`, `2026-Q3`, `2026-02-30`) is unscheduled and never
   flagged, and retired or superseded crystals are left alone. A name or fact is quoted up to 80
   characters.
+- `loci check` rule `legacy.bullet` (`warn`): a glyph-less bullet in the 1.x crystal shape
+  (`- **Name** = fact`) in a container file, pointed at its line. The format reads it as a note, so
+  nothing counts or checks it; the warning says how to make it a crystal, or to leave it. Bullets
+  inside a fence and tiered crystal lines are not flagged. `status --json`'s
+  `legacy_lines_not_counted` is the same set, counted.
 - `loci recall <query>` (experimental): ask your files a question with no model and no network. BM25
   over a workfolder or any folder of notes, each hit a `path:line` with its crystal state (current,
   due, superseded, retired, or not a crystal). Reads one root, follows no symlink, skips hidden

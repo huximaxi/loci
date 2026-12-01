@@ -130,12 +130,20 @@ pub struct Rule {
 
 /// The registered rules, in the order they run. Each brings its planted and clean fixture, and
 /// [`pair_problems`] holds it to that.
-pub const RULES: &[Rule] = &[Rule {
-    id: "valid_until.due",
-    severity: Severity::Warn,
-    summary: "a crystal whose valid_until date has come, the day itself included (a label is unscheduled and never flagged)",
-    check: valid_until_due,
-}];
+pub const RULES: &[Rule] = &[
+    Rule {
+        id: "valid_until.due",
+        severity: Severity::Warn,
+        summary: "a crystal whose valid_until date has come, the day itself included (a label is unscheduled and never flagged)",
+        check: valid_until_due,
+    },
+    Rule {
+        id: "legacy.bullet",
+        severity: Severity::Warn,
+        summary: "a bullet in the 1.x crystal shape (- **Name** = fact), read as a note and never counted",
+        check: legacy_bullet,
+    },
+];
 
 // ── rules ────────────────────────────────────────────────────────────────
 
@@ -181,6 +189,26 @@ fn valid_until_due(ctx: &Ctx) -> Vec<Hit> {
                     line: c.line,
                 }],
             }
+        })
+        .collect()
+}
+
+/// A glyph-less bullet shaped like a 1.x crystal (`- **Name** = fact`) in a root file or a room's
+/// `CLAUDE.md`. The format reads it as a note, so it is never counted and no other rule sees it.
+/// A `warn`: it is a note by the format's own rule, and the person may mean it as one.
+fn legacy_bullet(ctx: &Ctx) -> Vec<Hit> {
+    ctx.reading
+        .notes
+        .iter()
+        .map(|n| Hit {
+            message: "a 1.x crystal bullet is read as a note, so nothing counts or checks it: \
+                      write it as a crystal (◆, ◈ or ◇ Name: fact) to keep it, or leave it as a \
+                      note."
+                .to_string(),
+            locations: vec![Location {
+                path: n.file.clone(),
+                line: n.line,
+            }],
         })
         .collect()
 }
@@ -333,7 +361,7 @@ fn gather(rules: &[Rule], args: Args) -> Result<Gathered, Error> {
         scope: args.scope,
         as_of: as_of.clone(),
         crystals: reading.crystals.len(),
-        legacy: reading.notes,
+        legacy: reading.notes.len(),
         unread: reading.unread.clone(),
         report,
     })
