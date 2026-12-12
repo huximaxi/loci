@@ -82,6 +82,7 @@ nothing is printed about the other, so unset it (or use `--workfolder`) for a pe
 | `loci new <path>` | Scaffold a starter workfolder at `<path>`, then offer `loci init`. `--force` writes into a non-empty directory, never over an existing `CLAUDE.md` or `AGENTS.md` |
 | `loci init` | Interactive wizard. Writes `~/.config/loci/config.toml` |
 | `loci audit` | Egress receipt (experimental): what a runtime recorded as leaving the device, grouped by class, with a hash-chain check. `--wal <path>` and `--since <ISO-8601>` narrow it |
+| `loci wal record --class <c> --dest <host> --event <type>` | Record one egress frame (experimental), called by an agent host's opt-in hook. The payload comes on stdin and is hashed, never kept; `--consent <ref>` and `--wal <path>` are optional |
 | `loci wal verify <bundle>` | Verify an exported proof bundle offline (experimental). `--expect-key <hex>` pins the signer for provenance |
 | `loci overview` | Every command, grouped, with one example each (alias `loci commands`) |
 

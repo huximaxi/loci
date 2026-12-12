@@ -103,6 +103,25 @@ impl Frame {
         h.update(bytes);
         hex::encode(h.finalize())
     }
+
+    /// Hash a payload read from `r` for the local-audit anchor, in fixed-size chunks:
+    /// the bytes are never held whole and never kept. Returns `(payload_hash, byte_count)`.
+    pub fn hash_payload_reader(mut r: impl std::io::Read) -> std::io::Result<(String, u64)> {
+        let mut h = Sha256::new();
+        let mut buf = [0u8; 64 * 1024];
+        let mut n: u64 = 0;
+        loop {
+            let k = match r.read(&mut buf) {
+                Ok(0) => break,
+                Ok(k) => k,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(e),
+            };
+            h.update(&buf[..k]);
+            n += k as u64;
+        }
+        Ok((hex::encode(h.finalize()), n))
+    }
 }
 
 /// Anything that participates in the hash chain (a live `Frame` or a bundle `ProofFrame`).

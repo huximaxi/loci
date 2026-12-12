@@ -10,16 +10,30 @@ use fs2::FileExt;
 use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 pub struct Wal {
     path: PathBuf,
+    lock_wait: Duration,
 }
+
+/// How long `append` waits for another writer's lock before it gives up with an error. A
+/// writer that blocks without limit is killed by its host's hook timeout, and the event is
+/// lost with no trace; an error lets the caller mark the loss.
+pub const LOCK_WAIT: Duration = Duration::from_secs(5);
 
 impl Wal {
     pub fn open(path: impl AsRef<Path>) -> Self {
         Wal {
             path: path.as_ref().to_path_buf(),
+            lock_wait: LOCK_WAIT,
         }
+    }
+
+    /// Wait at most `d` for the append lock (default `LOCK_WAIT`).
+    pub fn with_lock_wait(mut self, d: Duration) -> Self {
+        self.lock_wait = d;
+        self
     }
 
     /// Read all frames in order, skipping unparseable lines. See `read_counted`.
@@ -89,12 +103,29 @@ impl Wal {
     /// Append an event, chaining it to the tip under an exclusive lock. The WAL
     /// assigns `seq` + `prev_frame_hash`; those two caller fields are overwritten.
     pub fn append(&self, mut frame: Frame) -> std::io::Result<Frame> {
-        let f = OpenOptions::new()
-            .create(true)
-            .read(true)
-            .append(true)
-            .open(&self.path)?;
-        f.lock_exclusive()?;
+        let mut o = OpenOptions::new();
+        o.create(true).read(true).append(true);
+        // Never follow a link at the log path: the writer runs with the user's authority
+        // outside any sandbox, and a planted link would turn an append into a write anywhere.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            o.custom_flags(libc::O_NOFOLLOW);
+        }
+        let f = o.open(&self.path)?;
+        let deadline = Instant::now() + self.lock_wait;
+        loop {
+            match f.try_lock_exclusive() {
+                Ok(()) => break,
+                Err(e) if Instant::now() >= deadline => {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::TimedOut,
+                        format!("another writer held the log lock past {:?}: {e}", self.lock_wait),
+                    ))
+                }
+                Err(_) => std::thread::sleep(Duration::from_millis(10)),
+            }
+        }
         let result = (|| {
             // A crash can leave the file ending mid-line. Start on a fresh line, or
             // this frame is glued to the fragment and neither can be parsed.

@@ -1,7 +1,8 @@
 //! loci: read your local workfolder from the terminal.
 //!
 //! Mostly read-shaped commands. No network. No inference. No daemons.
-//! Two commands write: `new` (scaffold) and `init` (config file).
+//! Three commands write: `new` (scaffold), `init` (config file) and `wal record` (one frame
+//! to the egress log, called by an agent host's hook).
 //! Honest about what it is: a CLI that knows the workfolder layout and prints what's there.
 //! It never starts an agent runtime: `loci rain` shows the weather, and the person
 //! starts the round in their own agent.
@@ -22,6 +23,7 @@ mod recall;
 mod scaffold;
 mod tokens;
 mod verify_cite;
+mod wal_record;
 
 #[derive(Parser)]
 #[command(
@@ -154,8 +156,8 @@ enum Cmd {
     Init,
     /// Egress receipt (experimental): what a runtime recorded as leaving the device.
     ///
-    /// Nothing in loci writes this log yet; a runtime that wants receipts calls
-    /// `loci_wal::record_egress`. An empty receipt means nothing was recorded, not
+    /// The log is written only by `loci wal record`, which an agent host calls from an
+    /// opt-in hook. An empty receipt means nothing was recorded, not
     /// that nothing left. Frames are grouped by class with a hash-chain sanity
     /// check. For cryptographic proof, a runtime that holds the signing key exports a
     /// bundle and `wal verify` checks it.
@@ -167,7 +169,7 @@ enum Cmd {
         #[arg(long)]
         since: Option<String>,
     },
-    /// Proof-bundle tools (experimental): verify an exported egress receipt.
+    /// Egress-log tools (experimental): record a frame, verify an exported proof bundle.
     Wal {
         #[command(subcommand)]
         cmd: WalCmd,
@@ -179,6 +181,29 @@ enum Cmd {
 
 #[derive(Subcommand)]
 enum WalCmd {
+    /// Record one egress frame (experimental): called by an agent host's hook, never by a model.
+    ///
+    /// The payload comes on stdin; it is hashed for the local audit and never kept. The
+    /// timestamp comes from the clock. A failed record appends a line to `egress.degraded`
+    /// beside the log and exits non-zero; `LOCI_WAL_DISABLED` records nothing and stamps
+    /// `egress.disabled`.
+    Record {
+        /// How far the content travelled.
+        #[arg(long, value_enum)]
+        class: wal_record::Class,
+        /// The host it went to (`api.example.com`, `127.0.0.1`, `[::1]:11434`).
+        #[arg(long)]
+        dest: String,
+        /// What happened, as `writer.kind` words (`hook.claude-code.read`).
+        #[arg(long)]
+        event: String,
+        /// A reference to a consent record kept elsewhere.
+        #[arg(long)]
+        consent: Option<String>,
+        /// WAL path (default: ~/.loci/wal/egress.jsonl).
+        #[arg(long)]
+        wal: Option<PathBuf>,
+    },
     /// Verify an exported proof bundle offline (experimental; pure, no network).
     ///
     /// Bundles are minted by a runtime that holds the signing key; nothing in this
@@ -300,6 +325,24 @@ fn run(cli: Cli) -> Result<Outcome, Error> {
         Cmd::Init => cmd_init(None),
         Cmd::Audit { wal, since } => cmd_audit(wal, since, cli.json),
         Cmd::Wal { cmd } => match cmd {
+            WalCmd::Record {
+                class,
+                dest,
+                event,
+                consent,
+                wal,
+            } => {
+                return wal_record::run(
+                    wal_record::Args {
+                        class,
+                        dest,
+                        event,
+                        consent,
+                        wal,
+                    },
+                    cli.json,
+                )
+            }
             WalCmd::Verify { bundle, expect_key } => {
                 cmd_wal_verify(&bundle, expect_key.as_deref(), cli.json)
             }
@@ -992,8 +1035,9 @@ fn cmd_audit(wal_arg: Option<PathBuf>, since: Option<String>, json: bool) -> Res
         .last()
         .and_then(|l| l.split_whitespace().next())
         .map(|s| s.to_string());
+    // The writer appends one stamp per suppressed record; the latest is the last line.
     let disabled_at = read_marker(&path.with_file_name("egress.disabled"))?
-        .map(|s| s.trim().to_string())
+        .and_then(|s| s.lines().rev().find(|l| !l.trim().is_empty()).map(|l| l.trim().to_string()))
         .filter(|t| !t.is_empty() && since.as_deref().map_or(true, |s| t.as_str() >= s));
     let (all, unreadable_lines) = Wal::open(&path).read_counted()?;
     let (chain_ok, break_seq) = match Wal::verify_full(&all) {

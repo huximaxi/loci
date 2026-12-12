@@ -198,6 +198,48 @@ mod tests {
     }
 
     #[test]
+    fn a_held_lock_times_out_with_an_error_instead_of_hanging() {
+        use fs2::FileExt;
+        let path = tmp("held");
+        let _ = std::fs::remove_file(&path);
+        std::fs::write(&path, "").unwrap();
+        let holder = std::fs::OpenOptions::new().append(true).open(&path).unwrap();
+        holder.lock_exclusive().unwrap();
+        let t = std::time::Instant::now();
+        let r = Wal::open(&path)
+            .with_lock_wait(std::time::Duration::from_millis(200))
+            .append(mkframe("a.com"));
+        assert_eq!(r.unwrap_err().kind(), std::io::ErrorKind::TimedOut);
+        assert!(t.elapsed() < std::time::Duration::from_secs(3));
+        FileExt::unlock(&holder).unwrap();
+        assert!(Wal::open(&path).append(mkframe("a.com")).is_ok());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn append_refuses_a_link_at_the_log_path() {
+        let victim = tmp("victim");
+        let link = tmp("link");
+        let _ = std::fs::remove_file(&link);
+        std::fs::write(&victim, "precious\n").unwrap();
+        std::os::unix::fs::symlink(&victim, &link).unwrap();
+        assert!(Wal::open(&link).append(mkframe("a.com")).is_err());
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "precious\n");
+        let _ = std::fs::remove_file(&link);
+        let _ = std::fs::remove_file(&victim);
+    }
+
+    #[test]
+    fn streamed_payload_hash_matches_the_whole_buffer_hash() {
+        let bytes: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
+        let (h, n) = Frame::hash_payload_reader(&bytes[..]).unwrap();
+        assert_eq!(h, Frame::hash_payload(&bytes));
+        assert_eq!(n, bytes.len() as u64);
+        assert_eq!(Frame::hash_payload_reader(&b""[..]).unwrap(), (Frame::hash_payload(b""), 0));
+    }
+
+    #[test]
     fn record_egress_writes_a_classed_frame() {
         let path = tmp("rec");
         let _ = std::fs::remove_file(&path);
