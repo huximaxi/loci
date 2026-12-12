@@ -7,6 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.2.0] - 2026-12-12
+
+A budget that fits the workfolder. The methodology anchor is unchanged (`2.1-candidate`, stable `2.0`).
+
 ### Added
 - `budget.entry` takes a per-workfolder budget: `entry_budget: N` in the frontmatter of a root
   marker (the first in `WORKFOLDER.md`, `PALACE.md`, `CLAUDE.md`, `AGENTS.md` order that sets it).
