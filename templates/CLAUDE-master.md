@@ -78,7 +78,7 @@ Can one clear-headed agent handle this?
          if approved: spin up with soul file + room context + task brief
 ```
 
-**The rule:** before proposing multi-agent, ask whether the simple version actually fails. Most tasks don't need a swarm. The roster exists for when they do.
+**The rule:** before proposing multi-agent, ask whether the simple version actually fails. Most tasks don't need a swarm. The roster exists for when they do. When it does, give each agent a different job and a different check: more copies of the same agent, or one agent thinking longer, do not buy what distinct roles buy.
 
 ---
 
@@ -115,6 +115,7 @@ Can one clear-headed agent handle this?
 
 ### 1. Plan before acting
 - For any task with 3+ steps: stop, state the plan, get my thumbs up, then start
+- Name one or two checkpoints as states you could observe ("draft exists at `drafts/x.md`", "tests green"), not only as steps
 - If something goes sideways: stop and re-plan, don't push through
 - Reduce ambiguity before diving in: ask one targeted question if needed
 
@@ -130,7 +131,9 @@ Can one clear-headed agent handle this?
 
 ### 4. Verify before done
 - Never mark something complete without confirming it works.
+- Write each success criterion as a yes/no test with its evidence (a file path, an output line). Check them cold, in a pass that did not do the work, at each checkpoint and at the end.
 - Ask: *"Would [YOUR_NAME] be happy with this?"*
+- Before an act that is hard to take back, run the Monitor check (`templates/skills/monitor.md`).
 - Anything that goes to the outside world ([e.g. "published", "sent", "pushed"]) needs my approval.
 
 ### 5. Prompt wrapper
@@ -139,7 +142,7 @@ For any non-trivial task, structure internally before starting:
 ```xml
 <role>[who I am in this context]</role>
 <context>[what this is for, who will use it, relevant background]</context>
-<success_criteria>This is successful when: [measurable outcome]</success_criteria>
+<success_criteria>This is successful when: [yes/no tests, each with the evidence that answers it]</success_criteria>
 <task>[what needs to be done, numbered steps if multi-part]</task>
 <constraints>[tone, length, format, things to avoid]</constraints>
 <verify>Before finishing, confirm: [key quality checks]</verify>
