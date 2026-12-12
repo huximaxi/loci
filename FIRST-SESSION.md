@@ -17,7 +17,7 @@
 **If you're setting up manually**: make sure you've filled in at minimum:
 - ✅ `templates/CLAUDE-master.md` → filled in and saved as `PALACE.md` (the primary file), with a two-line pointer beside it in [your agent's entry file](SETUP-GUIDE.md#your-agents-entry-file) (`CLAUDE.md` or `AGENTS.md`)
 - ✅ `templates/SOUL.md` → saved as `soul/SOUL.md`
-- ✅ At least one room file → `rooms/[room-name]/CLAUDE.md` or `AGENTS.md`, whichever your agent reads
+- ✅ At least one room file → `rooms/[room-name]/AGENTS.md`
 
 See `SETUP-GUIDE.md` for the full walkthrough, or `AGENT-SETUP.md` to have your agent do it for you.
 

@@ -10,15 +10,15 @@ use std::path::{Path, PathBuf};
 
 /// Files written into a fresh workfolder, as (relative path, contents). The layout
 /// is the `rooms/<room>/CLAUDE.md` shape that `palace::validate` accepts, with a
-/// `PALACE.md` marker at the root and two thin pointers beside it: `CLAUDE.md` for
-/// Claude Code, `AGENTS.md` for Codex, opencode and Goose.
+/// `PALACE.md` marker at the root, an `AGENTS.md` pointer beside it, and a one-line
+/// `CLAUDE.md` that imports `AGENTS.md` for Claude Code. Rooms hold an `AGENTS.md`.
 pub const STARTER_FILES: &[(&str, &str)] = &[
     ("PALACE.md", PALACE_MD),
     ("CLAUDE.md", CLAUDE_MD),
     ("AGENTS.md", AGENTS_MD),
     ("soul/SOUL.md", SOUL_MD),
     ("soul/handovers/.gitkeep", ""),
-    ("rooms/general/CLAUDE.md", ROOM_MD),
+    ("rooms/general/AGENTS.md", ROOM_MD),
     ("skills/session-open.md", SKILL_SESSION_OPEN),
     ("skills/session-close.md", SKILL_SESSION_CLOSE),
     ("skills/palace-maintenance.md", SKILL_PALACE_MAINTENANCE),
@@ -57,8 +57,8 @@ const PALACE_MD: &str = r#"# [Your name]'s Workfolder
 
 This is the workfolder root and the primary operating file: whose workfolder this is, how
 it works, and where to look first. It belongs to no particular tool, so it is not
-named for one. Change your AI and the workfolder stays; the `CLAUDE.md` and `AGENTS.md`
-beside it are thin pointers for the agents that read them.
+named for one. Change your AI and the workfolder stays; the `AGENTS.md` beside it is a
+thin pointer, and `CLAUDE.md` is one line that hands Claude Code to it.
 
 ## Read order (every session)
 At the start of a session, read this file, then `soul/SOUL.md` if it exists, then
@@ -75,11 +75,11 @@ it.
 ## What is here
 - `soul/SOUL.md`: your AI's character, grown slowly over sessions.
 - `soul/handovers/`: session memory, what happened and what is next.
-- `rooms/<room>/CLAUDE.md`: context for one area of work.
+- `rooms/<room>/AGENTS.md`: context for one area of work.
 - `skills/`: repeatable rituals (session open/close, maintenance, eval).
 - `tracker.json`: what is active, what is blocked.
-- `CLAUDE.md`, `AGENTS.md`: thin pointers that send your agent here first (Claude Code
-  reads `CLAUDE.md`; Codex, opencode and Goose read `AGENTS.md`).
+- `AGENTS.md`: a thin pointer that sends your agent here first.
+- `CLAUDE.md`: one line, `@AGENTS.md`, so Claude Code reads the same pointer.
 
 ## How we work
 - Read the workfolder first; act from context, not from scratch.
@@ -92,17 +92,12 @@ This is a starter workfolder. The full templates kit (roles, more skills) is the
 richer door: loci.garden.
 "#;
 
-const CLAUDE_MD: &str = r#"# CLAUDE.md: pointer to PALACE.md
+/// Claude Code reads `CLAUDE.md`, not `AGENTS.md`; this one line imports the real pointer, so
+/// there is one pointer and nothing to keep in step.
+const CLAUDE_MD: &str = "@AGENTS.md\n";
 
-> A thin pointer for the agent that reads this file. The operating instructions live in
-> `PALACE.md`, the primary file, so a person who switches tools carries the workfolder, not this.
-
-Read PALACE.md first. Then soul/SOUL.md if it exists. Then the newest file in
-soul/handovers/. Then the room we are in.
-"#;
-
-/// The same pointer for agents that read `AGENTS.md`. Only the title differs; a test holds
-/// the rest equal, so the two never drift.
+/// The pointer every agent ends up reading: Codex, opencode and Goose directly, Claude Code
+/// through `CLAUDE.md`.
 const AGENTS_MD: &str = r#"# AGENTS.md: pointer to PALACE.md
 
 > A thin pointer for the agent that reads this file. The operating instructions live in
@@ -245,6 +240,7 @@ mod tests {
         assert!(dir.join("PALACE.md").exists());
         assert!(dir.join("CLAUDE.md").exists());
         assert!(dir.join("AGENTS.md").exists());
+        assert!(dir.join("rooms/general/AGENTS.md").exists());
         assert!(dir.join("soul/SOUL.md").exists());
         assert!(dir.join("skills/session-close.md").exists());
         assert!(dir.join("skills/skill-eval.md").exists());
@@ -285,28 +281,20 @@ mod tests {
         );
     }
 
-    /// F2: `CLAUDE.md` is a thin pointer, not the master prompt. It sends the reader
-    /// to `PALACE.md` first and no longer carries the "who you are / who I am"
-    /// substance.
+    /// F2: the pointer is thin, not the master prompt. It sends the reader to `PALACE.md`
+    /// first and carries none of the operating substance.
     #[test]
-    fn claude_md_is_a_thin_pointer_to_palace() {
-        assert!(
-            CLAUDE_MD.contains("Read PALACE.md first"),
-            "CLAUDE.md must point at PALACE.md first"
-        );
-        assert!(
-            !CLAUDE_MD.contains("master prompt"),
-            "CLAUDE.md is no longer the master prompt"
-        );
-        assert!(
-            !CLAUDE_MD.contains("## Who I am"),
-            "the operating substance belongs in PALACE.md, not CLAUDE.md"
-        );
-        // A pointer, not a document: keep it short.
-        assert!(
-            CLAUDE_MD.lines().count() < 12,
-            "CLAUDE.md should stay a thin pointer"
-        );
+    fn agents_md_is_a_thin_pointer_to_palace() {
+        assert!(AGENTS_MD.contains("Read PALACE.md first"), "AGENTS.md must point at PALACE.md first");
+        assert!(!AGENTS_MD.contains("## Who I am"), "the substance belongs in PALACE.md");
+        assert!(AGENTS_MD.lines().count() < 12, "AGENTS.md should stay a thin pointer");
+        assert!(!AGENTS_MD.contains("Claude"), "the pointer names no vendor");
+    }
+
+    /// 2.1 H2, D1 (b): `CLAUDE.md` is one import line and nothing else, so it cannot drift.
+    #[test]
+    fn claude_md_is_one_import_of_agents_md() {
+        assert_eq!(CLAUDE_MD, "@AGENTS.md\n");
     }
 
     /// An existing entry file survives `loci new --force` byte for byte; the rest is written.
@@ -316,22 +304,13 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("AGENTS.md"), "my project's own instructions\n").unwrap();
         let written = write_files(&dir).unwrap();
+        let root_agents = dir.join("AGENTS.md");
         let kept = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
         let claude = dir.join("CLAUDE.md").exists();
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(kept, "my project's own instructions\n");
-        assert!(!written.iter().any(|p| p.ends_with("AGENTS.md")));
+        assert!(!written.contains(&root_agents), "the root AGENTS.md is kept, not written");
         assert!(claude, "the absent pointer is still written");
-    }
-
-    /// 2.1 H2: the two pointers say the same thing; only the title line differs.
-    #[test]
-    fn claude_md_and_agents_md_are_the_same_pointer() {
-        let body = |s: &str| s.lines().skip(1).collect::<Vec<_>>().join("\n");
-        assert_eq!(body(CLAUDE_MD), body(AGENTS_MD));
-        assert!(AGENTS_MD.starts_with("# AGENTS.md: pointer to PALACE.md"));
-        assert!(AGENTS_MD.lines().count() < 12, "AGENTS.md should stay a thin pointer");
-        assert!(!CLAUDE_MD.contains("Claude"), "the pointer names no vendor");
     }
 
     /// Voice law: no em-dashes in the two operating templates (use a colon, a comma,

@@ -30,27 +30,28 @@ The workfolder lives on your computer. Your agent reads it at the start of each 
 | File | What it is | How often you touch it |
 |---|---|---|
 | `PALACE.md` | The master prompt, and the primary file: who your AI is, who you are, how you work. AI-agnostic, so it carries across tools | Set up once, update occasionally |
-| Entry file (`CLAUDE.md` or `AGENTS.md`) | A two-line pointer to `PALACE.md`, in the file your agent reads first ([which one](#your-agents-entry-file)) | Set up once |
+| Entry file (`AGENTS.md`) | A two-line pointer to `PALACE.md`, in the file your agent reads first ([which one](#your-agents-entry-file)) | Set up once |
 | `soul/SOUL.md` | Your AI's character file, grows over sessions | Your agent updates it; you read it |
 | `soul/handovers/YYYY-MM-DD.md` | Session memory: what happened, decisions made, what's next | Your agent writes these at the end of sessions |
-| `rooms/[room]/CLAUDE.md` or `AGENTS.md` | The room file: what your agent should know for this area of work | Set up once per room |
+| `rooms/[room]/AGENTS.md` | The room file: what your agent should know for this area of work | Set up once per room |
 | `tracker.json` | Simple project tracker: what tracks are active, what's blocked | Your agent updates; you review |
 
 ### Your agent's entry file
 
-Each agent reads one file at the root of the folder it opens. Your two-line pointer goes there.
+Each agent reads one file at the root of the folder it opens. Your two-line pointer lives in
+`AGENTS.md`; an agent that reads a different file gets a one-line hand-off to it.
 
 | Agent | Entry file |
 |---|---|
-| Claude Code | `CLAUDE.md` |
-| Codex, opencode, Goose | `AGENTS.md` |
+| Codex, opencode, Goose | `AGENTS.md` (the pointer) |
+| Claude Code | `CLAUDE.md`, one line: `@AGENTS.md` |
 | Cursor | `.cursor/rules` (documented only; the loci CLI does not read it) |
 
 What the loci CLI recognises:
 
 - **A workfolder** is a folder with `WORKFOLDER.md`, `PALACE.md`, `CLAUDE.md` or `AGENTS.md` at its root.
-- **A room** is a folder holding a `CLAUDE.md` or an `AGENTS.md` (the room file). A room may hold both: the CLI reads both, and a link from one to the other (`ln -s CLAUDE.md AGENTS.md`) is read once.
-- **`loci new`** writes `PALACE.md` plus both pointers, `CLAUDE.md` and `AGENTS.md`, with the same text. Keep the one your agent reads; deleting the other is fine.
+- **A room** is a folder holding an `AGENTS.md` (the room file; a `CLAUDE.md` still counts). A room may hold both: the CLI reads both, and a link from one to the other (`ln -s CLAUDE.md AGENTS.md`) is read once.
+- **`loci new`** writes `PALACE.md`, the `AGENTS.md` pointer, a one-line `CLAUDE.md` (`@AGENTS.md`) and a first room, `rooms/general/AGENTS.md`. It never overwrites an existing `CLAUDE.md` or `AGENTS.md`.
 
 ---
 
@@ -114,14 +115,15 @@ A "room" is just a focus area with its own context file. You might have:
 - 🎨 **Creative Room:** art, design, music, film
 - 📚 **Learning Room:** courses, books, things you're studying
 
-You don't need more than 2–3 to start. Copy `room-template.md` into `rooms/[room-name]/` as the room file (`CLAUDE.md` or `AGENTS.md`, whichever your agent reads) for each one and fill in the basics.
+You don't need more than 2–3 to start. Copy `room-template.md` into `rooms/[room-name]/` as the room file (`AGENTS.md`) for each one and fill in the basics.
 
 ---
 
 ## Step 5: Start your first session
 
-First, create the pointer: your [agent's entry file](#your-agents-entry-file) beside your `PALACE.md`,
-two lines, so your agent loads it automatically and is sent to the primary file:
+First, create the pointer: `AGENTS.md` beside your `PALACE.md`, two lines, so your agent loads it
+automatically and is sent to the primary file (Claude Code: also add a `CLAUDE.md` holding the one
+line `@AGENTS.md`; see [the table](#your-agents-entry-file)):
 
 ```
 Read PALACE.md first. Then soul/SOUL.md if it exists. Then the newest file in soul/handovers/.
@@ -200,7 +202,8 @@ If you set up automated runs (morning check-ins, autodreams, etc.), two things m
 ```
 my-workfolder/
   PALACE.md                    ← master prompt, primary, AI-agnostic (start here)
-  CLAUDE.md                    ← two-line pointer to PALACE.md (or AGENTS.md: your entry file)
+  AGENTS.md                    ← two-line pointer to PALACE.md
+  CLAUDE.md                    ← one line, @AGENTS.md (for Claude Code)
   tracker.json                 ← project tracking
   soul/
     SOUL.md                    ← your AI's character
@@ -208,11 +211,11 @@ my-workfolder/
       2026-03-20.md            ← session memories build up here
   rooms/
     work-room/
-      CLAUDE.md                ← work room context (the room file: CLAUDE.md or AGENTS.md)
+      AGENTS.md                ← work room context (the room file)
     writing-room/
-      CLAUDE.md                ← writing room context
+      AGENTS.md                ← writing room context
     ideas-room/
-      CLAUDE.md                ← ideas room context
+      AGENTS.md                ← ideas room context
   _templates/                  ← the templates folder (keep for reference)
 ```
 

@@ -11,8 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `AGENTS.md` marks a workfolder and a room, read the same way as `CLAUDE.md`. A room may hold
   both; a link from one to the other (`ln -s CLAUDE.md AGENTS.md`) is read once, so crystals never
   count twice.
-- `loci new` writes an `AGENTS.md` pointer beside `CLAUDE.md`, with the same text, so a starter
-  workfolder opens in Codex, opencode and Goose as it does in Claude Code.
+- `loci new` writes the pointer as `AGENTS.md` and its first room as `rooms/general/AGENTS.md`;
+  `CLAUDE.md` is one line, `@AGENTS.md`, so Claude Code reads the same pointer. One pointer, nothing
+  to keep in step, and a starter workfolder opens in Codex, opencode and Goose as in Claude Code.
 
 ### Changed
 - The setup docs speak to your agent, not one vendor. `SETUP-GUIDE.md` has one table of entry
