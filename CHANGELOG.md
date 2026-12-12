@@ -7,6 +7,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.0.0] - 2026-12-12
+
+### Changed
+- The version line moves to `2.0.0` (the CLI and `package.json`); `loci --version` prints
+  `loci 2.0.0 (loci format 2)`. The methodology anchor graduates to `2.0` stable after a clean
+  seven-day soak of `2.0.0-rc.2`. No change to the format, the commands or their output since rc.2.
+  Everything below this entry shipped across `2.0.0-rc.1` and `2.0.0-rc.2`.
+
 ### Added
 - `loci check`: ask the workfolder whether it still agrees with itself. Read-only; findings come as
   `path:line`, and every run says how many rules ran, how many crystals were read and which files it
