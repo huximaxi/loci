@@ -100,7 +100,7 @@ detection fix operationalise the 1.5 doctrine without changing it:
   network, no inference. The third door alongside the templates kit and the
   desktop app.
 - `templates/roles/`: a shelf of filled role examples (`adversary.md`,
-  `operator.md`) showing the engine-room pair pattern (theoria + praxis). The
+  `operator.md`) showing the paired-role pattern (theoria + praxis). The
   empty skeleton at `templates/persona-template.md` stays the starting point;
   the shelf shows working examples you can lift directly.
 - `templates/skills/`: portable disciplines with stated triggers, procedures,

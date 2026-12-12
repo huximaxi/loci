@@ -7,7 +7,7 @@ $ loci status
 workfolder : /Users/you/workfolder
 layout : rooms-at-root
 rooms  : 4
-         engine-room              (18 crystals: 6 ◆ · 8 ◈ · 4 ◇)
+         operations               (18 crystals: 6 ◆ · 8 ◈ · 4 ◇)
          great-hall               (37 crystals: 20 ◆ · 12 ◈ · 5 ◇ · 2 retired)
          observatory              (12 crystals: 3 ◆ · 6 ◈ · 3 ◇)
          soul                     (9 crystals: 9 ◆)
