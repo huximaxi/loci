@@ -11,14 +11,16 @@ Workfolder methodology version tracker. The structural and intellectual core of 
 
 > This document tracks the *methodology* line of loci-core: the plain-text templates, on one version line with the CLI from 2.0.
 
-> loci-core version: 2.0-candidate
-> stable: 1.2
-> status: candidate
-> updated: 2026-11-25
+> loci-core version: 2.0
+> stable: 2.0
+> status: stable
+> updated: 2026-12-12
 
 ---
 
-## v2.0-candidate · 2026-11-25
+## v2.0 · stable 2026-12-12 (candidate from 2026-11-25)
+
+Graduated after a clean seven-day soak of `2.0.0-rc.2` and a `loci check` run on a real workfolder; nothing walked back.
 
 **One version line.** The methodology, the templates kit and the CLI now share one
 number. The methodology spent 1.0 to 1.6 on its own; the frozen crystal format
