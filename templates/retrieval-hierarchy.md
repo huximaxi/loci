@@ -122,7 +122,7 @@ Session start:
   ─────────────────────
   Baseline             ~350 tokens
 
-Work happens: ~400-800 tokens (user + Claude exchange)
+Work happens: ~400-800 tokens (user + AI exchange)
 
 Reserve for output: ~200 tokens
 
