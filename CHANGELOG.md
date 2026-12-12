@@ -19,6 +19,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   file names still say "palace" (`PALACE.md`, `_PALACE_CONTEXT.md`); the prose word is "workfolder".
 - `PALACE-METHODOLOGY.md`: the v2.0 section states 2.0 is stable (graduated 2026-12-12), matching
   the anchor, instead of saying `stable` stays at 1.2.
+- `templates/roles/adversary.md` lists Monitor as a standing reflex; the Trust & Governance copy
+  names `loci check` and `loci verify-cite` as CLI checks, since the CLI is optional.
 
 ### Changed
 - Trust & Governance names two jobs apart, in the README, `features.yaml` and `set-a-gate.md`: a
