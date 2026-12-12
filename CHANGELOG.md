@@ -7,6 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- `AGENT-SETUP.md` repo map lists `roles` under `templates/` (the folder is `templates/roles/` since 2.1.0).
+- `FIRST-SESSION.md` and `SETUP-GUIDE.md` say again what a rename had blurred: the templates and
+  file names still say "palace" (`PALACE.md`, `_PALACE_CONTEXT.md`); the prose word is "workfolder".
+- `PALACE-METHODOLOGY.md`: the v2.0 section states 2.0 is stable (graduated 2026-12-12), matching
+  the anchor, instead of saying `stable` stays at 1.2.
+
 ## [v2.2.0] - 2026-12-12
 
 A budget that fits the workfolder. The methodology anchor is unchanged (`2.1-candidate`, stable `2.0`).

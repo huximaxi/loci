@@ -21,7 +21,7 @@ Think of your working relationship with your AI like a building.
 - **Rooms** are different areas of work (e.g. "Writing Room", "Work Room", "Ideas Room")
 - **Your AI** is a named collaborator who lives inside the workfolder, not a generic assistant, but someone with a character, opinions, and memory of your work
 
-The workfolder lives on your computer. Your agent reads it at the start of each session and picks up right where you left off. The templates and file names still call it the workfolder.
+The workfolder lives on your computer. Your agent reads it at the start of each session and picks up right where you left off. The templates and file names still say "palace" (`PALACE.md`, `_PALACE_CONTEXT.md`); the prose word is "workfolder".
 
 ---
 
