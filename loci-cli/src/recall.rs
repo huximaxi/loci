@@ -343,16 +343,17 @@ impl Frame {
 
     /// The crystals a file holds, each with its room, and how many glyph-less lines were passed
     /// over. A crystal is a crystal line in a container file (a root marker, and in a workfolder
-    /// each room's `CLAUDE.md`) or a `type: crystal` file; in a workfolder a file crystal counts
+    /// each room's `CLAUDE.md` or `AGENTS.md`) or a `type: crystal` file; in a workfolder a file crystal counts
     /// only under the folder the layout scans (and `garden/`), as the reference reader does.
     pub(crate) fn crystals_in(&self, rel: &str, text: &str) -> (Vec<Crystal>, usize) {
         let name = rel.rsplit('/').next().unwrap_or(rel);
         let container = if self.palace {
             (!rel.contains('/') && palace::is_marker(name))
-                || self
-                    .room_dirs
-                    .iter()
-                    .any(|(prefix, _)| rel == format!("{prefix}CLAUDE.md"))
+                || self.room_dirs.iter().any(|(prefix, _)| {
+                    palace::ROOM_FILES
+                        .iter()
+                        .any(|f| rel == format!("{prefix}{f}"))
+                })
         } else {
             !rel.contains('/') && palace::is_marker(name)
         };
@@ -380,7 +381,7 @@ impl Frame {
 
 /// Read what a root holds. One walk reads everything, so nothing outside the root is ever
 /// opened and no symlink is followed. A crystal is a crystal line in a container file (a root
-/// marker, and in a workfolder each room's `CLAUDE.md`) or a `type: crystal` file; in a workfolder
+/// marker, and in a workfolder each room's `CLAUDE.md` or `AGENTS.md`) or a `type: crystal` file; in a workfolder
 /// a file crystal counts only under the folder the layout scans (and `garden/`), as the reference
 /// reader does. The reference reader itself is not used here because it follows symlinks.
 fn build_corpus(root: &Root, qtokens: &[String]) -> Corpus {

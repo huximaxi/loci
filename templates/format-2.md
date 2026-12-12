@@ -62,19 +62,19 @@ A date is a real calendar day written `YYYY-MM-DD`. A value that is not a date (
 
 ## Accepted layouts
 
-A workfolder is a directory with `WORKFOLDER.md`, `PALACE.md` or `CLAUDE.md` at its root and a scan root. The three markers are read the same way. A room is a directory holding a `CLAUDE.md`. The **scan root** is the directory the rooms live in. A reader picks the first that applies:
+A workfolder is a directory with `WORKFOLDER.md`, `PALACE.md`, `CLAUDE.md` or `AGENTS.md` at its root and a scan root. The four markers are read the same way. A room is a directory holding a `CLAUDE.md` or an `AGENTS.md` (a room may hold both; a link from one to the other is read once). The **scan root** is the directory the rooms live in. A reader picks the first that applies:
 
 | Order | Scan root | When |
 |---|---|---|
 | 1 | `_palace/` under the root | the directory exists, even with no room in it |
 | 2 | `rooms/` under the root | it exists and holds a room (what the kit builds) |
-| 3 | the root itself | at least one subdirectory of the root holds a `CLAUDE.md` |
+| 3 | the root itself | at least one subdirectory of the root holds a `CLAUDE.md` or an `AGENTS.md` |
 
 If more than one shape is present, the first wins and the rest are not read. Within the scan root, hidden directories and `node_modules`, `target` and `cron` are not scanned.
 
 Crystals are stored in two ways, and both read as the same crystal:
 
-1. **Lines**, in the root `WORKFOLDER.md`, `PALACE.md` or `CLAUDE.md`, or in a room's `CLAUDE.md`, in the shape above.
+1. **Lines**, in the root `WORKFOLDER.md`, `PALACE.md`, `CLAUDE.md` or `AGENTS.md`, or in a room's `CLAUDE.md` or `AGENTS.md`, in the shape above.
 2. **A file per crystal**: any `.md` file with `type: crystal` in its frontmatter, under the scan root or under `garden/` at the workfolder root (the first-session ceremony writes there, and `garden/` is a sibling of `rooms/`, not inside it). It need not sit in a room. The same keys go in the frontmatter, plus `tier`, written as the glyph (`tier: "◈"`) or as a tier name. The crystal's name is the first `#` heading, or the file name without `.md` when there is none. Its fact is the first paragraph after the heading. The rest of the body is free text.
 
 ```
