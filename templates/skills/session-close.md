@@ -74,6 +74,6 @@ close.
 ## See also
 
 - `templates/skills/insight-consolidation.md`: step 3 in long form
-- `templates/personas/Vesper.md`: the orchestrator posture that owns the
+- `templates/roles/orchestrator.md`: the orchestrator posture that owns the
   close ("own the close" is one of its standing reflexes)
 - `PALACE-METHODOLOGY.md`: the memory lifecycle this discipline feeds

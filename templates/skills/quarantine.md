@@ -143,6 +143,6 @@ fires is not paying for its disk space.
 
 - `templates/CLAUDE-master.md`: the "quarantine foreign processes" operating
   rule names this protocol; this skill is its longer form
-- `templates/personas/Cipher.md`: the persona who carries this reflex
+- `templates/roles/adversary.md`: the role that carries this reflex
 - `PALACE-METHODOLOGY.md` v1.5-candidate: "Foreign-process quarantine,
   numbered" (the doctrine line)

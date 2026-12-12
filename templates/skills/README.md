@@ -12,9 +12,9 @@ place.
 
 | Skill | Owner posture | File |
 |---|---|---|
-| **Foreign-process quarantine** | Security / adversarial (Cipher) | `quarantine.md` |
-| **Session close** | Orchestration (Vesper) | `session-close.md` |
-| **Insight consolidation** | Orchestration (Vesper) | `insight-consolidation.md` |
+| **Foreign-process quarantine** | Adversary | `quarantine.md` |
+| **Session close** | Orchestrator | `session-close.md` |
+| **Insight consolidation** | Orchestrator | `insight-consolidation.md` |
 
 ## How to use a skill template
 
