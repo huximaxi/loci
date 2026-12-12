@@ -48,8 +48,8 @@ feature_sets:
 
   - id: trust
     name: Trust & Governance
-    value: You decide what changes and what goes out.
-    does: A named human-review gate, foreign-process quarantine, confirm-against-disk, and a read-only structural audit.
+    value: You decide what changes and what goes out, and checks decide whether it is right.
+    does: A named human-review gate and foreign-process quarantine for what may change; confirm-against-disk, loci check, loci verify-cite and a read-only structural audit for whether it is right.
     templates: [palace-audit-process.md, CLAUDE-master.md, .lociignore, quarantine-fixtures.md]
     tutorial: tutorials/set-a-gate.md
 

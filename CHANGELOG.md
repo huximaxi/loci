@@ -20,6 +20,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `PALACE-METHODOLOGY.md`: the v2.0 section states 2.0 is stable (graduated 2026-12-12), matching
   the anchor, instead of saying `stable` stays at 1.2.
 
+### Changed
+- Trust & Governance names two jobs apart, in the README, `features.yaml` and `set-a-gate.md`: a
+  gate decides what may change; checks decide whether it is right.
+
 ## [v2.2.0] - 2026-12-12
 
 A budget that fits the workfolder. The methodology anchor is unchanged (`2.1-candidate`, stable `2.0`).

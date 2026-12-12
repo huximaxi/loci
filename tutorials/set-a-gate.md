@@ -3,6 +3,10 @@
 A gate is a named checkpoint: nothing ships, sends, or becomes irreversible without your
 yes. It is how you tune how much your AI does on its own.
 
+A gate decides what may happen. It does not decide whether the result is right: that is
+the job of the checks (confirm-against-disk, `loci check`, `loci verify-cite`, the audit).
+A yes at the gate is not a pass on the checks.
+
 Uses: `templates/CLAUDE-master.md` (rules 4, 7, 8), `templates/palace-audit-process.md`,
 `templates/.lociignore`
 
