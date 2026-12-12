@@ -8,6 +8,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- `loci wal record` (experimental): the receipt has a writer again. An agent host's hook calls it
+  when workfolder content enters a model's context; it appends one hash-chained frame to the log
+  `loci audit` reads. The payload comes on stdin and is hashed, never kept. Flag values that reach
+  the log are held to a small charset, so model text cannot ride in as anything but a name. A
+  failed record leaves a line in `egress.degraded` and exits non-zero; `LOCI_WAL_DISABLED` records
+  nothing and stamps `egress.disabled`. A new log is created owner-only, and the log and its
+  markers are never written through a link. Nothing installs a hook yet: that is opt-in and comes
+  separately.
+- `loci-wal`: `Frame::hash_payload_reader` (a streamed payload hash). `Wal::append` refuses a link
+  at the log path and waits at most 5 seconds for another writer's lock (`Wal::with_lock_wait`),
+  failing with an error instead of hanging.
 - `templates/skills/monitor.md` (candidate): a cold rules check between a proposed act and its
   effect; the checker sees only the rules list and the act. `CLAUDE-master.md` gains a done-test
   (yes/no criteria with evidence, checked by a pass that did not do the work) and checkpoints

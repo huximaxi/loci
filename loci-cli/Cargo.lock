@@ -340,6 +340,7 @@ version = "2.2.0"
 dependencies = [
  "clap",
  "dirs",
+ "libc",
  "loci-wal",
  "serde",
  "serde_json",
@@ -354,6 +355,7 @@ dependencies = [
  "ed25519-dalek",
  "fs2",
  "hex",
+ "libc",
  "serde",
  "serde_json",
  "sha2",

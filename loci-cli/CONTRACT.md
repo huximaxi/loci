@@ -254,6 +254,32 @@ Exit 3: the log is over its size cap.
 `--json` keys: `wal`, `since`, `frames`, `classes`, `chain_ok`, `chain_break_seq`, `degraded`,
 `degraded_latest`, `disabled_at`, `unreadable_lines`, `experimental`, `note`.
 
+### `loci wal record`
+
+**Experimental.** Append one egress frame to the log `loci audit` reads. Called by an agent host's
+opt-in hook, never by a model. Arguments: `--class` (`local`, `local-network`, `external-cloud`,
+`channel`, `profile-write`), `--dest <host>`, `--event <type>`, and optionally `--consent <ref>` and
+`--wal <path>` (default `~/.loci/wal/egress.jsonl`). The payload comes on stdin: hashed in chunks
+for the local audit, then discarded; it never reaches the log, stdout or stderr. The timestamp comes
+from the clock (UTC, whole seconds). A new log and its directory are created owner-only. The log
+and both markers are opened without following links: a link at any of the three paths is refused,
+never written through. Keep `--wal` out of any folder a model can write. If another writer holds
+the log's lock for more than 5 seconds the record fails (`write-failed`) instead of waiting for the
+host to kill it.
+Each flag value is held to a small charset: `--event` lowercase letters, digits and `._-`; `--dest`
+letters, digits and `.-:[]`; `--consent` letters, digits and `._:/#@-`. A value outside it is
+refused, and the error names the rule, not the value. A path in a message has its control
+characters escaped.
+Any failure after the arguments parse appends `<ts> <reason>` to `egress.degraded` beside the log,
+the reason a fixed word (`invalid-event`, `invalid-dest`, `invalid-consent`, `stdin-read-failed`,
+`write-failed`). `LOCI_WAL_DISABLED` set to any non-empty value records nothing, appends the time to
+`egress.disabled` and exits 0; `audit` reports both markers (the latest disabled stamp).
+Exit 3: stdin is a terminal, or a flag value is refused. Exit 1: the frame could not be written.
+A usage error (an unknown `--class`, a missing flag) and a terminal on stdin are caught before
+anything is read, so they write no marker: a misconfigured hook loses every event with only the
+host's hook log to show it. Run the hook's command once by hand after installing it.
+`--json` keys: `wal`, `recorded`, `seq` (`null` when not recorded), `ts`.
+
 ### `loci wal verify`
 
 **Experimental.** Verify an exported proof bundle offline. Arguments: `<bundle>`, `--expect-key <hex>`.

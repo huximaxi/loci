@@ -499,6 +499,8 @@ fn user_facing_text_says_workfolder_not_palace() {
     }
     let o = w.run(&["wal", "verify", "--help"]);
     seen.push(("wal verify --help".into(), scrub(&o.stdout)));
+    let o = w.run(&["wal", "record", "--help"]);
+    seen.push(("wal record --help".into(), scrub(&o.stdout)));
     seen.push((
         "overview".into(),
         scrub(&w.with_palace(&["overview"]).stdout),
