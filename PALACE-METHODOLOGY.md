@@ -134,7 +134,7 @@ next eval window; demonstrated moves graduate to Growth axes. Template:
 
 ## v1.3-candidate · 2026-06-08
 
-**Portability seam (cross-provider detection).** Workfolder detection recognises memory laid down by other tools, by structure only: Claude Code (`CLAUDE.md`), Codex / kilo (`AGENTS.md`), Cursor (`.cursor/rules`, `.cursorrules`), Windsurf (`.windsurfrules`). Foreign content is never trusted by construction; reading it is a separate, quarantined step. The principle: loci reads *across* providers without anyone federating up to a central server. Portability, not centralisation, is the moat.
+**Portability seam (cross-provider detection).** Workfolder detection works by structure only. A folder is a workfolder when its root holds `WORKFOLDER.md`, `PALACE.md`, `CLAUDE.md` or `AGENTS.md`; a room is a folder holding a `CLAUDE.md` or an `AGENTS.md` (read once if both exist). `CLAUDE.md` and `AGENTS.md` are the entry files most agents read, so a folder another agent already uses is found as it stands. The CLI does not read `.cursor/rules` or `.windsurfrules`. Foreign content is never trusted by construction; reading it is a separate, quarantined step. The principle: loci reads *across* providers without anyone federating up to a central server. Portability, not centralisation, is the moat.
 
 **`palace-update`, revived.** The update path returns as the methodology behind the app's check-for-updates: read this version anchor, compare against the latest published loci-core, and report what changed. Read-only and explicit by default. The check runs when you ask it to, never as a background poll, and it shows the delta rather than applying it. You decide what enters your workfolder.
 

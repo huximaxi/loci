@@ -12,34 +12,34 @@
 
 ## Before you start
 
-**If you ran agent setup** (i.e. you told Claude to read this repo and run the setup): your files are already written. Skip straight to "How to start a session" below.
+**If you ran agent setup** (i.e. you told your agent to read this repo and run the setup): your files are already written. Skip straight to "How to start a session" below.
 
 **If you're setting up manually**: make sure you've filled in at minimum:
-- ✅ `templates/CLAUDE-master.md` → filled in and saved as `PALACE.md` (the primary file), with a two-line `CLAUDE.md` pointer beside it
+- ✅ `templates/CLAUDE-master.md` → filled in and saved as `PALACE.md` (the primary file), with a two-line pointer beside it in [your agent's entry file](SETUP-GUIDE.md#your-agents-entry-file) (`CLAUDE.md` or `AGENTS.md`)
 - ✅ `templates/SOUL.md` → saved as `soul/SOUL.md`
-- ✅ At least one room file → `rooms/[room-name]/CLAUDE.md`
+- ✅ At least one room file → `rooms/[room-name]/CLAUDE.md` or `AGENTS.md`, whichever your agent reads
 
-See `SETUP-GUIDE.md` for the full walkthrough, or `AGENT-SETUP.md` to have Claude do it for you.
+See `SETUP-GUIDE.md` for the full walkthrough, or `AGENT-SETUP.md` to have your agent do it for you.
 
 ---
 
 ## How to start a session
 
-**In Cowork**, open a new conversation and paste this, replacing the bracketed parts:
+**In an app that does not read an entry file**, open a new conversation and paste this, replacing the bracketed parts:
 
 ---
 
 > Read `PALACE.md` to understand who you are and how we work.
 > Then read `soul/SOUL.md` for your character and any prior history.
-> Then read `rooms/[ROOM NAME]/CLAUDE.md` for this session's context.
+> Then read the room file in `rooms/[ROOM NAME]/` for this session's context.
 >
 > When you're ready: wake up as [YOUR_AI_NAME], state the room we're in, and ask me for the 2-line state summary.
 
 ---
 
-That's it. Claude will read the files, introduce itself in character, and ask you where things were left off.
+That's it. Your agent will read the files, introduce itself in character, and ask you where things were left off.
 
-**In Claude Code**, open a terminal in your workfolder and run `claude`. Your `CLAUDE.md` pointer is read automatically and sends me to `PALACE.md`, so there is nothing to paste. Say the wake-up line: *"Wake up [YOUR_AI_NAME]. We're in [ROOM NAME] today."*
+**In an agent that reads an entry file** ([which file](SETUP-GUIDE.md#your-agents-entry-file)), open it in your workfolder (in Claude Code, run `claude` there). Your pointer is read automatically and sends your agent to `PALACE.md`, so there is nothing to paste. Say the wake-up line: *"Wake up [YOUR_AI_NAME]. We're in [ROOM NAME] today."*
 
 If it's session 1 and there's no history, just say: *"First session, no prior state."* Then tell it what you want to work on.
 
@@ -51,7 +51,7 @@ When you're done working, say:
 
 > "Write the session delta."
 
-Claude will write a structured handover to `soul/handovers/YYYY-MM-DD.md`: what was done, decisions made, what's next.
+Your agent will write a structured handover to `soul/handovers/YYYY-MM-DD.md`: what was done, decisions made, what's next.
 
 Next session, that file will be the bridge.
 
@@ -61,21 +61,21 @@ Next session, that file will be the bridge.
 
 | Say this | What happens |
 |---|---|
-| `"Write the delta"` | Claude writes the session handover |
-| `"Add this as a crystal"` | Claude adds a confirmed fact to your context |
-| `"We're switching rooms"` | Claude loads the new room context |
-| `"Plan mode"` | Claude stops and writes a plan before acting |
-| `"KISS it"` | Claude backs up and finds a simpler solution |
-| `"Update the tracker"` | Claude updates tracker.json with current status |
-| `"What's open?"` | Claude surfaces open blockers and next actions |
+| `"Write the delta"` | Your agent writes the session handover |
+| `"Add this as a crystal"` | Your agent adds a confirmed fact to your context |
+| `"We're switching rooms"` | Your agent loads the new room context |
+| `"Plan mode"` | Your agent stops and writes a plan before acting |
+| `"KISS it"` | Your agent backs up and finds a simpler solution |
+| `"Update the tracker"` | Your agent updates tracker.json with current status |
+| `"What's open?"` | Your agent surfaces open blockers and next actions |
 
 ---
 
 ## If something feels off
 
-- **Claude is being too wordy:** Say "shorter, match my pace"
-- **Claude made an error:** Say "that's wrong, [here's what's right]. Remember this."
-- **Claude is over-explaining:** Say "skip the preamble, just do it"
+- **Your agent is being too wordy:** Say "shorter, match my pace"
+- **Your agent made an error:** Say "that's wrong, [here's what's right]. Remember this."
+- **Your agent is over-explaining:** Say "skip the preamble, just do it"
 - **You want to adjust the setup:** Edit `PALACE.md` directly. It's just a text file
 
 ---
@@ -84,7 +84,7 @@ Next session, that file will be the bridge.
 
 After 3–5 sessions, you'll start to notice:
 - The deltas building up in `soul/handovers/`: a real history
-- The crystals getting richer: Claude knows more about your world
+- The crystals getting richer: your agent knows more about your world
 - The AI feeling more like a collaborator and less like a fresh tool
 
 That's when it starts to feel real. Give it those sessions.

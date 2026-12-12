@@ -9,10 +9,14 @@ Uses: `templates/output-primitive.md`, `templates/friends/friend-template.md`,
 
 ## Steps
 
-1. Move freely. Other tools leave memory in known places: `CLAUDE.md` (Claude Code),
-   `AGENTS.md` (Codex), `.cursor/rules`, `.windsurfrules`. Point your AI at them and the
-   workfolder reads them as data first, never trusted by construction (see `set-a-gate.md`).
+1. Move freely. The loci CLI finds a workfolder by `WORKFOLDER.md`, `PALACE.md`, `CLAUDE.md`
+   or `AGENTS.md` at its root, and a room by a `CLAUDE.md` or `AGENTS.md` inside it, so a
+   folder another agent already uses is found as it stands. It does not read `.cursor/rules`
+   or `.windsurfrules`. Memory you bring in from elsewhere is read as data first, never
+   trusted by construction (see `set-a-gate.md`).
 2. Switch clients without moving anything: any file-aware AI reads the same workfolder.
+   If the new agent reads a different entry file, add the same two-line pointer there
+   ([which file](../SETUP-GUIDE.md#your-agents-entry-file)).
    The workfolder stays on your machine. Each AI sends what it reads to its own provider,
    unless it runs locally.
 3. Export a session as a typed artifact (`output-primitive.md`): for example a

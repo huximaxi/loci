@@ -7,6 +7,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- The setup docs speak to your agent, not one vendor. `SETUP-GUIDE.md` has one table of entry
+  files (Claude Code, Codex, opencode, Goose, Cursor); the methodology and the cross-tool tutorial
+  now say exactly what the CLI detects.
+
 ### Added
 - `AGENTS.md` marks a workfolder and a room, read the same way as `CLAUDE.md`. A room may hold
   both; a link from one to the other (`ln -s CLAUDE.md AGENTS.md`) is read once, so crystals never

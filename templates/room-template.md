@@ -21,7 +21,7 @@ Workstream tag: `[TAG]`
 
 ## Ground truth - don't re-derive
 
-*(Established facts about this room's context. The things Claude should always know when working here. Add to this as facts get confirmed.)*
+*(Established facts about this room's context. The things your agent should always know when working here. Add to this as facts get confirmed.)*
 
 - **[KEY FACT 1]:** [e.g. "The client's brand voice is warm, informal, no jargon - see brand-guide.pdf"]
 - **[KEY FACT 2]:** [e.g. "The novel is set in 1970s Buenos Aires - all research in research/notes.md"]
@@ -33,7 +33,7 @@ Workstream tag: `[TAG]`
 
 ## Behaviour rules in this room
 
-*(How should Claude behave specifically here? Some rooms are high-energy and exploratory. Others are careful and precise. State it.)*
+*(How should your agent behave specifically here? Some rooms are high-energy and exploratory. Others are careful and precise. State it.)*
 
 - [e.g. "Plan mode on for any task that changes existing work - don't overwrite without asking"]
 - [e.g. "Low structure, high energy - ideas welcome, rigor on exit"]
@@ -44,7 +44,7 @@ Workstream tag: `[TAG]`
 
 ## Active projects / tracks
 
-*(What's currently live in this room? List active work items. Claude will update these as you make progress.)*
+*(What's currently live in this room? List active work items. Your agent will update these as you make progress.)*
 
 | Project | Status | Next step |
 |---|---|---|
@@ -54,7 +54,7 @@ Workstream tag: `[TAG]`
 
 ## Known context
 
-*(Things Claude should reference before re-searching or re-deriving. Like a cheat sheet for this room.)*
+*(Things your agent should reference before re-searching or re-deriving. Like a cheat sheet for this room.)*
 
 - [e.g. "Research folder: `[room-name]/research/`"]
 - [e.g. "Main doc: `[room-name]/main.md`"]
