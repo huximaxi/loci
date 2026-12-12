@@ -1415,6 +1415,11 @@ fn cmd_new(path: &Path, force: bool, json: bool) -> Result<(), Error> {
     }
 
     std::fs::create_dir_all(path)?;
+    let kept: Vec<&str> = scaffold::KEEP_IF_PRESENT
+        .iter()
+        .copied()
+        .filter(|f| std::fs::symlink_metadata(path.join(f)).is_ok())
+        .collect();
     let written = scaffold::write_files(path)?;
 
     if json {
@@ -1431,6 +1436,9 @@ fn cmd_new(path: &Path, force: bool, json: bool) -> Result<(), Error> {
         // Compact tree: show paths relative to the workfolder root.
         let shown = p.strip_prefix(path).unwrap_or(p);
         println!("  {}", shown.display());
+    }
+    for f in &kept {
+        println!("  kept your {f}: loci new never overwrites an entry file. Add the pointer line to it by hand.");
     }
     println!();
     println!("Next:");

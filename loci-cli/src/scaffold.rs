@@ -26,6 +26,9 @@ pub const STARTER_FILES: &[(&str, &str)] = &[
     ("tracker.json", TRACKER_JSON),
 ];
 
+/// Entry files `loci new` writes only when they are absent. See [`write_files`].
+pub const KEEP_IF_PRESENT: [&str; 2] = ["CLAUDE.md", "AGENTS.md"];
+
 /// Write the starter workfolder under `root`. Creates parent directories as needed.
 /// Returns the paths written, in declaration order. Callers are responsible for
 /// the overwrite policy (see `main::cmd_new`); this function writes unconditionally.
@@ -33,6 +36,11 @@ pub fn write_files(root: &Path) -> std::io::Result<Vec<PathBuf>> {
     let mut written = Vec::with_capacity(STARTER_FILES.len());
     for (rel, contents) in STARTER_FILES {
         let path = root.join(rel);
+        // An entry file that is already there belongs to someone (a repo Codex or Claude Code
+        // already reads): never overwrite it, even under --force.
+        if KEEP_IF_PRESENT.contains(rel) && std::fs::symlink_metadata(&path).is_ok() {
+            continue;
+        }
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -299,6 +307,21 @@ mod tests {
             CLAUDE_MD.lines().count() < 12,
             "CLAUDE.md should stay a thin pointer"
         );
+    }
+
+    /// An existing entry file survives `loci new --force` byte for byte; the rest is written.
+    #[test]
+    fn an_existing_entry_file_is_never_overwritten() {
+        let dir = temp_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("AGENTS.md"), "my project's own instructions\n").unwrap();
+        let written = write_files(&dir).unwrap();
+        let kept = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
+        let claude = dir.join("CLAUDE.md").exists();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(kept, "my project's own instructions\n");
+        assert!(!written.iter().any(|p| p.ends_with("AGENTS.md")));
+        assert!(claude, "the absent pointer is still written");
     }
 
     /// 2.1 H2: the two pointers say the same thing; only the title line differs.
