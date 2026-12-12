@@ -23,6 +23,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - Trust & Governance names two jobs apart, in the README, `features.yaml` and `set-a-gate.md`: a
   gate decides what may change; checks decide whether it is right.
+- `tutorials/keep-your-memory-yours.md` gains step 5, share summaries, not streams.
 
 ## [v2.2.0] - 2026-12-12
 
