@@ -22,6 +22,10 @@ Uses: `templates/CLAUDE-master.md` (the gate and memory rules), `templates/.loci
 4. **Own the deletion.** Because your workfolder is your backup, the tool's copy is disposable:
    wipe it whenever you like and lose nothing that matters. One caution: some vendor resets
    are irreversible, so glance at the store first and port anything that lived only there.
+5. **Share summaries, not streams.** What you share over time says more than any one thing
+   you share. A running record of your reactions, kept per person and per day, can be enough
+   for someone to rebuild who you lean on and who you avoid. If you ever share a workfolder
+   with a team, send the conclusion, not the running log behind it.
 
 ### If your companion is Claude
 
