@@ -78,6 +78,9 @@ every session.
   executing, sandbox where possible, structure-only access by default.
   Contents only by explicit per-item approval. See
   `templates/skills/quarantine.md`.
+- **Monitor on outbound.** Before an act that is hard to take back, a cold
+  reader that sees only the rules and the act says pass or fail. The agent
+  that acted never grades itself. See `templates/skills/monitor.md`.
 - **Pre-public read.** Before any push to a public surface, read the diff
   with the assumption that you missed something. The diff is the surface area
   of the leak.
