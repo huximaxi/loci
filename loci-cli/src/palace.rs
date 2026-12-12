@@ -4,9 +4,10 @@
 //!   * legacy:        marker at root + `_palace/` subdir holding rooms.
 //!   * rooms-dir:     marker at root + `rooms/` subdir holding rooms
 //!                    (the shape the templates kit and the setup guides build).
-//!   * rooms-at-root: marker at root + sibling dirs each holding CLAUDE.md.
+//!   * rooms-at-root: marker at root + sibling dirs each holding a room file.
 //!
-//! A marker is `WORKFOLDER.md`, `PALACE.md` or `CLAUDE.md` (see `MARKERS`).
+//! A marker is `WORKFOLDER.md`, `PALACE.md`, `CLAUDE.md` or `AGENTS.md` (see `MARKERS`).
+//! A room is a directory holding `CLAUDE.md` or `AGENTS.md` (see `ROOM_FILES`).
 //!
 //! `rooms/` is checked before rooms-at-root because an explicit rooms directory
 //! is the stronger signal.
@@ -37,11 +38,40 @@ pub struct Room {
 }
 
 /// The root marker files, canonical spelling first. `WORKFOLDER.md` is the 2.0 name; `PALACE.md`
-/// and `CLAUDE.md` stay valid for good, with no warning. All three are read the same way.
-pub const MARKERS: [&str; 3] = ["WORKFOLDER.md", "PALACE.md", "CLAUDE.md"];
+/// and `CLAUDE.md` stay valid for good, with no warning. `AGENTS.md` is the entry file most other
+/// agents read (Codex, opencode, Goose). All four are read the same way.
+pub const MARKERS: [&str; 4] = ["WORKFOLDER.md", "PALACE.md", "CLAUDE.md", "AGENTS.md"];
+
+/// The files that make a directory a room. Either one is enough; a room may hold both.
+pub const ROOM_FILES: [&str; 2] = ["CLAUDE.md", "AGENTS.md"];
 
 pub fn is_marker(file_name: &str) -> bool {
     MARKERS.contains(&file_name)
+}
+
+/// True when `dir` is a directory holding at least one room file.
+pub fn is_room_dir(dir: &Path) -> bool {
+    dir.is_dir() && ROOM_FILES.iter().any(|f| dir.join(f).exists())
+}
+
+/// The room files a room holds, in `ROOM_FILES` order. A file that is a link to another one already
+/// listed (the `ln -s CLAUDE.md AGENTS.md` migration) is listed once, so its crystals count once.
+pub fn room_files(dir: &Path) -> Vec<PathBuf> {
+    let mut seen: Vec<PathBuf> = Vec::new();
+    let mut out = Vec::new();
+    for f in ROOM_FILES {
+        let p = dir.join(f);
+        if fs::symlink_metadata(&p).is_err() {
+            continue;
+        }
+        let key = fs::canonicalize(&p).unwrap_or_else(|_| p.clone());
+        if seen.contains(&key) {
+            continue;
+        }
+        seen.push(key);
+        out.push(p);
+    }
+    out
 }
 
 /// An environment variable is set but names no workfolder. Detection stops here instead of
@@ -134,7 +164,7 @@ pub fn validate(root: &Path) -> Option<Palace> {
     None
 }
 
-/// True when `dir` holds at least one non-skipped subdirectory with a CLAUDE.md.
+/// True when `dir` holds at least one non-skipped subdirectory that is a room.
 fn has_room_in(dir: &Path) -> bool {
     let Ok(entries) = fs::read_dir(dir) else {
         return false;
@@ -144,7 +174,7 @@ fn has_room_in(dir: &Path) -> bool {
             continue;
         }
         let p = entry.path();
-        if p.is_dir() && p.join("CLAUDE.md").exists() {
+        if is_room_dir(&p) {
             return true;
         }
     }
@@ -168,7 +198,7 @@ pub fn list_rooms(p: &Palace) -> Vec<Room> {
             continue;
         }
         let room_path = entry.path();
-        if !room_path.is_dir() || !room_path.join("CLAUDE.md").exists() {
+        if !is_room_dir(&room_path) {
             continue;
         }
         let crystal_count = count_md_files(&room_path);
@@ -596,7 +626,7 @@ mod tests {
 
     #[test]
     fn workfolder_md_is_a_marker_like_the_other_two() {
-        for marker in ["WORKFOLDER.md", "PALACE.md", "CLAUDE.md"] {
+        for marker in MARKERS {
             let root = scratch("marker");
             fs::write(root.join(marker), "# w\n").unwrap();
             room(&root.join("rooms"), "work-room");
@@ -607,6 +637,41 @@ mod tests {
         let root = scratch("marker_alone");
         fs::write(root.join("WORKFOLDER.md"), "# w\n").unwrap();
         assert!(validate(&root).is_none());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_room_is_a_folder_with_claude_md_or_agents_md() {
+        let root = scratch("agents_rooms");
+        fs::write(root.join("AGENTS.md"), "# w\n").unwrap();
+        for (name, files) in [
+            ("claude", &["CLAUDE.md"][..]),
+            ("agents", &["AGENTS.md"][..]),
+            ("both", &["CLAUDE.md", "AGENTS.md"][..]),
+            ("neither", &["README.md"][..]),
+        ] {
+            let r = root.join("rooms").join(name);
+            fs::create_dir_all(&r).unwrap();
+            for f in files {
+                fs::write(r.join(f), "# r\n").unwrap();
+            }
+        }
+        let p = validate(&root).expect("an AGENTS.md marker with rooms is a workfolder");
+        let names: Vec<String> = list_rooms(&p).into_iter().map(|r| r.name).collect();
+        assert_eq!(names, vec!["agents", "both", "claude"]);
+        assert_eq!(room_files(&root.join("rooms/both")).len(), 2);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_agents_md_is_one_room_file_not_two() {
+        let root = scratch("agents_link");
+        let r = root.join("rooms/work");
+        fs::create_dir_all(&r).unwrap();
+        fs::write(r.join("CLAUDE.md"), "# r\n").unwrap();
+        std::os::unix::fs::symlink("CLAUDE.md", r.join("AGENTS.md")).unwrap();
+        assert_eq!(room_files(&r), vec![r.join("CLAUDE.md")]);
         let _ = fs::remove_dir_all(&root);
     }
 

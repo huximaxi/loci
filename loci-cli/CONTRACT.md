@@ -19,7 +19,7 @@ Commands that read a workfolder find it in this order: `--workfolder <path>` (al
 `$LOCI_WORKFOLDER`, `$LOCI_PALACE`, then a walk up from the current directory. The first of the two
 variables that is set and non-empty is used; `$LOCI_WORKFOLDER` wins when both are set, and nothing is
 printed about the other. A directory counts as a workfolder when it holds `WORKFOLDER.md`,
-`PALACE.md` or `CLAUDE.md` (all three are read the same way) **and** at least one room (a subdirectory with its own `CLAUDE.md`, directly or under
+`PALACE.md`, `CLAUDE.md` or `AGENTS.md` (all four are read the same way) **and** at least one room (a subdirectory with its own `CLAUDE.md` or `AGENTS.md`, directly or under
 `rooms/` or `_palace/`). The walk keeps climbing past a directory that fails this, and stops at the
 first one that passes. A path given by the flag or by a variable that is not a workfolder is exit 2
 at once (the message names the variable), with no fallback to the walk or to the other variable. None
@@ -118,7 +118,7 @@ not a real date, a `--scope` that is not one of the two. Exit 1: a rule returned
 usable `path:line`, which is a bug in loci, not in your files.
 Every run says how many rules ran, how many crystals were read and how many findings there are (and how many of those are `fail`), including `0 rules ran: nothing
 was checked`, and names each file it could not read in full (unreadable, not a regular file, or a
-root or room `CLAUDE.md` cut at 8 MiB), so a quiet run is never mistaken for a healthy one. Unread
+root or room file cut at 8 MiB), so a quiet run is never mistaken for a healthy one. Unread
 files do not change the exit code. Rules are registered one at a time; a rule ships only with a
 workfolder that makes it fire, one that does not, and the `path:line` its planted one must point at,
 held in CI.

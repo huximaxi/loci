@@ -34,8 +34,8 @@ mod verify_cite;
                   only read; `new` and `init` write. It never starts an agent.\n\
                   No network, no inference, no daemons. The templates kit is the other\n\
                   door; the CLI is the terminal-native one. --workfolder and\n\
-                  $LOCI_WORKFOLDER point at the workfolder, and WORKFOLDER.md or\n\
-                  CLAUDE.md at its root marks it. The older spellings (--palace,\n\
+                  $LOCI_WORKFOLDER point at the workfolder, and WORKFOLDER.md,\n\
+                  CLAUDE.md or AGENTS.md at its root marks it. The older spellings (--palace,\n\
                   $LOCI_PALACE, PALACE.md) keep working, with no warning."
 )]
 struct Cli {
@@ -1474,7 +1474,7 @@ fn cmd_init(default_palace: Option<String>) -> Result<(), Error> {
     let trimmed = palace_path.trim();
     if !trimmed.is_empty() && palace::validate(std::path::Path::new(trimmed)).is_none() {
         eprintln!(
-            "  warning: '{trimmed}' does not look like a workfolder (no WORKFOLDER.md, PALACE.md or CLAUDE.md at root, or no rooms). Saving anyway."
+            "  warning: '{trimmed}' does not look like a workfolder (no WORKFOLDER.md, PALACE.md, CLAUDE.md or AGENTS.md at root, or no rooms). Saving anyway."
         );
     }
 

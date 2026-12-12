@@ -533,13 +533,13 @@ pub struct Reading {
     pub rooms: Vec<String>,
     pub crystals: Vec<Crystal>,
     /// `.md` files that are not crystals, other than the marker containers (`WORKFOLDER.md`,
-    /// `PALACE.md`, `CLAUDE.md`).
+    /// `PALACE.md`, `CLAUDE.md`, `AGENTS.md`).
     pub documents: Vec<String>,
     /// Glyph-less bullets shaped like a legacy crystal (`- **Name** = fact`): read as notes, not
     /// crystals. Each is where it sits, in file order.
     pub notes: Vec<NoteAt>,
     /// Files that are there but were not read in full: not readable, not a regular file, or a
-    /// container (root file, room `CLAUDE.md`) longer than [`CONTAINER_CAP`]. Root-relative,
+    /// container (root file, room `CLAUDE.md` or `AGENTS.md`) longer than [`CONTAINER_CAP`]. Root-relative,
     /// sorted. A reading that skipped something must say so; silence is not health.
     pub unread: Vec<String>,
 }
@@ -560,8 +560,8 @@ pub(crate) fn rel(root: &Path, p: &Path) -> String {
         .join("/")
 }
 
-/// Read a workfolder as the spec says: crystal lines in the root `WORKFOLDER.md`, `PALACE.md` and `CLAUDE.md` and
-/// in each room's `CLAUDE.md`; file crystals under the scan root and under `garden/` at the root.
+/// Read a workfolder as the spec says: crystal lines in the root markers (`WORKFOLDER.md`, `PALACE.md`,
+/// `CLAUDE.md`, `AGENTS.md`) and in each room's `CLAUDE.md` and `AGENTS.md`; file crystals under the scan root and under `garden/` at the root.
 #[cfg(test)]
 pub fn read(root: &Path) -> Option<Reading> {
     Some(read_palace(&palace::validate(root)?))
@@ -575,9 +575,20 @@ pub fn read_palace(p: &palace::Palace) -> Reading {
         Layout::RoomsAtRoot => "rooms-at-root",
     };
     let rooms = palace::list_rooms(p);
-    let mut containers: Vec<std::path::PathBuf> =
-        palace::MARKERS.iter().map(|m| root.join(m)).collect();
-    containers.extend(rooms.iter().map(|r| r.path.join("CLAUDE.md")));
+    let mut containers: Vec<std::path::PathBuf> = Vec::new();
+    // A root file linked to another root file (`ln -s CLAUDE.md AGENTS.md`) is read once.
+    let mut seen: Vec<std::path::PathBuf> = Vec::new();
+    for m in palace::MARKERS {
+        let c = root.join(m);
+        if let Ok(key) = fs::canonicalize(&c) {
+            if seen.contains(&key) {
+                continue;
+            }
+            seen.push(key);
+        }
+        containers.push(c);
+    }
+    containers.extend(rooms.iter().flat_map(|r| palace::room_files(&r.path)));
 
     let mut crystals = Vec::new();
     let mut notes = Vec::new();
@@ -687,6 +698,50 @@ mod tests {
         let to = scratch(&format!("{fixture}_{tag}"));
         copy_tree(&Path::new(FIXTURES).join(fixture), &to);
         to
+    }
+
+    /// Rename every `CLAUDE.md` under `dir` to `AGENTS.md`.
+    fn to_agents_md(dir: &Path) {
+        for e in fs::read_dir(dir).unwrap().filter_map(|e| e.ok()) {
+            let p = e.path();
+            if p.is_dir() {
+                to_agents_md(&p);
+            } else if e.file_name() == "CLAUDE.md" {
+                fs::rename(&p, p.with_file_name("AGENTS.md")).unwrap();
+            }
+        }
+    }
+
+    /// 2.1 H1: a workfolder written for an agent that reads `AGENTS.md` reads exactly like its
+    /// `CLAUDE.md` twin: same layout, rooms, crystals and notes, with only the file names changed.
+    #[test]
+    fn an_agents_md_twin_of_every_fixture_conforms() {
+        for fixture in ["rooms-dir", "rooms-at-root"] {
+            let root = materialise(fixture, "agents");
+            to_agents_md(&root);
+            let want: Value = serde_json::from_str(
+                &expected()[fixture]
+                    .to_string()
+                    .replace("CLAUDE.md", "AGENTS.md"),
+            )
+            .unwrap();
+            let problems = diff(&root, &want);
+            let _ = fs::remove_dir_all(&root);
+            assert!(problems.is_empty(), "{fixture} as AGENTS.md: {problems:?}");
+        }
+    }
+
+    /// A room holding `CLAUDE.md` and a link `AGENTS.md -> CLAUDE.md` counts its crystals once.
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_agents_md_does_not_double_count() {
+        let root = materialise("rooms-dir", "agents_link");
+        let plain = read(&root).unwrap().crystals.len();
+        std::os::unix::fs::symlink("CLAUDE.md", root.join("AGENTS.md")).unwrap();
+        std::os::unix::fs::symlink("CLAUDE.md", root.join("rooms/work/AGENTS.md")).unwrap();
+        let linked = read(&root).unwrap().crystals.len();
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(plain, linked);
     }
 
     fn expected() -> Value {
