@@ -23,8 +23,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   effect; the checker sees only the rules list and the act. `CLAUDE-master.md` gains a done-test
   (yes/no criteria with evidence, checked by a pass that did not do the work) and checkpoints
   written as observable states.
+- `loci audit` names the writers it saw in the window (from each frame's event type, with a count
+  and first and last time) and says what no writer covers. With no frame in the window it names
+  none and keeps the note that an empty receipt is not evidence; that note now applies to an empty
+  window too, not only an empty log, and the empty window still shows the chain state. Writers
+  are named by the frames, not authenticated. `--json` gains `writers` and `not_covered`.
+
+### Changed
+- `loci audit --since` takes a date or an RFC 3339 time and refuses anything else (exit 3); an
+  offset is moved to UTC. It used to compare whatever it was given as text, so `--since yesterday`
+  silently emptied the window.
 
 ### Fixed
+- `loci audit` prints host names from the log, and the stamps from its `egress.disabled` and
+  `egress.degraded` markers, with control characters escaped: a log may come from anywhere, and
+  a crafted marker could recolour or hide the INCOMPLETE warning.
 - `AGENT-SETUP.md` repo map lists `roles` under `templates/` (the folder is `templates/roles/` since 2.1.0).
 - `FIRST-SESSION.md` and `SETUP-GUIDE.md` say again what a rename had blurred: the templates and
   file names still say "palace" (`PALACE.md`, `_PALACE_CONTEXT.md`); the prose word is "workfolder".

@@ -225,6 +225,8 @@ fn every_json_command_emits_one_document_with_the_contract_keys() {
                 "unreadable_lines",
                 "experimental",
                 "note",
+                "writers",
+                "not_covered",
             ],
         ),
         (

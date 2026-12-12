@@ -249,10 +249,23 @@ not a terminal. Not for scripts.
 ### `loci audit`
 
 **Experimental.** Egress receipt read from the local log. Arguments: `--wal <path>`, `--since
-<ISO-8601 UTC>`. An empty receipt is not evidence that nothing left the device.
-Exit 3: the log is over its size cap.
+<time>`. An empty receipt is not evidence that nothing left the device. `--since` takes a date
+(`2026-01-01`, its midnight UTC) or an RFC 3339 time; an offset is moved to UTC, and `since` in the
+output is the UTC form. Anything else is exit 3.
+It names the writers whose frames fall in the window: a frame's writer is its event type without
+the last `.kind` word (`hook.claude-code.read` is `hook.claude-code`), with a count and the first and
+last time seen. Writers are named by the frames themselves, not authenticated: the live chain is an
+unkeyed sanity check, and a signed bundle checked with `wal verify` is the proof. Beside them it says
+what no writer covers (other agent hosts, a host's own transcript or sync, text pasted into a chat,
+any time a writer was not installed). With no frame in the window it names no writer and prints the
+not-evidence note and the chain state, even when the log holds older frames. Values from the log and
+its markers print with control characters escaped in text output; `--json` escapes what JSON
+requires, so read it with a JSON tool, not a bare `cat`.
+Exit 3: the log is over its size cap, or `--since` is not a date or time.
 `--json` keys: `wal`, `since`, `frames`, `classes`, `chain_ok`, `chain_break_seq`, `degraded`,
-`degraded_latest`, `disabled_at`, `unreadable_lines`, `experimental`, `note`.
+`degraded_latest`, `disabled_at`, `unreadable_lines`, `experimental`, `note`, `writers` (each
+`writer`, `events`, `first`, `last`), `not_covered` (`null` when no frame is in the window). `note` is
+set when no frame is in the window.
 
 ### `loci wal record`
 
