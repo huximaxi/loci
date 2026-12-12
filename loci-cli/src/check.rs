@@ -157,7 +157,69 @@ pub const RULES: &[Rule] = &[
         summary: "an anchor (type: anchor) whose newest dated line is more than 7 days older than the latest handover, dated by its file name",
         check: anchor_stale,
     },
+    Rule {
+        id: "budget.entry",
+        severity: Severity::Warn,
+        summary: "a root entry file or room file longer than 200 lines, the budget for a file an agent reads every session",
+        check: budget_entry,
+    },
 ];
+
+/// The line budget for an entry file: a root marker or a room file. Every session loads these
+/// whole, so past this a workfolder starts paying for its memory in every turn.
+pub const ENTRY_BUDGET: usize = 200;
+
+/// The entry files a workfolder holds: the root markers, then each room's room files. A file
+/// linked to one already listed is listed once, so a `ln -s CLAUDE.md AGENTS.md` pair warns once.
+fn entry_files(ctx: &Ctx) -> Vec<std::path::PathBuf> {
+    let root = ctx.palace.root.as_path();
+    let mut seen: Vec<std::path::PathBuf> = Vec::new();
+    let mut out = Vec::new();
+    let mut take = |p: std::path::PathBuf, seen: &mut Vec<std::path::PathBuf>| {
+        let Ok(key) = std::fs::canonicalize(&p) else {
+            return;
+        };
+        if !seen.contains(&key) {
+            seen.push(key);
+            out.push(p);
+        }
+    };
+    for m in crate::palace::MARKERS {
+        take(root.join(m), &mut seen);
+    }
+    for room in crate::palace::list_rooms(ctx.palace) {
+        for f in crate::palace::room_files(&room.path) {
+            take(f, &mut seen);
+        }
+    }
+    out
+}
+
+fn budget_entry(ctx: &Ctx) -> Vec<Hit> {
+    let root = ctx.palace.root.as_path();
+    let mut hits = Vec::new();
+    for path in entry_files(ctx) {
+        let Some((text, _)) = format2::read_capped(&path, format2::CONTAINER_CAP) else {
+            continue;
+        };
+        let lines = text.lines().count();
+        if lines <= ENTRY_BUDGET {
+            continue;
+        }
+        hits.push(Hit {
+            message: format!(
+                "This entry file is {lines} lines; an agent reads it whole every session, so the \
+                 budget is {ENTRY_BUDGET}. Move detail into a file it points at, and keep here only \
+                 what every session needs."
+            ),
+            locations: vec![Location {
+                path: format2::rel(root, &path),
+                line: ENTRY_BUDGET + 1,
+            }],
+        });
+    }
+    hits
+}
 
 // ── rules ────────────────────────────────────────────────────────────────
 
@@ -1469,6 +1531,31 @@ mod tests {
         fs::create_dir_all(root.join("rooms/work")).unwrap();
         fs::write(root.join("WORKFOLDER.md"), "# workfolder\n").unwrap();
         fs::write(root.join("rooms/work/CLAUDE.md"), body).unwrap();
+    }
+
+    /// budget.entry: a room file linked from the root marker is one file, so one finding.
+    #[cfg(unix)]
+    #[test]
+    fn budget_entry_checks_a_linked_pair_once() {
+        let root = std::env::temp_dir().join(format!("loci_budget_link_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("rooms/work")).unwrap();
+        let long: String = (0..250).map(|i| format!("line {i}\n")).collect();
+        fs::write(root.join("CLAUDE.md"), &long).unwrap();
+        std::os::unix::fs::symlink("CLAUDE.md", root.join("AGENTS.md")).unwrap();
+        fs::write(root.join("rooms/work/CLAUDE.md"), "# w\n").unwrap();
+        let p = crate::palace::validate(&root).unwrap();
+        let reading = format2::read_palace(&p);
+        let ctx = Ctx {
+            palace: &p,
+            reading: &reading,
+            scope: Scope::Room,
+            as_of: "2026-12-12",
+        };
+        let hits = budget_entry(&ctx);
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        assert_eq!(hits[0].locations[0].line, ENTRY_BUDGET + 1);
     }
 
     fn at(path: &str, line: usize) -> Location {
