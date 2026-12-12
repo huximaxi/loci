@@ -48,7 +48,8 @@ the same plain-text workfolder. Same blueprint, no wire.
 ## You are done when
 
 The tool you work through holds no memory of you that you cannot see, move, or delete, and
-the only durable record of your mind is the plain text you own. The vendor forgets; the
+the only durable record of your mind is the plain text you own. What you share leaves as
+conclusions, not as a running log. The vendor forgets; the
 workfolder remembers.
 
 ## Next
