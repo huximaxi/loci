@@ -363,7 +363,7 @@ const DOORS: &[(&str, &str)] = &[
     ),
     (
         "Templates kit",
-        "scaffold a new workfolder to fork: personas, skills, structure",
+        "scaffold a new workfolder to fork: roles, skills, structure",
     ),
 ];
 
@@ -1439,7 +1439,7 @@ fn cmd_new(path: &Path, force: bool, json: bool) -> Result<(), Error> {
         "  2. Run `loci status --workfolder {}` to confirm it reads.",
         path.display()
     );
-    println!("  3. The full templates kit (personas, more skills) is at loci.garden.");
+    println!("  3. The full templates kit (roles, more skills) is at loci.garden.");
 
     // Hand off to the config step, defaulting the workfolder path to the new workfolder.
     if std::io::stdin().is_terminal() {

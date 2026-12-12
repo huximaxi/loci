@@ -50,7 +50,7 @@ What the loci CLI recognises:
 
 - **A workfolder** is a folder with `WORKFOLDER.md`, `PALACE.md`, `CLAUDE.md` or `AGENTS.md` at its root.
 - **A room** is a folder holding a `CLAUDE.md` or an `AGENTS.md` (the room file). A room may hold both: the CLI reads both, and a link from one to the other (`ln -s CLAUDE.md AGENTS.md`) is read once.
-- **`loci new`** writes `PALACE.md` plus a `CLAUDE.md` pointer. It does not write `AGENTS.md` yet: if your agent reads `AGENTS.md`, create that two-line pointer by hand, with the same text.
+- **`loci new`** writes `PALACE.md` plus both pointers, `CLAUDE.md` and `AGENTS.md`, with the same text. Keep the one your agent reads; deleting the other is fine.
 
 ---
 

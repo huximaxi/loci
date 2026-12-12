@@ -105,8 +105,8 @@ Wait for a yes.
   Nothing that sends, publishes, or deletes outside this folder happens without [Name]'s yes.
   ```
 - **Write** your entry file at the root (the pointer: `CLAUDE.md` or `AGENTS.md`, whichever you
-  read; see the [table](SETUP-GUIDE.md#your-agents-entry-file)). If `loci new` already wrote a `CLAUDE.md` and you read `AGENTS.md`, write
-  `AGENTS.md` beside it with the same two lines:
+  read; see the [table](SETUP-GUIDE.md#your-agents-entry-file)). `loci new` writes both; by hand,
+  write the one you read, with these two lines:
   ```markdown
   Read PALACE.md first. Then soul/SOUL.md if it exists. Then the newest file in soul/handovers/.
   Then the room we are in.

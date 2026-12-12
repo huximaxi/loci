@@ -3,17 +3,19 @@
 //! The starter content is embedded in the binary (not read from `templates/` at
 //! runtime), so a `cargo install`ed `loci` can lay down a workfolder with no network
 //! and no external files. This is a *minimal* working workfolder plus the four
-//! lifecycle skills; the full templates kit (personas, more skills) is the
+//! lifecycle skills; the full templates kit (roles, more skills) is the
 //! richer door at loci.garden.
 
 use std::path::{Path, PathBuf};
 
 /// Files written into a fresh workfolder, as (relative path, contents). The layout
 /// is the `rooms/<room>/CLAUDE.md` shape that `palace::validate` accepts, with a
-/// `PALACE.md` marker at the root.
+/// `PALACE.md` marker at the root and two thin pointers beside it: `CLAUDE.md` for
+/// Claude Code, `AGENTS.md` for Codex, opencode and Goose.
 pub const STARTER_FILES: &[(&str, &str)] = &[
     ("PALACE.md", PALACE_MD),
     ("CLAUDE.md", CLAUDE_MD),
+    ("AGENTS.md", AGENTS_MD),
     ("soul/SOUL.md", SOUL_MD),
     ("soul/handovers/.gitkeep", ""),
     ("rooms/general/CLAUDE.md", ROOM_MD),
@@ -47,8 +49,8 @@ const PALACE_MD: &str = r#"# [Your name]'s Workfolder
 
 This is the workfolder root and the primary operating file: whose workfolder this is, how
 it works, and where to look first. It belongs to no particular tool, so it is not
-named for one. Change your AI and the workfolder stays; the `CLAUDE.md` beside it is
-just a thin pointer for one specific agent.
+named for one. Change your AI and the workfolder stays; the `CLAUDE.md` and `AGENTS.md`
+beside it are thin pointers for the agents that read them.
 
 ## Read order (every session)
 At the start of a session, read this file, then `soul/SOUL.md` if it exists, then
@@ -68,7 +70,8 @@ it.
 - `rooms/<room>/CLAUDE.md`: context for one area of work.
 - `skills/`: repeatable rituals (session open/close, maintenance, eval).
 - `tracker.json`: what is active, what is blocked.
-- `CLAUDE.md`: a thin pointer that sends Claude here first.
+- `CLAUDE.md`, `AGENTS.md`: thin pointers that send your agent here first (Claude Code
+  reads `CLAUDE.md`; Codex, opencode and Goose read `AGENTS.md`).
 
 ## How we work
 - Read the workfolder first; act from context, not from scratch.
@@ -77,14 +80,25 @@ it.
 - At session close, run the `session-close` skill.
 
 ## More
-This is a starter workfolder. The full templates kit (personas, more skills) is the
+This is a starter workfolder. The full templates kit (roles, more skills) is the
 richer door: loci.garden.
 "#;
 
 const CLAUDE_MD: &str = r#"# CLAUDE.md: pointer to PALACE.md
 
-> A thin pointer for Claude. The operating instructions live in `PALACE.md`, the
-> primary file, so a person who switches tools carries the workfolder, not this.
+> A thin pointer for the agent that reads this file. The operating instructions live in
+> `PALACE.md`, the primary file, so a person who switches tools carries the workfolder, not this.
+
+Read PALACE.md first. Then soul/SOUL.md if it exists. Then the newest file in
+soul/handovers/. Then the room we are in.
+"#;
+
+/// The same pointer for agents that read `AGENTS.md`. Only the title differs; a test holds
+/// the rest equal, so the two never drift.
+const AGENTS_MD: &str = r#"# AGENTS.md: pointer to PALACE.md
+
+> A thin pointer for the agent that reads this file. The operating instructions live in
+> `PALACE.md`, the primary file, so a person who switches tools carries the workfolder, not this.
 
 Read PALACE.md first. Then soul/SOUL.md if it exists. Then the newest file in
 soul/handovers/. Then the room we are in.
@@ -222,6 +236,7 @@ mod tests {
         assert!(matches!(p.layout, palace::Layout::RoomsDir));
         assert!(dir.join("PALACE.md").exists());
         assert!(dir.join("CLAUDE.md").exists());
+        assert!(dir.join("AGENTS.md").exists());
         assert!(dir.join("soul/SOUL.md").exists());
         assert!(dir.join("skills/session-close.md").exists());
         assert!(dir.join("skills/skill-eval.md").exists());
@@ -286,6 +301,16 @@ mod tests {
         );
     }
 
+    /// 2.1 H2: the two pointers say the same thing; only the title line differs.
+    #[test]
+    fn claude_md_and_agents_md_are_the_same_pointer() {
+        let body = |s: &str| s.lines().skip(1).collect::<Vec<_>>().join("\n");
+        assert_eq!(body(CLAUDE_MD), body(AGENTS_MD));
+        assert!(AGENTS_MD.starts_with("# AGENTS.md: pointer to PALACE.md"));
+        assert!(AGENTS_MD.lines().count() < 12, "AGENTS.md should stay a thin pointer");
+        assert!(!CLAUDE_MD.contains("Claude"), "the pointer names no vendor");
+    }
+
     /// Voice law: no em-dashes in the two operating templates (use a colon, a comma,
     /// or a new sentence). Guards the F2 fix to the old `CLAUDE.md — master prompt`
     /// header against regression.
@@ -293,5 +318,6 @@ mod tests {
     fn operating_templates_have_no_em_dash() {
         assert!(!PALACE_MD.contains('\u{2014}'), "PALACE.md has an em-dash");
         assert!(!CLAUDE_MD.contains('\u{2014}'), "CLAUDE.md has an em-dash");
+        assert!(!AGENTS_MD.contains('\u{2014}'), "AGENTS.md has an em-dash");
     }
 }
