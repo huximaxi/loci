@@ -3,9 +3,9 @@
 
 > This is your workfolder's primary file. Fill it in and save it as `PALACE.md` at your workfolder root.
 > It is read at the start of every session, by any file-aware AI, which is why it is not named for
-> one tool. Beside it, create a two-line `CLAUDE.md` pointer so Claude Code finds it: "Read PALACE.md
-> first. Then soul/SOUL.md if it exists. Then the newest file in soul/handovers/. Then the room we
-> are in."
+> one tool. Beside it, create a two-line pointer in your agent's entry file (`CLAUDE.md`, `AGENTS.md`,
+> or both, same text) so your agent finds it: "Read PALACE.md first. Then soul/SOUL.md if it exists.
+> Then the newest file in soul/handovers/. Then the room we are in."
 > Fill in every [PLACEHOLDER]. Be specific: the more real this is, the better your AI works.
 
 ---
@@ -42,7 +42,7 @@ If no room is specified, ask: *"Which room are we in today?"*
 | [ROOM 2 NAME] | `[TAG2]` | `rooms/[room-2]/CLAUDE.md` |
 | [ROOM 3 NAME] (optional) | `[TAG3]` | `rooms/[room-3]/CLAUDE.md` |
 
-Load the relevant room CLAUDE.md immediately after the room is named.
+Load the relevant room file (`CLAUDE.md` or `AGENTS.md`) immediately after the room is named.
 
 ---
 
@@ -94,13 +94,13 @@ Can one clear-headed agent handle this?
 ## CONTEXT CRYSTALS
 > Established facts. Never re-derive. Treat as ground truth.
 
-*(Start with a few and add more over time. These are things Claude should always know about you and your world. Replace each line below or delete it: a line left as a placeholder still reads as a crystal.)*
+*(Start with a few and add more over time. These are things your agent should always know about you and your world. Replace each line below or delete it: a line left as a placeholder still reads as a crystal.)*
 
 ◆ [YOUR_NAME]: [your role and context]
 
 ◆ [KEY PROJECT/THING]: [what it is and why it matters]
 
-◆ [KEY TOOL/STACK]: [what you use and any specifics Claude should know]
+◆ [KEY TOOL/STACK]: [what you use and any specifics your agent should know]
 
 ◆ [A PREFERENCE]: [e.g. "prefers bullet points over prose" / "never uses jargon" / "KISS first, always"]
 
@@ -126,7 +126,7 @@ Can one clear-headed agent handle this?
 ### 3. Self-improvement loop
 - After any correction from me: capture the pattern.
 - Front-load the next session in the same room with lessons from the last.
-- If a new fact is established that Claude should always know: add it to crystals.
+- If a new fact is established that your agent should always know: add it to crystals.
 
 ### 4. Verify before done
 - Never mark something complete without confirming it works.
@@ -168,7 +168,7 @@ Infer the role and context from prior conversation when not stated. **If a field
 ---
 
 ## MY PREFERENCES
-> Tell Claude how you like to work. Be honest. This is just for you.
+> Tell your agent how you like to work. Be honest. This is just for you.
 
 - **Tone:** [e.g. "direct, warm, not overly formal" / "concise and dry" / "match my energy"]
 - **Output style:** [e.g. "short answers unless I ask for depth" / "bullet points" / "prose, no lists"]
@@ -283,7 +283,7 @@ SOUL.md must be read first in every scheduled task run: it is what makes the out
 ```
 my-workfolder/
   PALACE.md              ← this file
-  CLAUDE.md              ← two-line pointer to PALACE.md
+  CLAUDE.md              ← two-line pointer to PALACE.md (or AGENTS.md, or both)
   tracker.json           ← project tracking
   soul/
     SOUL.md              ← [YOUR_AI_NAME]'s character file

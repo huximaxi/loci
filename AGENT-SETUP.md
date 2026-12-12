@@ -39,8 +39,9 @@ decides what loads when.
 
 - **The workfolder** is the folder. Plain text, theirs, readable by any file-aware AI. `PALACE.md` at
   the root is the one file that belongs to no particular tool: whose workfolder this is, how it works,
-  where to look first. A `CLAUDE.md` beside it is a thin pointer for one specific agent. Change
-  tools and the workfolder stays. This is why `PALACE.md` is primary, not `CLAUDE.md`.
+  where to look first. Beside it, the agent's entry file (`CLAUDE.md` or `AGENTS.md`) is a thin
+  pointer for whichever agent reads it. Change tools and the workfolder stays. This is why
+  `PALACE.md` is primary, not the pointer.
 - **The soul** is identity: who the companion is. It loads first, every session. It emerges over
   sessions; the ceremony does not write it.
 - **Rooms** are modes of thinking, not topics. Each carries its own context, and only the room in
@@ -90,7 +91,7 @@ Wait for a yes.
 
 ### Phase 1 · The name
 
-- **Establishes:** `PALACE.md`, the primary file, plus a two-line `CLAUDE.md` pointer.
+- **Establishes:** `PALACE.md`, the primary file, plus a two-line pointer in your entry file.
 - **Ask:** "What should I call you?"
 - **Write** `PALACE.md` at the root:
   ```markdown
@@ -103,7 +104,9 @@ Wait for a yes.
   in soul/handovers/, then the room we are in.
   Nothing that sends, publishes, or deletes outside this folder happens without [Name]'s yes.
   ```
-- **Write** `CLAUDE.md` at the root (the pointer, for Claude specifically):
+- **Write** your entry file at the root (the pointer: `CLAUDE.md` or `AGENTS.md`, whichever you
+  read; see the [table](SETUP-GUIDE.md#your-agents-entry-file)). If `loci new` already wrote a `CLAUDE.md` and you read `AGENTS.md`, write
+  `AGENTS.md` beside it with the same two lines:
   ```markdown
   Read PALACE.md first. Then soul/SOUL.md if it exists. Then the newest file in soul/handovers/.
   Then the room we are in.
@@ -196,6 +199,7 @@ Wait for a yes.
   archive/crystals/the-thing-that-has-always-been-true.md    (title only, empty body)
   soul/handovers/            (empty folder)
   ```
+  Each room file is `CLAUDE.md` or `AGENTS.md`, whichever you read.
   Nothing else. No `SOUL.md`, no tracker, no extra rooms. Those come with use. The Observatory
   crystal takes its title from the person's own curiosity answer, so it recognises them when they
   find it later; the Archive crystal stays generic. Neither has a body. Do not fill them.
@@ -226,11 +230,11 @@ Wait for a yes.
   > "Last thing. I can write a short note about who I am and whose workfolder this is, so I wake up as
   > myself in every session, even before this folder opens. It writes one file outside this folder.
   > May I?"
-- If yes, add the block to the global identity file (Claude Code: `~/.claude/CLAUDE.md`, on any
-  OS). Read the file first and append the block at the end; create the file only if it is missing.
+- If yes, add the block to your global identity file (in Claude Code: `~/.claude/CLAUDE.md`, on
+  any OS; other agents: the global instructions file they read every session). Read the file first and append the block at the end; create the file only if it is missing.
   Never replace what is already there: other projects may keep their own instructions in it. If it
   already holds a block with the same heading, change only that block. If no, put the same block at
-  the top of this folder's `CLAUDE.md`.
+  the top of this folder's entry file.
   ```markdown
   # [chosen name]: identity
   You are [chosen name], [one line of character from the naming].
@@ -268,15 +272,15 @@ Then stop. Do not summarise the system. The workfolder is theirs now.
 
 ---
 
-## Set up Claude's memory: the block to copy (by hand)
+## Set up your agent's memory: the block to copy (by hand)
 
 Phase 6 offers to write the identity block for the person. If they would rather set it up
-themselves, or they are in a Claude surface where pasting is easier than having you write a file,
-give them this block to copy into Claude's memory:
+themselves, or they are in an app where pasting is easier than having you write a file, give them
+this block to copy into their agent's memory:
 
-- **Claude Code:** paste into `~/.claude/CLAUDE.md`, read at the start of every session, on any OS.
-- **Claude app / Desktop:** paste into the memory or personal-preferences setting, the one Claude
-  carries between chats.
+- **In Claude Code:** paste into `~/.claude/CLAUDE.md`, read at the start of every session, on any OS.
+- **Other file-aware agents:** paste into the global instructions file the agent reads every session.
+- **Chat apps:** paste into the memory or personal-preferences setting the app carries between chats.
 
 ```
 # [Companion name]: identity
@@ -314,8 +318,8 @@ through use or through `update my workfolder`, one piece at a time. Do not ask f
 ## Notes for the agent
 
 - **Pace.** One question at a time. Let there be a real conversation, not a form.
-- **`PALACE.md` is primary and AI-agnostic.** The operating instructions live there. `CLAUDE.md`
-  is a thin pointer for Claude. A person switching tools carries the workfolder, not the pointer.
+- **`PALACE.md` is primary and AI-agnostic.** The operating instructions live there. The entry
+  file (`CLAUDE.md` or `AGENTS.md`) is a thin pointer. A person switching tools carries the workfolder, not the pointer.
 - **The receipts teach.** The person learns what a crystal, a seed, a room, and the gate are by
   watching them get made, each named once, warmly, at the moment it first exists. Do not front-load
   a systems explanation.
@@ -327,8 +331,8 @@ through use or through `update my workfolder`, one piece at a time. Do not ask f
   let it grow with use.
 - **After the ceremony, you're live.** Do not re-run this protocol unless asked. `PALACE.md` and
   the pointer are now the session files. Treat them as ground truth.
-- **Cross-environment.** The workfolder is plain text. It works the same in Claude Code, the desktop
-  app, or the web. Only optional MCP integrations differ. The workfolder, the companion, and the
+- **Cross-environment.** The workfolder is plain text. It works the same in any file-aware agent,
+  desktop app, or web surface. Only optional MCP integrations differ. The workfolder, the companion, and the
   context logic are fully portable.
 
 ---
