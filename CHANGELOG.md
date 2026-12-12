@@ -7,6 +7,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- `budget.entry` takes a per-workfolder budget: `entry_budget: N` in the frontmatter of a root
+  marker (the first in `WORKFOLDER.md`, `PALACE.md`, `CLAUDE.md`, `AGENTS.md` order that sets it).
+  The default stays 200. A value that is not a whole number above 0 warns at its line and the
+  default holds, so a typo never switches the rule off.
+
 ## [v2.1.0] - 2026-12-12
 
 Any agent, same memory. The methodology anchor opens `2.1-candidate` (stable stays `2.0`).

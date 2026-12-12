@@ -160,13 +160,14 @@ pub const RULES: &[Rule] = &[
     Rule {
         id: "budget.entry",
         severity: Severity::Warn,
-        summary: "a root entry file or room file longer than 200 lines, the budget for a file an agent reads every session",
+        summary: "a root entry file or room file longer than its budget (200 lines, or the workfolder's entry_budget), the size of a file an agent reads every session",
         check: budget_entry,
     },
 ];
 
-/// The line budget for an entry file: a root marker or a room file. Every session loads these
-/// whole, so past this a workfolder starts paying for its memory in every turn.
+/// The default line budget for an entry file: a root marker or a room file. Every session loads
+/// these whole, so past this a workfolder starts paying for its memory in every turn. A workfolder
+/// sets its own with `entry_budget: N` in a root marker's frontmatter ([`workfolder_budget`]).
 pub const ENTRY_BUDGET: usize = 200;
 
 /// The entry files a workfolder holds: the root markers, then each room's room files. A file
@@ -195,26 +196,77 @@ fn entry_files(ctx: &Ctx) -> Vec<std::path::PathBuf> {
     out
 }
 
+/// The workfolder's own entry budget: `entry_budget: N` in the frontmatter of a root marker, the
+/// first marker in canonical order that sets it. `Ok(None)` when none does. `Err` carries the
+/// marker and the 1-based line of a value that is not a whole number above 0, so a typo warns
+/// instead of switching the rule off.
+fn workfolder_budget(root: &std::path::Path) -> Result<Option<usize>, (PathBuf, usize, String)> {
+    for m in crate::palace::MARKERS {
+        let path = root.join(m);
+        let Some((text, _)) = format2::read_capped(&path, format2::CONTAINER_CAP) else {
+            continue;
+        };
+        let mut lines = text.lines();
+        if lines.next().map(str::trim_end) != Some("---") {
+            continue;
+        }
+        for (i, line) in lines.enumerate() {
+            if line.trim_end() == "---" {
+                break;
+            }
+            let Some((k, v)) = line.split_once(':') else {
+                continue;
+            };
+            if !k.trim().eq_ignore_ascii_case("entry_budget") {
+                continue;
+            }
+            let v = v.trim().trim_matches(|c| c == '"' || c == '\'');
+            return match v.parse::<usize>() {
+                Ok(n) if n > 0 => Ok(Some(n)),
+                _ => Err((path, i + 2, v.to_string())),
+            };
+        }
+    }
+    Ok(None)
+}
+
 fn budget_entry(ctx: &Ctx) -> Vec<Hit> {
     let root = ctx.palace.root.as_path();
     let mut hits = Vec::new();
+    let budget = match workfolder_budget(root) {
+        Ok(b) => b.unwrap_or(ENTRY_BUDGET),
+        Err((path, line, value)) => {
+            hits.push(Hit {
+                message: format!(
+                    "entry_budget is `{value}`, not a whole number above 0, so the budget stays \
+                     {ENTRY_BUDGET}. Write a line count, such as `entry_budget: 300`."
+                ),
+                locations: vec![Location {
+                    path: format2::rel(root, &path),
+                    line,
+                }],
+            });
+            ENTRY_BUDGET
+        }
+    };
     for path in entry_files(ctx) {
         let Some((text, _)) = format2::read_capped(&path, format2::CONTAINER_CAP) else {
             continue;
         };
         let lines = text.lines().count();
-        if lines <= ENTRY_BUDGET {
+        if lines <= budget {
             continue;
         }
         hits.push(Hit {
             message: format!(
                 "This entry file is {lines} lines; an agent reads it whole every session, so the \
-                 budget is {ENTRY_BUDGET}. Move detail into a file it points at, and keep here only \
-                 what every session needs."
+                 budget is {budget}. Move detail into a file it points at, and keep here only \
+                 what every session needs (or raise `entry_budget` in the workfolder marker's \
+                 frontmatter)."
             ),
             locations: vec![Location {
                 path: format2::rel(root, &path),
-                line: ENTRY_BUDGET + 1,
+                line: budget + 1,
             }],
         });
     }
@@ -1554,6 +1606,69 @@ mod tests {
         };
         let hits = budget_entry(&ctx);
         let _ = fs::remove_dir_all(&root);
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        assert_eq!(hits[0].locations[0].line, ENTRY_BUDGET + 1);
+    }
+
+    /// budget.entry over a workfolder whose root marker and one room file are given.
+    fn budget_hits(tag: &str, marker: &str, room: &str) -> Vec<Hit> {
+        let root = std::env::temp_dir().join(format!("loci_budget_{tag}_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("rooms/work")).unwrap();
+        fs::write(root.join("WORKFOLDER.md"), marker).unwrap();
+        fs::write(root.join("rooms/work/CLAUDE.md"), room).unwrap();
+        let p = crate::palace::validate(&root).unwrap();
+        let reading = format2::read_palace(&p);
+        let ctx = Ctx {
+            palace: &p,
+            reading: &reading,
+            scope: Scope::Room,
+            as_of: "2026-12-12",
+        };
+        let hits = budget_entry(&ctx);
+        let _ = fs::remove_dir_all(&root);
+        hits
+    }
+
+    fn lines(n: usize) -> String {
+        (0..n).map(|i| format!("line {i}\n")).collect()
+    }
+
+    /// budget.entry: `entry_budget` in the root marker's frontmatter raises the budget.
+    #[test]
+    fn a_workfolder_entry_budget_raises_the_line() {
+        let hits = budget_hits("raise", "---\nentry_budget: 300\n---\n# w\n", &lines(250));
+        assert!(hits.is_empty(), "{hits:?}");
+    }
+
+    /// budget.entry: and lowers it, pointing at the line past the workfolder's own budget.
+    #[test]
+    fn a_workfolder_entry_budget_lowers_the_line() {
+        let hits = budget_hits("lower", "---\nentry_budget: \"10\"\n---\n# w\n", &lines(20));
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        assert_eq!(hits[0].locations[0], at("rooms/work/CLAUDE.md", 11));
+    }
+
+    /// budget.entry: a value that is not a whole number above 0 warns at its line, and the
+    /// default budget still holds.
+    #[test]
+    fn a_bad_entry_budget_warns_and_keeps_the_default() {
+        for bad in ["lots", "0", "-5", "2.5", ""] {
+            let marker = format!("---\ntype: workfolder\nentry_budget: {bad}\n---\n# w\n");
+            let hits = budget_hits("bad", &marker, &lines(250));
+            assert_eq!(hits.len(), 2, "{bad}: {hits:?}");
+            assert_eq!(hits[0].locations[0], at("WORKFOLDER.md", 3), "{bad}");
+            assert_eq!(
+                hits[1].locations[0],
+                at("rooms/work/CLAUDE.md", ENTRY_BUDGET + 1)
+            );
+        }
+    }
+
+    /// budget.entry: the key counts only inside frontmatter; in the body it is prose.
+    #[test]
+    fn an_entry_budget_outside_frontmatter_is_prose() {
+        let hits = budget_hits("prose", "# w\nentry_budget: 300\n", &lines(250));
         assert_eq!(hits.len(), 1, "{hits:?}");
         assert_eq!(hits[0].locations[0].line, ENTRY_BUDGET + 1);
     }
