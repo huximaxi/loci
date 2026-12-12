@@ -230,7 +230,8 @@ are not frozen until the mark is dropped.
 
 ### `loci new`
 
-Scaffold a starter workfolder. Arguments: `<path>`, `--force`. Writes files; exit 3 when the target is
+Scaffold a starter workfolder. Arguments: `<path>`, `--force`. Writes files, but never over an existing
+`CLAUDE.md` or `AGENTS.md`, even with `--force` (the text output names each one it kept); exit 3 when the target is
 not empty, or already looks like a workfolder, and `--force` is absent. On a terminal it then offers
 `init`.
 `--json` keys: `palace`, `created`.

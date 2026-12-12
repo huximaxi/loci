@@ -3,8 +3,8 @@
 
 > This is your workfolder's primary file. Fill it in and save it as `PALACE.md` at your workfolder root.
 > It is read at the start of every session, by any file-aware AI, which is why it is not named for
-> one tool. Beside it, create a two-line pointer in your agent's entry file (`CLAUDE.md`, `AGENTS.md`,
-> or both, same text) so your agent finds it: "Read PALACE.md first. Then soul/SOUL.md if it exists.
+> one tool. Beside it, create a two-line pointer in `AGENTS.md` (and, for Claude Code, a `CLAUDE.md`
+> holding the one line `@AGENTS.md`) so your agent finds it: "Read PALACE.md first. Then soul/SOUL.md if it exists.
 > Then the newest file in soul/handovers/. Then the room we are in."
 > Fill in every [PLACEHOLDER]. Be specific: the more real this is, the better your AI works.
 
@@ -38,11 +38,11 @@ If no room is specified, ask: *"Which room are we in today?"*
 
 | Room | Tag | Context file |
 |---|---|---|
-| [ROOM 1 NAME] | `[TAG1]` | `rooms/[room-1]/CLAUDE.md` |
-| [ROOM 2 NAME] | `[TAG2]` | `rooms/[room-2]/CLAUDE.md` |
-| [ROOM 3 NAME] (optional) | `[TAG3]` | `rooms/[room-3]/CLAUDE.md` |
+| [ROOM 1 NAME] | `[TAG1]` | `rooms/[room-1]/AGENTS.md` |
+| [ROOM 2 NAME] | `[TAG2]` | `rooms/[room-2]/AGENTS.md` |
+| [ROOM 3 NAME] (optional) | `[TAG3]` | `rooms/[room-3]/AGENTS.md` |
 
-Load the relevant room file (`CLAUDE.md` or `AGENTS.md`) immediately after the room is named.
+Load the relevant room file (`AGENTS.md`) immediately after the room is named.
 
 ---
 
@@ -233,7 +233,7 @@ Context loads in priority order. See `_templates/retrieval-hierarchy.md` for ful
 
 - **L0:** Soul identity (~50 tokens), always loaded first
 - **L1:** Active context (~100-150 tokens): PALACE.md, handover, tracker
-- **L2:** Room context (~100-200 tokens): room CLAUDE.md, room-specific facts
+- **L2:** Room context (~100-200 tokens): room AGENTS.md, room-specific facts
 - **L3:** Deep context (variable): handover search, history, garden full read
 
 Load what you need. Don't overload unnecessarily.
@@ -245,7 +245,7 @@ Load what you need. Don't overload unnecessarily.
 ### At session START:
 1. Read `soul/SOUL.md`, character first (L0)
 2. State the room
-3. Load main PALACE.md + room CLAUDE.md (L1 + L2)
+3. Load main PALACE.md + room AGENTS.md (L1 + L2)
 4. Read the last handover in `soul/handovers/`
 5. Surface anything high priority
 
@@ -283,16 +283,17 @@ SOUL.md must be read first in every scheduled task run: it is what makes the out
 ```
 my-workfolder/
   PALACE.md              ← this file
-  CLAUDE.md              ← two-line pointer to PALACE.md (or AGENTS.md, or both)
+  AGENTS.md              ← two-line pointer to PALACE.md
+  CLAUDE.md              ← one line, @AGENTS.md (for Claude Code)
   tracker.json           ← project tracking
   soul/
     SOUL.md              ← [YOUR_AI_NAME]'s character file
     handovers/           ← session deltas live here
   rooms/
     [room-1]/
-      CLAUDE.md
+      AGENTS.md
     [room-2]/
-      CLAUDE.md
+      AGENTS.md
   _templates/            ← templates (keep for reference)
 ```
 

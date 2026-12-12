@@ -104,9 +104,9 @@ Wait for a yes.
   in soul/handovers/, then the room we are in.
   Nothing that sends, publishes, or deletes outside this folder happens without [Name]'s yes.
   ```
-- **Write** your entry file at the root (the pointer: `CLAUDE.md` or `AGENTS.md`, whichever you
-  read; see the [table](SETUP-GUIDE.md#your-agents-entry-file)). If `loci new` already wrote a `CLAUDE.md` and you read `AGENTS.md`, write
-  `AGENTS.md` beside it with the same two lines:
+- **Write** `AGENTS.md` at the root (the pointer; see the [table](SETUP-GUIDE.md#your-agents-entry-file)).
+  If you are Claude Code, also write a `CLAUDE.md` holding the one line `@AGENTS.md`. The pointer is
+  these two lines:
   ```markdown
   Read PALACE.md first. Then soul/SOUL.md if it exists. Then the newest file in soul/handovers/.
   Then the room we are in.
@@ -193,13 +193,13 @@ Wait for a yes.
 
 **Scaffold** (only now, after the naming):
   ```
-  observatory/CLAUDE.md      (two lines: "The Observatory. Where patterns are noticed before they have names.")
-  archive/CLAUDE.md          (two lines: "The Archive. What has always been true, and what to keep.")
+  observatory/AGENTS.md      (two lines: "The Observatory. Where patterns are noticed before they have names.")
+  archive/AGENTS.md          (two lines: "The Archive. What has always been true, and what to keep.")
   observatory/crystals/[slug-from-the-curiosity-answer].md   (title only, drawn from Phase 3, empty body)
   archive/crystals/the-thing-that-has-always-been-true.md    (title only, empty body)
   soul/handovers/            (empty folder)
   ```
-  Each room file is `CLAUDE.md` or `AGENTS.md`, whichever you read.
+  Each room file is `AGENTS.md`.
   Nothing else. No `SOUL.md`, no tracker, no extra rooms. Those come with use. The Observatory
   crystal takes its title from the person's own curiosity answer, so it recognises them when they
   find it later; the Archive crystal stays generic. Neither has a body. Do not fill them.

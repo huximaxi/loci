@@ -363,7 +363,7 @@ const DOORS: &[(&str, &str)] = &[
     ),
     (
         "Templates kit",
-        "scaffold a new workfolder to fork: personas, skills, structure",
+        "scaffold a new workfolder to fork: roles, skills, structure",
     ),
 ];
 
@@ -1415,6 +1415,11 @@ fn cmd_new(path: &Path, force: bool, json: bool) -> Result<(), Error> {
     }
 
     std::fs::create_dir_all(path)?;
+    let kept: Vec<&str> = scaffold::KEEP_IF_PRESENT
+        .iter()
+        .copied()
+        .filter(|f| std::fs::symlink_metadata(path.join(f)).is_ok())
+        .collect();
     let written = scaffold::write_files(path)?;
 
     if json {
@@ -1432,6 +1437,9 @@ fn cmd_new(path: &Path, force: bool, json: bool) -> Result<(), Error> {
         let shown = p.strip_prefix(path).unwrap_or(p);
         println!("  {}", shown.display());
     }
+    for f in &kept {
+        println!("  kept your {f}: loci new never overwrites an entry file. Add the pointer line to it by hand.");
+    }
     println!();
     println!("Next:");
     println!("  1. Edit PALACE.md and soul/SOUL.md: say who you are, name your collaborator.");
@@ -1439,7 +1447,7 @@ fn cmd_new(path: &Path, force: bool, json: bool) -> Result<(), Error> {
         "  2. Run `loci status --workfolder {}` to confirm it reads.",
         path.display()
     );
-    println!("  3. The full templates kit (personas, more skills) is at loci.garden.");
+    println!("  3. The full templates kit (roles, more skills) is at loci.garden.");
 
     // Hand off to the config step, defaulting the workfolder path to the new workfolder.
     if std::io::stdin().is_terminal() {

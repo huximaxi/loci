@@ -31,8 +31,8 @@ git clone https://github.com/huximaxi/loci
 
 Copy the [`templates/`](templates/) kit into a folder of your own, open
 [FIRST-SESSION.md](FIRST-SESSION.md), and point any file-aware AI at your workfolder's
-`PALACE.md`. That is the setup. (Claude Code users also get a two-line `CLAUDE.md`
-beside it, which just says to read `PALACE.md` first.) Not sure where to begin? Run the
+`PALACE.md`. That is the setup. (Beside it, a two-line `AGENTS.md` says to read `PALACE.md`
+first; Claude Code reaches it through a one-line `CLAUDE.md`.) Not sure where to begin? Run the
 [feature helper](templates/feature-helper.md) and it points you. The full walkthrough is in
 [SETUP-GUIDE.md](SETUP-GUIDE.md); if an agent is doing the setup for you, see
 [AGENT-SETUP.md](AGENT-SETUP.md).

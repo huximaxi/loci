@@ -9,7 +9,7 @@ Uses: `templates/room-template.md`, `templates/retrieval-hierarchy.md`,
 ## Steps
 
 1. Decide your rooms (work, writing, a side project). Copy `room-template.md` into
-   `rooms/<name>/CLAUDE.md` for each.
+   `rooms/<name>/AGENTS.md` for each.
 2. In each room file, set a `session_strategy`: `always-load`, `on-demand`, or
    `per-session`. This is what tells your AI when to pull the room in.
 3. Add the room to the room table in your `PALACE.md` so your AI can state the room
