@@ -70,7 +70,7 @@ templates/
 Start with `CLAUDE-master.md`. It's the most important file and takes 10–15 minutes. You fill it in
 and save it as your `PALACE.md` (the primary file); the short entry-file pointer comes in Step 5.
 
-**What to ignore on day one.** The `templates/` folder holds more than these five, including guides for crystals, the garden, retrieval, and scheduled tasks, plus two optional shelves, `personas/` (filled example personas) and `skills/` (portable disciplines), and more besides. None of it is required. Start with the five above; the rest is there when you want it.
+**What to ignore on day one.** The `templates/` folder holds more than these five, including guides for crystals, the garden, retrieval, and scheduled tasks, plus two optional shelves, `roles/` (filled role templates) and `skills/` (portable disciplines), and more besides. None of it is required. Start with the five above; the rest is there when you want it.
 
 ---
 

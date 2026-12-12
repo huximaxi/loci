@@ -91,4 +91,4 @@ MIT · © 2026 themapisnory OÜ · [loci.garden](https://loci.garden)
 
 ---
 
-*loci is built with a collaborating intelligence. If you give your local companion a name, you could do worse than Vesper.*
+*loci is built with a collaborating intelligence. Naming yours is up to you.*

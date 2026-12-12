@@ -7,9 +7,9 @@ $ loci status
 workfolder : /Users/you/workfolder
 layout : rooms-at-root
 rooms  : 4
-         engine-room              (18 crystals: 6 ◆ · 8 ◈ · 4 ◇)
-         great-hall               (37 crystals: 20 ◆ · 12 ◈ · 5 ◇ · 2 retired)
-         observatory              (12 crystals: 3 ◆ · 6 ◈ · 3 ◇)
+         home                     (37 crystals: 20 ◆ · 12 ◈ · 5 ◇ · 2 retired)
+         ideas                    (12 crystals: 3 ◆ · 6 ◈ · 3 ◇)
+         research                 (18 crystals: 6 ◆ · 8 ◈ · 4 ◇)
          soul                     (9 crystals: 9 ◆)
 total  : 76 crystals (38 ◆ · 26 ◈ · 12 ◇ · 2 retired)
 files  : 142 .md files, 66 not crystals

@@ -330,5 +330,5 @@ was seen, and correct by adding, not by hiding.
 ---
 
 *A release is the runbook proving the change was reproducible. The change is what
-proved the runbook works. If you give your local companion a name, you could do
-worse than Vesper.*
+proved the runbook works. loci is built with a collaborating intelligence.
+Naming yours is up to you.*

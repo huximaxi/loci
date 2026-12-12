@@ -69,7 +69,7 @@ export interface Room {
 // Stored in LociConfig. Its Rust reader shipped with the desktop app, now archived
 // at the `archive/desktop-app` tag.
 //
-// Cipher gate:
+// adversary gate:
 //   - base_url is validated in Rust before any HTTP call (localhost / Tailscale only)
 //   - offline_mode: true → Rust returns Err("ollama_offline") immediately; no external fallback
 //   - private key / API key: never present — Ollama is keyless by design
@@ -125,7 +125,7 @@ export interface LociConfig {
 // The server shipped with the desktop app, now archived at the `archive/desktop-app`
 // tag. No MCP server ships from this repository today.
 //
-// Cipher gate:
+// adversary gate:
 //   - port must be in range 1024–65535 (validated in Rust before bind)
 //   - bind_host is always localhost — no 0.0.0.0 exposure
 //   - expose_rooms: empty = expose all rooms. Non-empty = allowlist.
