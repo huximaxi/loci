@@ -12,7 +12,7 @@ Most work is fine with one collaborator: your main AI. Add a role when a
 recurring kind of work wants a different posture, not just a different
 prompt. The role is *the same collaborator awakened differently*, not a fork.
 
-## The engine-room pair
+## The paired roles
 
 This shelf ships with a paired example: the **adversary** (security /
 adversarial) and the **operator** (sysadmin / reversibility / runbooks). They
