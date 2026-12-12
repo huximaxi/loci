@@ -141,7 +141,9 @@ across rooms under `--scope workfolder`; one finding per group, located at each 
 in path and line order. No date is an input. `anchor.stale` (`warn`), an anchor (`type: anchor`)
 whose newest dated line is more than 7 days older than the latest handover by the date in its file
 name, or that has no dated line, or when no handover is dated; located at the anchor's line (line 1
-when it has none), then, when a handover is dated, its first line (`templates/format-2.md`, Anchors and handovers). With `--injection`, four more, each `warn` and
+when it has none), then, when a handover is dated, its first line (`templates/format-2.md`, Anchors and handovers). `budget.entry` (`warn`), a
+root entry file (`WORKFOLDER.md`, `PALACE.md`, `CLAUDE.md`, `AGENTS.md`) or room file longer than 200
+lines, located at line 201; a file linked to another one is checked once. With `--injection`, four more, each `warn` and
 each located at the line: `injection.override`, `injection.role-shift`, `injection.fake-boundary`
 and `injection.agent-address`. They read every `.md` file under the workfolder (not hidden
 directories, `node_modules`, `target` or `cron`), up to 8 MiB each, and skip a phrase that stands

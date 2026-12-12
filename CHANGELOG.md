@@ -14,6 +14,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `loci new` writes the pointer as `AGENTS.md` and its first room as `rooms/general/AGENTS.md`;
   `CLAUDE.md` is one line, `@AGENTS.md`, so Claude Code reads the same pointer. One pointer, nothing
   to keep in step, and a starter workfolder opens in Codex, opencode and Goose as in Claude Code.
+- `loci check` rule `budget.entry` (`warn`): a root entry file or room file longer than 200 lines,
+  pointed at line 201. An agent reads these whole every session; past the budget, memory costs
+  every turn. A linked pair is checked once.
 
 ### Changed
 - The setup docs speak to your agent, not one vendor. `SETUP-GUIDE.md` has one table of entry

@@ -1,0 +1,2 @@
+# The room file is 201 lines; the budget is 200, so the finding points at line 201.
+rooms/work/CLAUDE.md:201
