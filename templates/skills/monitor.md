@@ -24,8 +24,8 @@ The reason it is a separate pass and not a line in the same prompt: a model in
 the middle of a task will often take a step it would flag as wrong if you
 asked it cold. Planning research on language-model agents found exactly this
 shape: given the same rules, a dedicated checker removed rule-breaking steps
-that the acting model kept proposing, and taking the checker out was the
-single most damaging change to the system (see *See also*). Thinking longer in
+that the acting model kept proposing, and in their ablation, taking the
+checker out was the most damaging single change (see *See also*). Thinking longer in
 one prompt did not close the gap. Splitting the role did.
 
 The check is only as good as the rules it can read. Monitor therefore asks
@@ -58,7 +58,7 @@ Run the steps in order. Each is safe to run twice.
 1. **Keep the rules list.**
    One file (for example `rules.md`, or a section of your entry file) with
    the rules that gate acts, one per line, each checkable from the act alone:
-   "nothing outward without [YOUR_NAME]'s yes in this session", "never
+   "nothing outward without your yes in this session", "never
    overwrite a crystal marked ◆ without a reason line", "no personal names in
    public files". If a rule needs the whole session to judge, rewrite it until
    it does not.
@@ -78,8 +78,8 @@ Run the steps in order. Each is safe to run twice.
 
 4. **Revise on a fail.**
    Return the feedback to the acting agent. It proposes a changed act, and
-   step 3 runs again. After three fails on the same act, stop and ask
-   [YOUR_NAME]: the rules or the plan need a human.
+   step 3 runs again. After three fails on the same act, stop and bring it
+   to you: the rules or the plan need a human.
 
 5. **Log the outcome.**
    One line per firing: date, act, pass or the rule that failed, what
@@ -101,7 +101,7 @@ Monitor failed if:
 
 - The acting agent ran the check on itself in the same prompt
 - An act landed before its pass was logged
-- A fail was overridden without [YOUR_NAME] seeing it
+- A fail was overridden without you seeing it
 
 ---
 
@@ -109,8 +109,9 @@ Monitor failed if:
 
 Retire this discipline if:
 
-- A month of firings logged no catches at all (either your rules are already
-  carried in habit, or the trigger is too wide: narrow it before retiring)
+- A month of real firings logged no catches at all. Deliberate tests do not
+  count. Either your rules are already carried in habit, or the trigger is
+  too wide: narrow it before retiring
 - The rules list has grown past what a cold reader can apply in one pass
   (split the list by surface instead of keeping a check nobody can run)
 
