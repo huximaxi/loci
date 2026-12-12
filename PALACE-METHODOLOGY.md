@@ -35,8 +35,8 @@ Graduated after a clean seven-day soak of `2.0.0-rc.2` and a `loci check` run on
 **One version line.** The methodology, the templates kit and the CLI now share one
 number. The methodology spent 1.0 to 1.6 on its own; the frozen crystal format
 (`templates/format-2.md`) changes how 1.x files are counted and read (legacy forms still read), so 2.0 says so. No methodology rule
-changed in this section: the number moved, the text did not. `stable` stays at 1.2
-until 2.0 has been used against a real workfolder and nothing was walked back.
+changed in this section: the number moved, the text did not. 2.0 is `stable`: it graduated
+on 2026-12-12, after use against a real workfolder with nothing walked back.
 The anchor field is still named `loci-core version`: it names this methodology
 line, and the update checker parses it.
 
