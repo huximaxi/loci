@@ -26,6 +26,13 @@ adversary, operator, designer) instead of named personas, and the setup docs spe
 not one vendor. `loci check` gains `budget.entry`: an entry file an agent reads every session stays
 under 200 lines. Candidate until it has run on real workfolders.
 
+**The agent that acts does not grade itself.** A new candidate skill, `templates/skills/monitor.md`,
+puts a cold rules check between a proposed act and its effect. *Verify before done* becomes a
+done-test: yes/no criteria with evidence, checked by a pass that did not do the work, at named
+checkpoints written as observable states. The orchestration rule gains its condition: extra agents
+help when their jobs differ, not when they multiply. Grounded in Webb, Mondal & Momennejad,
+Nature Communications 16, 8633 (2025), https://doi.org/10.1038/s41467-025-63804-5.
+
 ---
 
 ## v2.0 · stable 2026-12-12 (candidate from 2026-11-25)

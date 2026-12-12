@@ -7,6 +7,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- `templates/skills/monitor.md` (candidate): a cold rules check between a proposed act and its
+  effect; the checker sees only the rules list and the act. `CLAUDE-master.md` gains a done-test
+  (yes/no criteria with evidence, checked by a pass that did not do the work) and checkpoints
+  written as observable states.
+
 ### Fixed
 - `AGENT-SETUP.md` repo map lists `roles` under `templates/` (the folder is `templates/roles/` since 2.1.0).
 - `FIRST-SESSION.md` and `SETUP-GUIDE.md` say again what a rename had blurred: the templates and
@@ -15,6 +21,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   the anchor, instead of saying `stable` stays at 1.2.
 
 ### Changed
+- Trust & Governance names two jobs apart, in the README, `features.yaml` and `set-a-gate.md`: a
+  gate decides what may change; checks decide whether it is right.
 - `tutorials/keep-your-memory-yours.md` gains step 5, share summaries, not streams.
 
 ## [v2.2.0] - 2026-12-12

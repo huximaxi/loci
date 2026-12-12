@@ -13,6 +13,7 @@ place.
 | Skill | Owner posture | File |
 |---|---|---|
 | **Foreign-process quarantine** | Adversary | `quarantine.md` |
+| **Monitor** (candidate) | Adversary | `monitor.md` |
 | **Session close** | Orchestrator | `session-close.md` |
 | **Insight consolidation** | Orchestrator | `insight-consolidation.md` |
 
