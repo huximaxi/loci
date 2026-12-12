@@ -7,6 +7,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- `templates/skills/monitor.md` (candidate): a cold rules check between a proposed act and its
+  effect; the checker sees only the rules list and the act. `CLAUDE-master.md` gains a done-test
+  (yes/no criteria with evidence, checked by a pass that did not do the work) and checkpoints
+  written as observable states.
+
 ### Fixed
 - `AGENT-SETUP.md` repo map lists `roles` under `templates/` (the folder is `templates/roles/` since 2.1.0).
 - `FIRST-SESSION.md` and `SETUP-GUIDE.md` say again what a rename had blurred: the templates and
