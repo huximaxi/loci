@@ -7,6 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.1.0] - 2026-12-12
+
+Any agent, same memory. The methodology anchor opens `2.1-candidate` (stable stays `2.0`).
+
 ### Added
 - `AGENTS.md` marks a workfolder and a room, read the same way as `CLAUDE.md`. A room may hold
   both; a link from one to the other (`ln -s CLAUDE.md AGENTS.md`) is read once, so crystals never

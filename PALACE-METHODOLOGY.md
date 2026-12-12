@@ -11,10 +11,20 @@ Workfolder methodology version tracker. The structural and intellectual core of 
 
 > This document tracks the *methodology* line of loci-core: the plain-text templates, on one version line with the CLI from 2.0.
 
-> loci-core version: 2.0
+> loci-core version: 2.1-candidate
 > stable: 2.0
-> status: stable
+> status: candidate
 > updated: 2026-12-12
+
+---
+
+## v2.1-candidate · 2026-12-12
+
+**Any agent, same memory.** `AGENTS.md` is the pointer and the room file; `CLAUDE.md` is a one-line
+`@AGENTS.md` hand-off for Claude Code, and the CLI reads both. The kit ships roles (orchestrator,
+adversary, operator, designer) instead of named personas, and the setup docs speak to your agent,
+not one vendor. `loci check` gains `budget.entry`: an entry file an agent reads every session stays
+under 200 lines. Candidate until it has run on real workfolders.
 
 ---
 
