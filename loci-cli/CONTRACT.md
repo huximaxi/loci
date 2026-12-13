@@ -314,7 +314,8 @@ It appends one line per call: `ts`, `epoch`, `event`, `session`, `workfolder`, `
 `transcript_bytes`. `session` is held to letters, digits, `-` and `_` (64 at most) and `detail` to
 lowercase letters, `_` and `-` (32 at most); a value outside its rule is stored as `null`. A new log
 and its directory are created owner-only, and a link at the log path is refused, never written
-through. Keep `--log` out of any folder a model can write.
+through. Keep `--log` out of any folder a model can write. The log is read before each append; past
+16 MB only its newest 16 MB is read (the cut first line dropped), which holds every window below.
 What it prints, each a nudge and never an action:
 - `start`: another session (a different id) started on this workfolder in the last 12 hours with no
   `end` after it; or the newest `end` of another session, with a transcript of at least 150 KB
@@ -322,7 +323,10 @@ What it prints, each a nudge and never an action:
   would show is older than that session's first `start` line. A close writes its handover before
   the session ends, so the start is the line compared. An end with no `start` on record (the hook
   was installed mid-session, or the host sends no id) is not named. A host that sends no
-  `transcript_path` has no size, so its sessions count as small and are not named either. Or the
+  `transcript_path` has no size, so its sessions count as small and are not named either. That
+  line is said once per ended session, then again after 7 days while no handover follows; the
+  start line that printed it carries `unclosed_spoken` (`<session>@<end epoch>`). The
+  open-elsewhere line is said at every start while it holds (12 hours at most). Or the
   review rules of `loci check` (`valid_until.due`, `anchor.stale`, `supersession.same-name`,
   `budget.entry`, room scope, as of today UTC) found something. That line gives counts per rule and
   speaks on change: when the set of findings (rule and locations) differs from every set an

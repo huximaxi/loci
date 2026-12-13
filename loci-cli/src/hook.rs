@@ -80,6 +80,10 @@ struct Line {
     /// newest synthesis file's mtime, `0` for none).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     synthesis_spoken: Option<String>,
+    /// On `start`, when it printed the unclosed line: which ended session it named
+    /// (`<session>@<end epoch>`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    unclosed_spoken: Option<String>,
 }
 
 /// A session whose transcript is under this size gets no close nudge: a one-question
@@ -87,7 +91,8 @@ struct Line {
 const DEFAULT_MIN_KB: u64 = 150;
 /// A start with no end inside this window counts as an open session.
 const OPEN_HOURS: u64 = 12;
-/// The log is read whole; past this size the nudges stay quiet rather than allocate.
+/// At most this much of the log is read: past it, only its newest part, which holds every
+/// window the nudges look at (12 hours, 7 days, the sessions since the last synthesis).
 const MAX_LOG_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_PAYLOAD_BYTES: u64 = 1024 * 1024;
 /// The same review findings are said again after this long, so an ignored list resurfaces
@@ -127,6 +132,7 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
         review: None,
         review_spoken: false,
         synthesis_spoken: None,
+        unclosed_spoken: None,
     };
 
     // Read before appending, so this session's own line is not among the others.
@@ -144,6 +150,12 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
             }
         }
     }
+    let mut session_msg = None;
+    if args.event == Event::Start {
+        let (msg, named) = start_nudge(&history, &line, &wf);
+        session_msg = msg;
+        line.unclosed_spoken = named;
+    }
     let mut synthesis_msg = None;
     if args.event == Event::Start {
         if let Some((since, msg)) = synthesis_due(&history, &line, &wf) {
@@ -157,7 +169,7 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
     append(&path, &line)?;
 
     let nudge = match args.event {
-        Event::Start => join(join(start_nudge(&history, &line, &wf), review_msg), synthesis_msg),
+        Event::Start => join(join(session_msg, review_msg), synthesis_msg),
         Event::Compact => Some(compact_nudge(line.detail.as_deref())),
         Event::End => None,
     };
@@ -167,7 +179,10 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
     Ok(Outcome::Clean)
 }
 
-fn start_nudge(history: &[Line], me: &Line, wf: &palace::Palace) -> Option<String> {
+/// The open-elsewhere and unclosed lines, and which ended session the unclosed line named (to
+/// record, so it is said once and then weekly, like the other lines). The open-elsewhere line is
+/// said every time: it lasts 12 hours at most, and two writers on one folder is the moment.
+fn start_nudge(history: &[Line], me: &Line, wf: &palace::Palace) -> (Option<String>, Option<String>) {
     let here: Vec<&Line> = history
         .iter()
         .filter(|l| l.workfolder == me.workfolder)
@@ -181,15 +196,20 @@ fn start_nudge(history: &[Line], me: &Line, wf: &palace::Palace) -> Option<Strin
             hhmm(&o.ts)
         ));
     }
+    let mut named = None;
     if let Some(e) = unclosed(&here, me, wf) {
-        out.push(format!(
+        let key = format!("{}@{}", e.session.as_deref().unwrap_or("-"), e.epoch);
+        if !spoke_lately(history, me, |l| l.unclosed_spoken.as_deref() == Some(&key)) {
+            named = Some(key);
+            out.push(format!(
             "The last session here ended at {} UTC and no handover was written during it. \
              If it changed anything worth keeping, run the session-close skill for it before \
              starting new work.",
             hhmm(&e.ts)
-        ));
+            ));
+        }
     }
-    (!out.is_empty()).then(|| out.join("\n"))
+    ((!out.is_empty()).then(|| out.join("\n")), named)
 }
 
 /// The newest start of another session inside the window with no end (or later start) after it.
@@ -465,17 +485,34 @@ fn default_log_path() -> Result<PathBuf, Error> {
     Ok(home.join(".loci").join("sessions").join("lifecycle.jsonl"))
 }
 
-/// Lines that do not parse are skipped; an unreadable or oversized log reads as empty.
+/// Lines that do not parse are skipped; an unreadable log, or a link, reads as empty. A log
+/// over [`MAX_LOG_BYTES`] is read from that far before its end, the cut first line dropped.
 fn read_log(path: &Path) -> Vec<Line> {
+    use std::io::{Seek, SeekFrom};
     let Ok(meta) = std::fs::symlink_metadata(path) else {
         return Vec::new();
     };
-    if !meta.is_file() || meta.len() > MAX_LOG_BYTES {
+    if !meta.is_file() {
         return Vec::new();
     }
-    std::fs::read_to_string(path)
-        .map(|s| s.lines().filter_map(|l| serde_json::from_str(l).ok()).collect())
-        .unwrap_or_default()
+    let Ok(mut f) = std::fs::File::open(path) else {
+        return Vec::new();
+    };
+    let skip = meta.len().saturating_sub(MAX_LOG_BYTES);
+    if skip > 0 && f.seek(SeekFrom::Start(skip)).is_err() {
+        return Vec::new();
+    }
+    let mut buf = Vec::new();
+    if f.take(MAX_LOG_BYTES).read_to_end(&mut buf).is_err() {
+        return Vec::new();
+    }
+    let text = String::from_utf8_lossy(&buf);
+    let text = if skip > 0 {
+        text.split_once('\n').map_or("", |(_, rest)| rest)
+    } else {
+        &text
+    };
+    text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect()
 }
 
 /// Append one line, the file created owner-only in an owner-only folder. Never follows a
@@ -526,6 +563,7 @@ mod tests {
             review: None,
             review_spoken: false,
             synthesis_spoken: None,
+            unclosed_spoken: None,
         }
     }
 

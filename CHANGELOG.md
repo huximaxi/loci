@@ -19,7 +19,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   summary. It appends one metadata line per event to `~/.loci/sessions/lifecycle.jsonl` (session
   id, workfolder, event, the host's reason word, transcript size; never transcript text), created
   owner-only and never written through a link. Outside a workfolder it is silent, and a failure
-  exits 1, never 2. It never writes the workfolder and never closes or retires anything.
+  exits 1, never 2. It never writes the workfolder and never closes or retires anything. The
+  unclosed line is said once per ended session, then weekly, like the review line; a log past
+  16 MB is read from its newest 16 MB instead of going quiet.
   `--host claude-code` prints Claude Code's hook JSON. `session-close.md` shows the opt-in snippet.
 - `loci wal record` (experimental): the receipt has a writer again. An agent host's hook calls it
   when workfolder content enters a model's context; it appends one hash-chained frame to the log
