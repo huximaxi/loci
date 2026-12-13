@@ -32,6 +32,17 @@ fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf) {
 }
 
 fn hook(home: &Path, cwd: &Path, event: &str, host: &str, payload: &str) -> Output {
+    hook_env(home, cwd, event, host, payload, &[])
+}
+
+fn hook_env(
+    home: &Path,
+    cwd: &Path,
+    event: &str,
+    host: &str,
+    payload: &str,
+    env: &[(&str, &str)],
+) -> Output {
     let mut c = Command::new(BIN);
     c.args(["hook", event, "--host", host])
         .current_dir(cwd)
@@ -39,9 +50,13 @@ fn hook(home: &Path, cwd: &Path, event: &str, host: &str, payload: &str) -> Outp
         .env_remove("LOCI_WORKFOLDER")
         .env_remove("LOCI_PALACE")
         .env_remove("LOCI_HOOK_MIN_KB")
+        .env_remove("LOCI_HOOK_SYNTHESIS_EVERY")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    for (k, v) in env {
+        c.env(k, v);
+    }
     let mut child = c.spawn().expect("spawn loci");
     child.stdin.take().unwrap().write_all(payload.as_bytes()).unwrap();
     child.wait_with_output().unwrap()
@@ -230,5 +245,46 @@ fn due_review_speaks_once_then_again_when_the_set_changes() {
     assert!(
         fs::read_to_string(&room).unwrap().contains("Lease"),
         "the hook never edits the workfolder"
+    );
+}
+
+#[test]
+fn synthesis_is_due_after_five_sessions_and_a_synthesis_file_resets_it() {
+    let (home, wf, t) = setup("synthesis");
+    for s in ["a", "b", "c", "d"] {
+        hook(&home, &wf, "start", "text", &payload(s, &t, ""));
+        hook(&home, &wf, "end", "text", &payload(s, &t, ""));
+    }
+    let four = hook(&home, &wf, "start", "text", &payload("e", &t, ""));
+    assert!(!out(&four).contains("synthesis pass"), "four is not due: {}", out(&four));
+    hook(&home, &wf, "end", "text", &payload("e", &t, ""));
+
+    // A template written after those sessions is not a synthesis pass: it must not reset the count.
+    std::thread::sleep(Duration::from_millis(1100));
+    fs::write(wf.join("2026-01-01-synthesis-template.md"), "template\n").unwrap();
+    let five = hook(&home, &wf, "start", "text", &payload("f", &t, ""));
+    assert!(
+        out(&five).contains("5 sessions here since a synthesis pass (no synthesis on file yet)"),
+        "{}",
+        out(&five)
+    );
+    let again = hook(&home, &wf, "start", "text", &payload("g", &t, ""));
+    assert!(!out(&again).contains("synthesis pass"), "said today: {}", out(&again));
+
+    std::thread::sleep(Duration::from_millis(1100));
+    fs::create_dir_all(wf.join("synthesis")).unwrap();
+    fs::write(wf.join("synthesis/pass.md"), "proposals\n").unwrap();
+    let after = hook(&home, &wf, "start", "text", &payload("h", &t, ""));
+    assert!(!out(&after).contains("synthesis pass"), "a pass resets the count: {}", out(&after));
+
+    // One session after the pass, at a cadence of one: due again, counted from the pass. The log
+    // keeps whole seconds, so the end must fall in a later second than the pass file.
+    std::thread::sleep(Duration::from_millis(1100));
+    hook(&home, &wf, "end", "text", &payload("h", &t, ""));
+    let next = hook_env(&home, &wf, "start", "text", &payload("i", &t, ""), &[("LOCI_HOOK_SYNTHESIS_EVERY", "1")]);
+    assert!(
+        out(&next).contains("1 sessions here since a synthesis pass (the last one is from "),
+        "{}",
+        out(&next)
     );
 }
