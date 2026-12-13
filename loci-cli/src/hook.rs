@@ -7,7 +7,9 @@
 //!   or the last session here ended with no handover written during it (close it first), or
 //!   something is due for review (`loci check`'s review rules: past `valid_until`, a stale
 //!   anchor, a name clash, an entry file over budget). The review line speaks on change: when
-//!   the set of findings is new, or it last spoke about the same set over 7 days ago.
+//!   the set of findings is new, or it last spoke about the same set over 7 days ago. Or a
+//!   synthesis pass is due: five or more substantial sessions ended here since the newest
+//!   synthesis file. Said once per synthesis, then weekly; the pass itself proposes, never applies.
 //! - compact: what the session learned is about to survive only as a summary.
 //!
 //! It only stages. It never writes the workfolder, never runs a close, never retires or
@@ -74,6 +76,10 @@ struct Line {
     /// On `start`: whether this start printed the review line.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     review_spoken: bool,
+    /// On `start`, when it printed the synthesis line: which synthesis the count ran from (the
+    /// newest synthesis file's mtime, `0` for none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    synthesis_spoken: Option<String>,
 }
 
 /// A session whose transcript is under this size gets no close nudge: a one-question
@@ -87,6 +93,9 @@ const MAX_PAYLOAD_BYTES: u64 = 1024 * 1024;
 /// The same review findings are said again after this long, so an ignored list resurfaces
 /// weekly instead of every session.
 const REVIEW_REPEAT_DAYS: u64 = 7;
+/// A synthesis pass is due after this many substantial sessions since the last one, the cadence
+/// `synthesis-automation.md` suggests. `LOCI_HOOK_SYNTHESIS_EVERY` tunes it.
+const DEFAULT_SYNTHESIS_EVERY: usize = 5;
 
 pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
     // Outside a workfolder this is someone else's session: say nothing, record nothing.
@@ -117,6 +126,7 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
             .map(|m| m.len()),
         review: None,
         review_spoken: false,
+        synthesis_spoken: None,
     };
 
     // Read before appending, so this session's own line is not among the others.
@@ -134,10 +144,20 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
             }
         }
     }
+    let mut synthesis_msg = None;
+    if args.event == Event::Start {
+        if let Some((since, msg)) = synthesis_due(&history, &line, &wf) {
+            let key = since.to_string();
+            if !spoke_lately(&history, &line, |l| l.synthesis_spoken.as_deref() == Some(&key)) {
+                synthesis_msg = Some(msg);
+                line.synthesis_spoken = Some(key);
+            }
+        }
+    }
     append(&path, &line)?;
 
     let nudge = match args.event {
-        Event::Start => join(start_nudge(&history, &line, &wf), review_msg),
+        Event::Start => join(join(start_nudge(&history, &line, &wf), review_msg), synthesis_msg),
         Event::Compact => Some(compact_nudge(line.detail.as_deref())),
         Event::End => None,
     };
@@ -261,14 +281,101 @@ fn review_summary(found: &[check::Finding]) -> Option<(String, String)> {
 
 /// Speak when no earlier start here said this same set, or the last one that did is a week old.
 fn should_speak(history: &[Line], me: &Line, fp: &str) -> bool {
-    let last = history
+    !spoke_lately(history, me, |l| l.review_spoken && l.review.as_deref() == Some(fp))
+}
+
+/// Whether a start here printed the line `said` picks out within the last week.
+fn spoke_lately(history: &[Line], me: &Line, said: impl Fn(&Line) -> bool) -> bool {
+    history
         .iter()
-        .filter(|l| {
-            l.workfolder == me.workfolder && l.review_spoken && l.review.as_deref() == Some(fp)
-        })
+        .filter(|l| l.workfolder == me.workfolder && said(l))
         .map(|l| l.epoch)
-        .max();
-    last.is_none_or(|t| me.epoch.saturating_sub(t) >= REVIEW_REPEAT_DAYS * 86_400)
+        .max()
+        .is_some_and(|t| me.epoch.saturating_sub(t) < REVIEW_REPEAT_DAYS * 86_400)
+}
+
+/// Substantial sessions that ended here after the newest synthesis file. Returns that file's
+/// mtime (`0` with none) and the line, when the count reaches the cadence. Only sessions the log
+/// saw count, so a hook installed today starts from zero.
+fn synthesis_due(history: &[Line], me: &Line, wf: &palace::Palace) -> Option<(u64, String)> {
+    let since = latest_synthesis(&wf.root);
+    let min = min_bytes();
+    let mut ended: Vec<&str> = history
+        .iter()
+        .filter(|l| l.workfolder == me.workfolder && l.event == Event::End && l.epoch > since)
+        .filter(|l| l.transcript_bytes.unwrap_or(0) >= min)
+        .filter_map(|l| l.session.as_deref())
+        .collect();
+    ended.sort_unstable();
+    ended.dedup();
+    let every = std::env::var("LOCI_HOOK_SYNTHESIS_EVERY")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .filter(|n| *n > 0)
+        .unwrap_or(DEFAULT_SYNTHESIS_EVERY);
+    if ended.len() < every {
+        return None;
+    }
+    let last = if since == 0 {
+        "no synthesis on file yet".to_string()
+    } else {
+        format!("the last one is from {}", &tokens::epoch_to_iso(since)[..10])
+    };
+    Some((
+        since,
+        format!(
+            "{} sessions here since a synthesis pass ({last}). A proposals-only pass is due: \
+             the synthesis-automation template has the protocol, and nothing is applied until \
+             you confirm it.",
+            ended.len()
+        ),
+    ))
+}
+
+/// The newest synthesis file's mtime, `0` with none: an `.md` in a folder named `synthesis`, or
+/// a dated one (`2026-12-13-synthesis.md`) anywhere. Hidden folders, `node_modules`, `target`
+/// and `templates` are not searched, and a file that says it is a template is skipped.
+fn latest_synthesis(root: &Path) -> u64 {
+    let mut best = 0;
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        let in_synthesis = d
+            .file_name()
+            .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case("synthesis"));
+        for e in entries.filter_map(|e| e.ok()) {
+            let name = e.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') || name == "node_modules" || name == "target" {
+                continue;
+            }
+            let Ok(ft) = e.file_type() else { continue };
+            if ft.is_dir() {
+                if !name.eq_ignore_ascii_case("templates") {
+                    stack.push(e.path());
+                }
+                continue;
+            }
+            let lower = name.to_lowercase();
+            let dated = lower.as_bytes().first().is_some_and(u8::is_ascii_digit)
+                && lower.contains("synthesis");
+            if !ft.is_file() || !lower.ends_with(".md") || palace::says_template(&name) {
+                continue;
+            }
+            if !(in_synthesis || dated) {
+                continue;
+            }
+            let t = e
+                .metadata()
+                .ok()
+                .and_then(|m| m.modified().ok())
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_secs());
+            best = best.max(t);
+        }
+    }
+    best
 }
 
 /// FNV-1a, 64-bit: a stable fingerprint with no dependency. Not a security hash; it only
@@ -418,6 +525,7 @@ mod tests {
             transcript_bytes: Some(bytes),
             review: None,
             review_spoken: false,
+            synthesis_spoken: None,
         }
     }
 

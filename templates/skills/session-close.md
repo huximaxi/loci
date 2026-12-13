@@ -82,7 +82,9 @@ text) and only ever nudges:
   it first), or what `loci check` finds due for review: crystals past
   `valid_until`, stale anchors, name clashes, entry files over budget. That
   line speaks when the list changes, or weekly while it stands. What gets
-  promoted, extended or composted is still your call.
+  promoted, extended or composted is still your call. And, after five
+  sessions since the last synthesis file, that a proposals-only synthesis
+  pass is due (`synthesis-automation.md`).
 - **Before compaction:** what the session learned is about to survive only as
   a summary.
 

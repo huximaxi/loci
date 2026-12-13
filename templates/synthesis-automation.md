@@ -145,6 +145,15 @@ The agent will propose synthesis reports and save them to this directory. You re
 
 ---
 
+### A nudge instead of a schedule
+
+If you use `loci hook` in your agent host (see `templates/skills/session-close.md`), a session
+start says when five sessions have ended here since the newest file in `synthesis/` (or a dated
+`*-synthesis.md`), and stays quiet otherwise. It only reminds; the pass, and every write after it,
+stays yours. `LOCI_HOOK_SYNTHESIS_EVERY` changes the five.
+
+---
+
 ## Integration with Other Processes
 
 | Process | Relationship |
