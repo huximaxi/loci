@@ -183,7 +183,7 @@ enum Cmd {
     /// payload on stdin. It appends one line to ~/.loci/sessions/lifecycle.jsonl (session id,
     /// workfolder, event, the host's reason word, transcript size; never transcript text). On
     /// start it says when another session is still open on this workfolder, or when the last
-    /// one ended with no handover after it; before compaction it says the session will survive
+    /// one ended with no handover written during it; before compaction it says the session will survive
     /// only as a summary. It never writes the workfolder and never closes or retires anything.
     /// Outside a workfolder it is silent; a failure exits 1, never 2.
     Hook {

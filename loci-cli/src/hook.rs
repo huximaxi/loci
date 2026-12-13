@@ -4,7 +4,7 @@
 //! one line to a lifecycle log in the home folder and, on start and compact, prints a nudge:
 //!
 //! - start: another session on this workfolder is still open (two writers on one folder),
-//!   or the last session here ended with no handover written since (close it first), or
+//!   or the last session here ended with no handover written during it (close it first), or
 //!   something is due for review (`loci check`'s review rules: past `valid_until`, a stale
 //!   anchor, a name clash, an entry file over budget). The review line speaks on change: when
 //!   the set of findings is new, or it last spoke about the same set over 7 days ago.
@@ -163,7 +163,7 @@ fn start_nudge(history: &[Line], me: &Line, wf: &palace::Palace) -> Option<Strin
     }
     if let Some(e) = unclosed(&here, me, wf) {
         out.push(format!(
-            "The last session here ended at {} UTC and no handover was written after it. \
+            "The last session here ended at {} UTC and no handover was written during it. \
              If it changed anything worth keeping, run the session-close skill for it before \
              starting new work.",
             hhmm(&e.ts)
@@ -190,7 +190,10 @@ fn open_elsewhere<'a>(here: &[&'a Line], me: &Line) -> Option<&'a Line> {
     open
 }
 
-/// The newest substantial end, by another session, newer than the newest handover.
+/// The newest substantial end, by another session, when no handover was written since that
+/// session started. A close writes its handover before the session ends, so the session's start
+/// is the line to compare with, not its end. With no start line for it (the hook was installed
+/// mid-session, or the host sends no id) it says nothing rather than guess.
 fn unclosed<'a>(here: &[&'a Line], me: &Line, wf: &palace::Palace) -> Option<&'a Line> {
     let min = min_bytes();
     let last_end = here
@@ -198,13 +201,19 @@ fn unclosed<'a>(here: &[&'a Line], me: &Line, wf: &palace::Palace) -> Option<&'a
         .filter(|l| l.event == Event::End && (me.session.is_none() || l.session != me.session))
         .filter(|l| l.transcript_bytes.unwrap_or(0) >= min)
         .max_by_key(|l| l.epoch)?;
+    last_end.session.as_ref()?;
+    let started = here
+        .iter()
+        .filter(|l| l.session == last_end.session && l.event == Event::Start && l.epoch <= last_end.epoch)
+        .map(|l| l.epoch)
+        .min()?;
     let handover_epoch = palace::latest_handover(wf)
         .and_then(|p| std::fs::metadata(p).ok())
         .and_then(|m| m.modified().ok())
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    (last_end.epoch > handover_epoch).then_some(*last_end)
+    (handover_epoch < started).then_some(*last_end)
 }
 
 fn join(a: Option<String>, b: Option<String>) -> Option<String> {

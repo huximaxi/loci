@@ -318,7 +318,11 @@ through. Keep `--log` out of any folder a model can write.
 What it prints, each a nudge and never an action:
 - `start`: another session (a different id) started on this workfolder in the last 12 hours with no
   `end` after it; or the newest `end` of another session, with a transcript of at least 150 KB
-  (`LOCI_HOOK_MIN_KB`), is newer than the newest handover `loci handover` would show; or the
+  (`LOCI_HOOK_MIN_KB`), had no handover written during it: the newest handover `loci handover`
+  would show is older than that session's first `start` line. A close writes its handover before
+  the session ends, so the start is the line compared. An end with no `start` on record (the hook
+  was installed mid-session, or the host sends no id) is not named. A host that sends no
+  `transcript_path` has no size, so its sessions count as small and are not named either. Or the
   review rules of `loci check` (`valid_until.due`, `anchor.stale`, `supersession.same-name`,
   `budget.entry`, room scope, as of today UTC) found something. That line gives counts per rule and
   speaks on change: when the set of findings (rule and locations) differs from every set an
