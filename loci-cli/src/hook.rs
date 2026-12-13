@@ -4,7 +4,10 @@
 //! one line to a lifecycle log in the home folder and, on start and compact, prints a nudge:
 //!
 //! - start: another session on this workfolder is still open (two writers on one folder),
-//!   or the last session here ended with no handover written during it (close it first).
+//!   or the last session here ended with no handover written during it (close it first), or
+//!   something is due for review (`loci check`'s review rules: past `valid_until`, a stale
+//!   anchor, a name clash, an entry file over budget). The review line speaks on change: when
+//!   the set of findings is new, or it last spoke about the same set over 7 days ago.
 //! - compact: what the session learned is about to survive only as a summary.
 //!
 //! It only stages. It never writes the workfolder, never runs a close, never retires or
@@ -15,7 +18,7 @@
 //! A hook must not get in the host's way, so outside a workfolder it exits 0 silently, and
 //! any failure exits 1 (never 2, which some hosts read as "block").
 
-use crate::{palace, tokens, Error, Outcome};
+use crate::{check, palace, tokens, Error, Outcome};
 use serde::{Deserialize, Serialize};
 use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
@@ -65,6 +68,12 @@ struct Line {
     workfolder: String,
     detail: Option<String>,
     transcript_bytes: Option<u64>,
+    /// On `start`: a fingerprint of the review findings (absent when there were none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    review: Option<String>,
+    /// On `start`: whether this start printed the review line.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    review_spoken: bool,
 }
 
 /// A session whose transcript is under this size gets no close nudge: a one-question
@@ -75,6 +84,9 @@ const OPEN_HOURS: u64 = 12;
 /// The log is read whole; past this size the nudges stay quiet rather than allocate.
 const MAX_LOG_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_PAYLOAD_BYTES: u64 = 1024 * 1024;
+/// The same review findings are said again after this long, so an ignored list resurfaces
+/// weekly instead of every session.
+const REVIEW_REPEAT_DAYS: u64 = 7;
 
 pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
     // Outside a workfolder this is someone else's session: say nothing, record nothing.
@@ -88,7 +100,7 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
         None => default_log_path()?,
     };
     let now = tokens::epoch_now();
-    let line = Line {
+    let mut line = Line {
         ts: tokens::epoch_to_iso(now),
         epoch: now,
         event: args.event,
@@ -103,14 +115,29 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
             .transcript_path
             .and_then(|p| std::fs::metadata(p).ok())
             .map(|m| m.len()),
+        review: None,
+        review_spoken: false,
     };
 
     // Read before appending, so this session's own line is not among the others.
     let history = read_log(&path);
+    let mut review_msg = None;
+    if args.event == Event::Start {
+        // A rule that cannot run says nothing here: `loci check` is where it speaks up.
+        if let Ok(found) = check::review_findings(&wf, &line.ts[..10]) {
+            if let Some((fp, msg)) = review_summary(&found) {
+                if should_speak(&history, &line, &fp) {
+                    review_msg = Some(msg);
+                    line.review_spoken = true;
+                }
+                line.review = Some(fp);
+            }
+        }
+    }
     append(&path, &line)?;
 
     let nudge = match args.event {
-        Event::Start => start_nudge(&history, &line, &wf),
+        Event::Start => join(start_nudge(&history, &line, &wf), review_msg),
         Event::Compact => Some(compact_nudge(line.detail.as_deref())),
         Event::End => None,
     };
@@ -187,6 +214,69 @@ fn unclosed<'a>(here: &[&'a Line], me: &Line, wf: &palace::Palace) -> Option<&'a
         .map(|d| d.as_secs())
         .unwrap_or(0);
     (handover_epoch < started).then_some(*last_end)
+}
+
+fn join(a: Option<String>, b: Option<String>) -> Option<String> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(format!("{a}\n{b}")),
+        (a, b) => a.or(b),
+    }
+}
+
+/// Counts per rule and a fingerprint of the exact findings (rule and locations, not messages).
+fn review_summary(found: &[check::Finding]) -> Option<(String, String)> {
+    if found.is_empty() {
+        return None;
+    }
+    let n = |id: &str| found.iter().filter(|f| f.rule == id).count();
+    let mut parts = Vec::new();
+    for (id, one, many) in [
+        ("valid_until.due", "crystal past its valid_until", "crystals past their valid_until"),
+        ("anchor.stale", "stale anchor", "stale anchors"),
+        ("supersession.same-name", "name clash", "name clashes"),
+        ("budget.entry", "entry file over budget", "entry files over budget"),
+    ] {
+        match n(id) {
+            0 => {}
+            1 => parts.push(format!("1 {one}")),
+            k => parts.push(format!("{k} {many}")),
+        }
+    }
+    let mut keys: Vec<String> = found
+        .iter()
+        .map(|f| {
+            let locs: Vec<String> = f.locations.iter().map(|l| format!("{}:{}", l.path, l.line)).collect();
+            format!("{} {}", f.rule, locs.join(","))
+        })
+        .collect();
+    keys.sort();
+    let fp = format!("{:016x}", fnv1a(keys.join("\n").as_bytes()));
+    let msg = format!(
+        "Due for review here: {}. `loci check` lists them; whether each is promoted, extended, \
+         folded or composted is your call.",
+        parts.join(", ")
+    );
+    Some((fp, msg))
+}
+
+/// Speak when no earlier start here said this same set, or the last one that did is a week old.
+fn should_speak(history: &[Line], me: &Line, fp: &str) -> bool {
+    let last = history
+        .iter()
+        .filter(|l| {
+            l.workfolder == me.workfolder && l.review_spoken && l.review.as_deref() == Some(fp)
+        })
+        .map(|l| l.epoch)
+        .max();
+    last.is_none_or(|t| me.epoch.saturating_sub(t) >= REVIEW_REPEAT_DAYS * 86_400)
+}
+
+/// FNV-1a, 64-bit: a stable fingerprint with no dependency. Not a security hash; it only
+/// tells one set of findings from another.
+fn fnv1a(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| {
+        (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3)
+    })
 }
 
 fn compact_nudge(trigger: Option<&str>) -> String {
@@ -326,7 +416,22 @@ mod tests {
             workfolder: "/wf".to_string(),
             detail: None,
             transcript_bytes: Some(bytes),
+            review: None,
+            review_spoken: false,
         }
+    }
+
+    #[test]
+    fn the_review_line_speaks_on_change_and_again_after_a_week() {
+        let me = l(10 * 86_400, Event::Start, "me", 0);
+        assert!(should_speak(&[], &me, "aa"), "never said: speak");
+        let mut said = l(10 * 86_400 - 3600, Event::Start, "x", 0);
+        said.review = Some("aa".into());
+        said.review_spoken = true;
+        assert!(!should_speak(&[said.clone()], &me, "aa"), "said an hour ago: quiet");
+        assert!(should_speak(&[said.clone()], &me, "bb"), "a different set: speak");
+        said.epoch = 2 * 86_400;
+        assert!(should_speak(&[said], &me, "aa"), "said over a week ago: speak again");
     }
 
     #[test]

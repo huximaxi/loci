@@ -322,7 +322,13 @@ What it prints, each a nudge and never an action:
   would show is older than that session's first `start` line. A close writes its handover before
   the session ends, so the start is the line compared. An end with no `start` on record (the hook
   was installed mid-session, or the host sends no id) is not named. A host that sends no
-  `transcript_path` has no size, so its sessions count as small and are not named either.
+  `transcript_path` has no size, so its sessions count as small and are not named either. Or the
+  review rules of `loci check` (`valid_until.due`, `anchor.stale`, `supersession.same-name`,
+  `budget.entry`, room scope, as of today UTC) found something. That line gives counts per rule and
+  speaks on change: when the set of findings (rule and locations) differs from every set an
+  earlier start here printed, or the last start that printed this same set is 7 days old. A start
+  line then also carries `review` (a fingerprint of the set) and `review_spoken: true` when it
+  printed it. A rule that cannot run is skipped here; `loci check` reports it.
 - `compact`: the session will survive only as a summary; `auto` is named when the host says so.
 - `end`: nothing.
 With `--host claude-code` a nudge is printed as `{"systemMessage": ...}`, and on `start` also as
