@@ -7,6 +7,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.3.0] - 2026-12-13
+
+Session hooks that nudge, and a writer for the egress receipt. The methodology anchor is unchanged
+(`2.1-candidate`, stable `2.0`); `loci-wal` moves to 0.2.0 for its new public API.
+
 ### Added
 - `loci hook <start|compact|end>` (experimental): session nudges for an agent host's opt-in hooks.
   On start it says when another session is still open on this workfolder, or when the last one
@@ -48,6 +53,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `loci audit --since` takes a date or an RFC 3339 time and refuses anything else (exit 3); an
   offset is moved to UTC. It used to compare whatever it was given as text, so `--since yesterday`
   silently emptied the window.
+- Trust & Governance names two jobs apart, in the README, `features.yaml` and `set-a-gate.md`: a
+  gate decides what may change; checks decide whether it is right.
+- `tutorials/keep-your-memory-yours.md` gains step 5, share summaries, not streams.
 
 ### Fixed
 - `loci audit` prints host names from the log, and the stamps from its `egress.disabled` and
@@ -60,11 +68,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   the anchor, instead of saying `stable` stays at 1.2.
 - `templates/roles/adversary.md` lists Monitor as a standing reflex; the Trust & Governance copy
   names `loci check` and `loci verify-cite` as CLI checks, since the CLI is optional.
-
-### Changed
-- Trust & Governance names two jobs apart, in the README, `features.yaml` and `set-a-gate.md`: a
-  gate decides what may change; checks decide whether it is right.
-- `tutorials/keep-your-memory-yours.md` gains step 5, share summaries, not streams.
 
 ## [v2.2.0] - 2026-12-12
 

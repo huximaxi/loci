@@ -336,7 +336,7 @@ dependencies = [
 
 [[package]]
 name = "loci-cli"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "clap",
  "dirs",
@@ -350,7 +350,7 @@ dependencies = [
 
 [[package]]
 name = "loci-wal"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ed25519-dalek",
  "fs2",
