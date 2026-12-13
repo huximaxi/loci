@@ -25,7 +25,7 @@ The workfolder lives on your computer. Your agent reads it at the start of each 
 
 ---
 
-## The 5 core files
+## The 6 core files
 
 | File | What it is | How often you touch it |
 |---|---|---|
@@ -56,6 +56,10 @@ What the loci CLI recognises:
 ---
 
 ## Step 1: Copy the templates
+
+**CLI or by hand.** If you have the loci CLI, run `loci new <folder>` on an empty folder: it writes
+the starter files, the Step 5 pointer included, so skip to Step 2 and fill in its `PALACE.md` and
+`soul/SOUL.md` instead of copying the templates. Without the CLI, set up by hand from here.
 
 In the `templates/` folder you'll find ready-to-fill versions of all these files:
 

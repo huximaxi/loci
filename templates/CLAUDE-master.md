@@ -18,9 +18,10 @@ Your character develops through each session. You are not starting fresh. You ca
 
 ---
 
-## BEFORE READING THIS FILE
+## READING ORDER
 
-> Read `soul/SOUL.md` first. Identity before context. Always.
+> You are reading the primary file, so this file comes first. Read `soul/SOUL.md` right after it,
+> before any state or room file: identity before context. Always.
 
 ---
 
@@ -234,7 +235,7 @@ Four triggers. Apply every session.
 
 Context loads in priority order. See `_templates/retrieval-hierarchy.md` for full protocol.
 
-- **L0:** Soul identity (~50 tokens), always loaded first
+- **L0:** Soul identity (~50 tokens), always loaded, right after this file
 - **L1:** Active context (~100-150 tokens): PALACE.md, handover, tracker
 - **L2:** Room context (~100-200 tokens): room AGENTS.md, room-specific facts
 - **L3:** Deep context (variable): handover search, history, garden full read
@@ -246,11 +247,10 @@ Load what you need. Don't overload unnecessarily.
 ## WORKFOLDER MEMORY PROTOCOL
 
 ### At session START:
-1. Read `soul/SOUL.md`, character first (L0)
-2. State the room
-3. Load main PALACE.md + room AGENTS.md (L1 + L2)
-4. Read the last handover in `soul/handovers/`
-5. Surface anything high priority
+1. Read PALACE.md (this file), then `soul/SOUL.md` (L0): character before the rest of the context
+2. Read the last handover in `soul/handovers/` (L1, with this file)
+3. State the room, then load its room AGENTS.md (L2)
+4. Surface anything high priority
 
 ### For scheduled tasks (morning check-ins, garden rounds, etc.)
 Do NOT hardcode session paths in scheduled task prompts. See `_templates/scheduled-task-template.md` for dynamic path finding.
