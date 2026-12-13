@@ -288,3 +288,35 @@ fn synthesis_is_due_after_five_sessions_and_a_synthesis_file_resets_it() {
         out(&next)
     );
 }
+
+#[test]
+fn the_unclosed_line_is_said_once_not_every_start() {
+    let (home, wf, t) = setup("unclosed_once");
+    hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    let first = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
+    assert!(out(&first).contains("no handover was written during it"), "{}", out(&first));
+    hook(&home, &wf, "end", "text", &payload("b", &t, ""));
+    let second = hook(&home, &wf, "start", "text", &payload("c", &t, ""));
+    assert!(out(&second).contains("no handover was written during it"), "a new end is new: {}", out(&second));
+    let third = hook(&home, &wf, "start", "text", &payload("d", &t, ""));
+    assert!(!out(&third).contains("no handover"), "same end, said already: {}", out(&third));
+}
+
+#[test]
+fn a_log_past_the_read_cap_is_read_from_its_tail() {
+    let (home, wf, t) = setup("big_log");
+    let log_path = log(&home);
+    fs::create_dir_all(log_path.parent().unwrap()).unwrap();
+    // 17 MB of old lines that do not parse, then the real ones the hook appends.
+    let filler = "x".repeat(1023) + "\n";
+    let mut f = fs::File::create(&log_path).unwrap();
+    for _ in 0..(17 * 1024) {
+        f.write_all(filler.as_bytes()).unwrap();
+    }
+    drop(f);
+    hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    let next = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
+    assert!(out(&next).contains("no handover was written during it"), "{}", out(&next));
+}
