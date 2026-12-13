@@ -78,7 +78,8 @@ text) and only ever nudges:
 
 - **At start:** another session is still open on this workfolder (two writers
   on one folder; decide who owns which files), or the last session here ended
-  with no handover after it (the hard-interrupt case above: close it first).
+  with no handover written during it (the hard-interrupt case above: close
+  it first).
 - **Before compaction:** what the session learned is about to survive only as
   a summary.
 

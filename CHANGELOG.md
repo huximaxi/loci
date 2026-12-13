@@ -10,7 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 - `loci hook <start|compact|end>` (experimental): session nudges for an agent host's opt-in hooks.
   On start it says when another session is still open on this workfolder, or when the last one
-  ended with no handover after it; before compaction it says the session will survive only as a
+  ended with no handover written during it; before compaction it says the session will survive only as a
   summary. It appends one metadata line per event to `~/.loci/sessions/lifecycle.jsonl` (session
   id, workfolder, event, the host's reason word, transcript size; never transcript text), created
   owner-only and never written through a link. Outside a workfolder it is silent, and a failure

@@ -89,15 +89,15 @@ fn a_second_open_session_is_named_and_an_ended_one_is_not() {
 }
 
 #[test]
-fn an_unclosed_session_is_named_until_a_handover_follows_it() {
+fn an_unclosed_session_is_named_until_a_handover_is_written() {
     let (home, wf, t) = setup("unclosed");
     hook(&home, &wf, "start", "text", &payload("a", &t, ""));
     hook(&home, &wf, "end", "text", &payload("a", &t, r#","reason":"prompt_input_exit""#));
     let next = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
-    assert!(out(&next).contains("no handover was written after it"), "{}", out(&next));
+    assert!(out(&next).contains("no handover was written during it"), "{}", out(&next));
     hook(&home, &wf, "end", "text", &payload("b", &t, ""));
 
-    let h = wf.join("HANDOVER-2026-12-13.md");
+    let h = wf.join("HANDOVER-closed.md");
     fs::write(&h, "closed\n").unwrap();
     fs::File::options()
         .write(true)
@@ -107,6 +107,40 @@ fn an_unclosed_session_is_named_until_a_handover_follows_it() {
         .unwrap();
     let later = hook(&home, &wf, "start", "text", &payload("c", &t, ""));
     assert!(!out(&later).contains("no handover"), "{}", out(&later));
+}
+
+/// The real order: a close writes its handover, then the session ends.
+#[test]
+fn a_session_that_closed_before_it_ended_is_not_named() {
+    let (home, wf, t) = setup("closed_in_order");
+    // The log keeps whole seconds: sleep so that start < handover < end holds strictly.
+    hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    std::thread::sleep(Duration::from_millis(1100));
+    let h = wf.join("HANDOVER-in-order.md");
+    fs::write(&h, "closed\n").unwrap();
+    std::thread::sleep(Duration::from_millis(1100));
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    let next = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
+    assert!(!out(&next).contains("no handover"), "closed in order: {}", out(&next));
+
+    // A handover older than the session's start does not count for it.
+    fs::File::options()
+        .write(true)
+        .open(&h)
+        .unwrap()
+        .set_modified(SystemTime::now() - Duration::from_secs(3600))
+        .unwrap();
+    hook(&home, &wf, "end", "text", &payload("b", &t, ""));
+    let after = hook(&home, &wf, "start", "text", &payload("c", &t, ""));
+    assert!(out(&after).contains("no handover was written during it"), "{}", out(&after));
+}
+
+#[test]
+fn an_end_with_no_start_on_record_is_not_named() {
+    let (home, wf, t) = setup("no_start");
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    let next = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
+    assert!(!out(&next).contains("no handover"), "{}", out(&next));
 }
 
 #[test]
