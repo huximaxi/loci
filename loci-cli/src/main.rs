@@ -157,7 +157,8 @@ enum Cmd {
     /// Egress receipt (experimental): what a runtime recorded as leaving the device.
     ///
     /// The log is written only by `loci wal record`, which an agent host calls from an
-    /// opt-in hook. An empty receipt means nothing was recorded, not
+    /// opt-in hook. Audit names the writers it saw and what none of them covers. An empty
+    /// receipt means nothing was recorded, not
     /// that nothing left. Frames are grouped by class with a hash-chain sanity
     /// check. For cryptographic proof, a runtime that holds the signing key exports a
     /// bundle and `wal verify` checks it.
@@ -971,11 +972,39 @@ struct AuditOut {
     degraded_latest: Option<String>,
     disabled_at: Option<String>,
     unreadable_lines: usize,
-    /// Always true while nothing in loci writes the log.
+    /// True while the writer and its hooks are experimental.
     experimental: bool,
-    /// Set when the log holds no frames: an empty receipt is not proof of no egress.
+    /// Set when no frame falls in the window: an empty receipt is not proof of no egress.
     note: Option<&'static str>,
     classes: Vec<AuditClassOut>,
+    /// The writers whose frames fall in the window, by name.
+    writers: Vec<AuditWriterOut>,
+    /// Set when any frame falls in the window: what no writer covers.
+    not_covered: Option<&'static str>,
+}
+
+#[derive(Serialize)]
+struct AuditWriterOut {
+    writer: String,
+    events: usize,
+    first: String,
+    last: String,
+}
+
+/// The writer of a frame: its event type without the last `.kind` word
+/// (`hook.claude-code.read` is `hook.claude-code`). A type with no dot is its own writer.
+fn writer_of(event_type: &str) -> &str {
+    event_type
+        .rsplit_once('.')
+        .map(|(w, _)| w)
+        .filter(|w| !w.is_empty())
+        .unwrap_or(event_type)
+}
+
+/// A log value for a terminal. The log may come from anywhere, so control characters
+/// are escaped before they print.
+fn term_safe(s: &str) -> String {
+    s.escape_debug().to_string()
 }
 
 fn class_label(c: EgressClass) -> &'static str {
@@ -1001,9 +1030,46 @@ fn default_wal_path() -> Result<PathBuf, Error> {
 }
 
 const EMPTY_RECEIPT_NOTE: &str =
-    "nothing in loci writes this log yet, so an empty receipt is not evidence that nothing left the device";
+    "nothing was recorded in this window, so an empty receipt is not evidence that nothing left the device";
+
+const NOT_COVERED: &str = "anything no writer above saw: other agent hosts, a host's own transcript or sync, \
+     text pasted into a chat, and any time a writer was not installed";
+
+/// `--since` as the log writes time (`YYYY-MM-DDTHH:MM:SSZ`), so the text compare against frame
+/// and marker stamps means what it says. A date alone is its midnight UTC; an offset is moved to
+/// UTC. Anything else is refused: a window the user did not ask for would read as "nothing since".
+fn normalize_since(s: &str) -> Result<String, Error> {
+    let full = if s.len() == 10 { format!("{s}T00:00:00Z") } else { s.to_string() };
+    let field = |r: std::ops::Range<usize>, max: u32| {
+        full.get(r)
+            .filter(|d| d.bytes().all(|c| c.is_ascii_digit()))
+            .and_then(|d| d.parse::<u32>().ok())
+            .is_some_and(|n| n <= max)
+    };
+    let b = full.as_bytes();
+    let shaped = b.len() >= 20
+        && (b[4], b[7], b[10], b[13], b[16]) == (b'-', b'-', b'T', b':', b':')
+        && field(0..4, 9999)
+        && field(5..7, 12)
+        && field(8..10, 31)
+        && field(11..13, 23)
+        && field(14..16, 59)
+        && field(17..19, 60)
+        && full.get(5..7) != Some("00")
+        && full.get(8..10) != Some("00");
+    tokens::parse_rfc3339(&full)
+        .filter(|_| shaped)
+        .map(tokens::epoch_to_iso)
+        .ok_or_else(|| {
+            Error::bad_input(
+                "--since must be a date (2026-01-01) or an RFC 3339 time (2026-01-01T09:00:00Z)"
+                    .to_string(),
+            )
+        })
+}
 
 fn cmd_audit(wal_arg: Option<PathBuf>, since: Option<String>, json: bool) -> Result<(), Error> {
+    let since = since.as_deref().map(normalize_since).transpose()?;
     let path = match wal_arg {
         Some(p) => p,
         None => default_wal_path()?,
@@ -1068,6 +1134,25 @@ fn cmd_audit(wal_arg: Option<PathBuf>, since: Option<String>, json: bool) -> Res
         })
         .collect();
 
+    let mut seen: BTreeMap<&str, (usize, &str, &str)> = BTreeMap::new();
+    for f in &selected {
+        let ts = f.ts.as_str();
+        let e = seen.entry(writer_of(&f.event_type)).or_insert((0, ts, ts));
+        e.0 += 1;
+        e.1 = e.1.min(ts);
+        e.2 = e.2.max(ts);
+    }
+    let writers: Vec<AuditWriterOut> = seen
+        .into_iter()
+        .map(|(w, (events, first, last))| AuditWriterOut {
+            writer: w.to_string(),
+            events,
+            first: first.to_string(),
+            last: last.to_string(),
+        })
+        .collect();
+    let empty = selected.is_empty();
+
     if json {
         let out = AuditOut {
             wal: path.display().to_string(),
@@ -1080,8 +1165,10 @@ fn cmd_audit(wal_arg: Option<PathBuf>, since: Option<String>, json: bool) -> Res
             disabled_at,
             unreadable_lines,
             experimental: true,
-            note: all.is_empty().then_some(EMPTY_RECEIPT_NOTE),
+            note: empty.then_some(EMPTY_RECEIPT_NOTE),
             classes,
+            writers,
+            not_covered: (!empty).then_some(NOT_COVERED),
         };
         println!("{}", serde_json::to_string_pretty(&out)?);
         return Ok(());
@@ -1090,13 +1177,14 @@ fn cmd_audit(wal_arg: Option<PathBuf>, since: Option<String>, json: bool) -> Res
     println!("egress receipt : {} (experimental)", path.display());
     if let Some(ref t) = disabled_at {
         println!(
-            "⚠ WARNING      : egress logging was DISABLED (LOCI_WAL_DISABLED) as of {t} — receipt is INCOMPLETE"
+            "⚠ WARNING      : egress logging was DISABLED (LOCI_WAL_DISABLED) as of {}; receipt is INCOMPLETE",
+            term_safe(t)
         );
     }
     if degraded > 0 {
         println!(
-            "⚠ WARNING      : {degraded} egress record(s) failed to write (latest {}) — receipt may be INCOMPLETE",
-            degraded_latest.as_deref().unwrap_or("?")
+            "⚠ WARNING      : {degraded} egress record(s) failed to write (latest {}); receipt may be INCOMPLETE",
+            term_safe(degraded_latest.as_deref().unwrap_or("?"))
         );
     }
     if unreadable_lines > 0 {
@@ -1117,6 +1205,17 @@ fn cmd_audit(wal_arg: Option<PathBuf>, since: Option<String>, json: bool) -> Res
             break_seq.map(|s| s.to_string()).unwrap_or_else(|| "?".to_string())
         )
     };
+    if empty {
+        println!(
+            "frames         : 0 in the window ({} in the log, chain: {chain})",
+            all.len()
+        );
+        if let Some(ref s) = since {
+            println!("since          : {s}");
+        }
+        println!("note           : {EMPTY_RECEIPT_NOTE}");
+        return Ok(());
+    }
     println!("frames         : {} (chain: {chain})", selected.len());
     if let Some(ref s) = since {
         println!("since          : {s}");
@@ -1128,9 +1227,20 @@ fn cmd_audit(wal_arg: Option<PathBuf>, since: Option<String>, json: bool) -> Res
             c.egress_class, c.events, c.bytes
         );
         for h in &c.hosts {
-            println!("       {h}");
+            println!("       {}", term_safe(h));
         }
     }
+    println!();
+    for w in &writers {
+        println!(
+            "writer seen    : {} ({} events, {} to {})",
+            term_safe(&w.writer),
+            w.events,
+            term_safe(&w.first),
+            term_safe(&w.last)
+        );
+    }
+    println!("not covered    : {NOT_COVERED}");
     Ok(())
 }
 
