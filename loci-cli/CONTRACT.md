@@ -302,6 +302,36 @@ carries `loci: proof bundle verification failed`; a script reads `result` or the
 stderr. Exit 1: unreadable or malformed bundle (nothing on stdout).
 `--json` keys: `bundle`, `result` (`pass` or `fail`), `signer_pubkey`, `range`, `frames`, `detail`.
 
+### `loci hook`
+
+**Experimental.** Session nudges, called by an agent host's opt-in hook, never by a model.
+Argument: the event, `start`, `compact` or `end`. Optional: `--host` (`text`, the default, or
+`claude-code`) and `--log <path>` (default `~/.loci/sessions/lifecycle.jsonl`). The host's hook
+payload comes on stdin as JSON and is read for five fields only: `session_id`, `transcript_path`
+(only its byte size is kept), and the first present of `trigger`, `reason`, `source`. Anything else,
+or a payload that does not parse, is ignored. It never reads the transcript.
+It appends one line per call: `ts`, `epoch`, `event`, `session`, `workfolder`, `detail`,
+`transcript_bytes`. `session` is held to letters, digits, `-` and `_` (64 at most) and `detail` to
+lowercase letters, `_` and `-` (32 at most); a value outside its rule is stored as `null`. A new log
+and its directory are created owner-only, and a link at the log path is refused, never written
+through. Keep `--log` out of any folder a model can write.
+What it prints, each a nudge and never an action:
+- `start`: another session (a different id) started on this workfolder in the last 12 hours with no
+  `end` after it; or the newest `end` of another session, with a transcript of at least 150 KB
+  (`LOCI_HOOK_MIN_KB`), had no handover written during it: the newest handover `loci handover`
+  would show is older than that session's first `start` line. A close writes its handover before
+  the session ends, so the start is the line compared. An end with no `start` on record (the hook
+  was installed mid-session, or the host sends no id) is not named. A host that sends no
+  `transcript_path` has no size, so its sessions count as small and are not named either.
+- `compact`: the session will survive only as a summary; `auto` is named when the host says so.
+- `end`: nothing.
+With `--host claude-code` a nudge is printed as `{"systemMessage": ...}`, and on `start` also as
+`hookSpecificOutput.additionalContext`, so the agent sees it too. `--json` does not change the output.
+Outside a workfolder it reads stdin, records nothing, prints nothing and exits 0. Any failure exits 1,
+never 2 (a host may read 2 as "block") and never 3 once the arguments parse. A usage error (an
+unknown event) is still 3 and is caught before stdin is read.
+It never writes the workfolder and never closes, retires or composts anything.
+
 ### `loci overview`
 
 Every command, grouped, with one example each. Alias: `loci commands`. Works with no workfolder.
