@@ -1,0 +1,355 @@
+//! `loci hook`: an agent host's session hooks, read as nudges (experimental).
+//!
+//! An agent host calls this when a session starts, is about to compact, or ends. It appends
+//! one line to a lifecycle log in the home folder and, on start and compact, prints a nudge:
+//!
+//! - start: another session on this workfolder is still open (two writers on one folder),
+//!   or the last session here ended with no handover written since (close it first).
+//! - compact: what the session learned is about to survive only as a summary.
+//!
+//! It only stages. It never writes the workfolder, never runs a close, never retires or
+//! composts anything: those stay the person's call. It never reads a transcript; it records
+//! only the session id, the workfolder path, the event, the host's reason word and the
+//! transcript's byte size.
+//!
+//! A hook must not get in the host's way, so outside a workfolder it exits 0 silently, and
+//! any failure exits 1 (never 2, which some hosts read as "block").
+
+use crate::{palace, tokens, Error, Outcome};
+use serde::{Deserialize, Serialize};
+use std::io::{IsTerminal, Read, Write};
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Event {
+    /// A session started (or resumed).
+    Start,
+    /// The host is about to compact the session's context.
+    Compact,
+    /// A session ended.
+    End,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+pub enum Host {
+    /// Plain text on stdout.
+    Text,
+    /// Claude Code's hook output: JSON with `systemMessage` (and start context).
+    ClaudeCode,
+}
+
+pub struct Args {
+    pub event: Event,
+    pub host: Host,
+    pub workfolder: Option<PathBuf>,
+    pub log: Option<PathBuf>,
+}
+
+/// The fields we read from the host's hook payload. Everything else is ignored, unread.
+#[derive(Deserialize, Default)]
+struct HostInput {
+    session_id: Option<String>,
+    transcript_path: Option<PathBuf>,
+    trigger: Option<String>,
+    reason: Option<String>,
+    source: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Line {
+    ts: String,
+    epoch: u64,
+    event: Event,
+    session: Option<String>,
+    workfolder: String,
+    detail: Option<String>,
+    transcript_bytes: Option<u64>,
+}
+
+/// A session whose transcript is under this size gets no close nudge: a one-question
+/// session needs no handover. `LOCI_HOOK_MIN_KB` tunes it.
+const DEFAULT_MIN_KB: u64 = 150;
+/// A start with no end inside this window counts as an open session.
+const OPEN_HOURS: u64 = 12;
+/// The log is read whole; past this size the nudges stay quiet rather than allocate.
+const MAX_LOG_BYTES: u64 = 16 * 1024 * 1024;
+const MAX_PAYLOAD_BYTES: u64 = 1024 * 1024;
+
+pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
+    // Outside a workfolder this is someone else's session: say nothing, record nothing.
+    let Ok(Some(wf)) = palace::detect(args.workfolder.clone()) else {
+        drain_stdin();
+        return Ok(Outcome::Clean);
+    };
+    let input = read_input();
+    let path = match args.log.clone() {
+        Some(p) => p,
+        None => default_log_path()?,
+    };
+    let now = tokens::epoch_now();
+    let line = Line {
+        ts: tokens::epoch_to_iso(now),
+        epoch: now,
+        event: args.event,
+        session: input.session_id.filter(|s| valid_session(s)),
+        workfolder: wf.root.display().to_string(),
+        detail: input
+            .trigger
+            .or(input.reason)
+            .or(input.source)
+            .filter(|s| valid_word(s)),
+        transcript_bytes: input
+            .transcript_path
+            .and_then(|p| std::fs::metadata(p).ok())
+            .map(|m| m.len()),
+    };
+
+    // Read before appending, so this session's own line is not among the others.
+    let history = read_log(&path);
+    append(&path, &line)?;
+
+    let nudge = match args.event {
+        Event::Start => start_nudge(&history, &line, &wf),
+        Event::Compact => Some(compact_nudge(line.detail.as_deref())),
+        Event::End => None,
+    };
+    if let Some(msg) = nudge {
+        emit(args.host, args.event, &msg);
+    }
+    Ok(Outcome::Clean)
+}
+
+fn start_nudge(history: &[Line], me: &Line, wf: &palace::Palace) -> Option<String> {
+    let here: Vec<&Line> = history
+        .iter()
+        .filter(|l| l.workfolder == me.workfolder)
+        .collect();
+    let mut out = Vec::new();
+    if let Some(o) = open_elsewhere(&here, me) {
+        out.push(format!(
+            "Another session has been open on this workfolder since {} UTC, with no end recorded \
+             (or it stopped without one). If you both write here, decide who owns which files, \
+             and leave a handover before the other session picks up.",
+            hhmm(&o.ts)
+        ));
+    }
+    if let Some(e) = unclosed(&here, me, wf) {
+        out.push(format!(
+            "The last session here ended at {} UTC and no handover was written after it. \
+             If it changed anything worth keeping, run the session-close skill for it before \
+             starting new work.",
+            hhmm(&e.ts)
+        ));
+    }
+    (!out.is_empty()).then(|| out.join("\n"))
+}
+
+/// The newest start of another session inside the window with no end (or later start) after it.
+fn open_elsewhere<'a>(here: &[&'a Line], me: &Line) -> Option<&'a Line> {
+    let since = me.epoch.saturating_sub(OPEN_HOURS * 3600);
+    let mut open: Option<&Line> = None;
+    for l in here.iter().filter(|l| l.epoch >= since) {
+        if l.session.is_none() || l.session == me.session {
+            continue;
+        }
+        let ended = here.iter().any(|x| {
+            x.session == l.session && x.event == Event::End && x.epoch >= l.epoch
+        });
+        if l.event != Event::End && !ended && open.is_none_or(|o| l.epoch > o.epoch) {
+            open = Some(l);
+        }
+    }
+    open
+}
+
+/// The newest substantial end, by another session, newer than the newest handover.
+fn unclosed<'a>(here: &[&'a Line], me: &Line, wf: &palace::Palace) -> Option<&'a Line> {
+    let min = min_bytes();
+    let last_end = here
+        .iter()
+        .filter(|l| l.event == Event::End && (me.session.is_none() || l.session != me.session))
+        .filter(|l| l.transcript_bytes.unwrap_or(0) >= min)
+        .max_by_key(|l| l.epoch)?;
+    let handover_epoch = palace::latest_handover(wf)
+        .and_then(|p| std::fs::metadata(p).ok())
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    (last_end.epoch > handover_epoch).then_some(*last_end)
+}
+
+fn compact_nudge(trigger: Option<&str>) -> String {
+    let how = if trigger == Some("auto") {
+        "Auto-compaction"
+    } else {
+        "Compaction"
+    };
+    format!(
+        "{how} ahead: what this session learned will survive only as a summary. If it changed \
+         anything worth keeping, run the session-close skill now, or right after."
+    )
+}
+
+fn emit(host: Host, event: Event, msg: &str) {
+    let mut out = std::io::stdout().lock();
+    let _ = match host {
+        Host::Text => writeln!(out, "{msg}"),
+        Host::ClaudeCode => {
+            let mut v = serde_json::json!({ "systemMessage": msg });
+            if event == Event::Start {
+                v["hookSpecificOutput"] = serde_json::json!({
+                    "hookEventName": "SessionStart",
+                    "additionalContext": msg,
+                });
+            }
+            writeln!(out, "{v}")
+        }
+    };
+}
+
+fn hhmm(ts: &str) -> &str {
+    ts.get(11..16).unwrap_or(ts)
+}
+
+fn min_bytes() -> u64 {
+    std::env::var("LOCI_HOOK_MIN_KB")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(DEFAULT_MIN_KB)
+        * 1024
+}
+
+/// Host session ids: letters, digits, `-` and `_`.
+fn valid_session(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 64
+        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+}
+
+/// The host's reason word (`auto`, `manual`, `clear`, `prompt_input_exit`, `resume`).
+fn valid_word(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 32
+        && s.bytes().all(|b| b.is_ascii_lowercase() || b == b'_' || b == b'-')
+}
+
+fn read_input() -> HostInput {
+    let stdin = std::io::stdin();
+    if stdin.is_terminal() {
+        return HostInput::default();
+    }
+    let mut buf = Vec::new();
+    let _ = stdin.lock().take(MAX_PAYLOAD_BYTES).read_to_end(&mut buf);
+    drain_stdin();
+    serde_json::from_slice(&buf).unwrap_or_default()
+}
+
+/// Drain stdin so a piping host does not see a broken pipe; the bytes are dropped.
+fn drain_stdin() {
+    let stdin = std::io::stdin();
+    if !stdin.is_terminal() {
+        let _ = std::io::copy(&mut stdin.lock(), &mut std::io::sink());
+    }
+}
+
+fn default_log_path() -> Result<PathBuf, Error> {
+    let home = dirs::home_dir().ok_or_else(|| Error::io("could not resolve home dir".to_string()))?;
+    Ok(home.join(".loci").join("sessions").join("lifecycle.jsonl"))
+}
+
+/// Lines that do not parse are skipped; an unreadable or oversized log reads as empty.
+fn read_log(path: &Path) -> Vec<Line> {
+    let Ok(meta) = std::fs::symlink_metadata(path) else {
+        return Vec::new();
+    };
+    if !meta.is_file() || meta.len() > MAX_LOG_BYTES {
+        return Vec::new();
+    }
+    std::fs::read_to_string(path)
+        .map(|s| s.lines().filter_map(|l| serde_json::from_str(l).ok()).collect())
+        .unwrap_or_default()
+}
+
+/// Append one line, the file created owner-only in an owner-only folder. Never follows a
+/// link at `path`: this runs with the user's authority outside any sandbox.
+fn append(path: &Path, line: &Line) -> Result<(), Error> {
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty() && !d.is_dir()) {
+        let mut b = std::fs::DirBuilder::new();
+        b.recursive(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            b.mode(0o700);
+        }
+        b.create(dir)
+            .map_err(|e| Error::io(format!("could not create {}: {e}", shown(dir))))?;
+    }
+    let mut bytes = serde_json::to_vec(line)?;
+    bytes.push(b'\n');
+    let mut o = std::fs::OpenOptions::new();
+    o.create(true).append(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        o.mode(0o600).custom_flags(libc::O_NOFOLLOW);
+    }
+    o.open(path)
+        .and_then(|mut f| f.write_all(&bytes))
+        .map_err(|e| Error::io(format!("could not write {}: {e}", shown(path))))
+}
+
+fn shown(path: &Path) -> String {
+    path.display().to_string().escape_debug().to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn l(epoch: u64, event: Event, session: &str, bytes: u64) -> Line {
+        Line {
+            ts: tokens::epoch_to_iso(epoch),
+            epoch,
+            event,
+            session: Some(session.to_string()),
+            workfolder: "/wf".to_string(),
+            detail: None,
+            transcript_bytes: Some(bytes),
+        }
+    }
+
+    #[test]
+    fn an_open_session_elsewhere_is_named_and_an_ended_one_is_not() {
+        let me = l(100_000, Event::Start, "me", 0);
+        let a = l(99_000, Event::Start, "a", 0);
+        let b = l(98_000, Event::Start, "b", 0);
+        let b_end = l(98_500, Event::End, "b", 0);
+        let old = l(1_000, Event::Start, "old", 0);
+        let here = vec![&a, &b, &b_end, &old];
+        assert_eq!(open_elsewhere(&here, &me).and_then(|o| o.session.clone()), Some("a".into()));
+        let here = vec![&b, &b_end, &old];
+        assert!(open_elsewhere(&here, &me).is_none(), "ended or out-of-window starts are not open");
+        let mine = l(99_500, Event::Start, "me", 0);
+        assert!(open_elsewhere(&[&mine], &me).is_none(), "a resume of this session is not another one");
+    }
+
+    #[test]
+    fn values_that_reach_the_log_hold_to_their_charset() {
+        assert!(valid_session("0b7c-4f_9A"));
+        assert!(!valid_session("a b") && !valid_session("") && !valid_session(&"x".repeat(65)));
+        for ok in ["auto", "prompt_input_exit", "resume"] {
+            assert!(valid_word(ok));
+        }
+        for bad in ["Auto", "rm -rf", "\u{1b}[2J", ""] {
+            assert!(!valid_word(bad));
+        }
+    }
+
+    #[test]
+    fn compact_says_which_kind() {
+        assert!(compact_nudge(Some("auto")).starts_with("Auto-compaction"));
+        assert!(compact_nudge(Some("manual")).starts_with("Compaction"));
+    }
+}

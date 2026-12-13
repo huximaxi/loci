@@ -1,8 +1,9 @@
 //! loci: read your local workfolder from the terminal.
 //!
 //! Mostly read-shaped commands. No network. No inference. No daemons.
-//! Three commands write: `new` (scaffold), `init` (config file) and `wal record` (one frame
-//! to the egress log, called by an agent host's hook).
+//! Four commands write: `new` (scaffold), `init` (config file), `wal record` (one frame
+//! to the egress log) and `hook` (one line to the session lifecycle log); the last two are
+//! called by an agent host's hook.
 //! Honest about what it is: a CLI that knows the workfolder layout and prints what's there.
 //! It never starts an agent runtime: `loci rain` shows the weather, and the person
 //! starts the round in their own agent.
@@ -17,6 +18,7 @@ use std::process::ExitCode;
 
 mod check;
 mod format2;
+mod hook;
 mod palace;
 mod reads;
 mod recall;
@@ -174,6 +176,26 @@ enum Cmd {
     Wal {
         #[command(subcommand)]
         cmd: WalCmd,
+    },
+    /// Session nudges for an agent host's hooks (experimental): open elsewhere, unclosed, compacting.
+    ///
+    /// The host calls it on session start, before compaction and at session end, with its hook
+    /// payload on stdin. It appends one line to ~/.loci/sessions/lifecycle.jsonl (session id,
+    /// workfolder, event, the host's reason word, transcript size; never transcript text). On
+    /// start it says when another session is still open on this workfolder, or when the last
+    /// one ended with no handover after it; before compaction it says the session will survive
+    /// only as a summary. It never writes the workfolder and never closes or retires anything.
+    /// Outside a workfolder it is silent; a failure exits 1, never 2.
+    Hook {
+        /// Which moment of the session this is.
+        #[arg(value_enum)]
+        event: hook::Event,
+        /// How to print the nudge.
+        #[arg(long, value_enum, default_value = "text")]
+        host: hook::Host,
+        /// Log path (default: ~/.loci/sessions/lifecycle.jsonl).
+        #[arg(long)]
+        log: Option<PathBuf>,
     },
     /// Overview of every command, grouped, with examples and the two doors.
     #[command(alias = "commands")]
@@ -348,6 +370,19 @@ fn run(cli: Cli) -> Result<Outcome, Error> {
                 cmd_wal_verify(&bundle, expect_key.as_deref(), cli.json)
             }
         },
+        Cmd::Hook { event, host, log } => {
+            // A hook must never read as "block" to its host: every failure is a plain 1.
+            return hook::run(
+                hook::Args {
+                    event,
+                    host,
+                    workfolder: cli.palace,
+                    log,
+                },
+                cli.json,
+            )
+            .map_err(|e| Error::io(e.to_string()));
+        }
         Cmd::Overview => cmd_overview(cli.palace, cli.json),
     };
     done.map(|()| Outcome::Clean)
@@ -379,6 +414,7 @@ const OVERVIEW_GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("tokens", "loci tokens"),
             ("reads", "loci reads --days 30"),
             ("rain", "loci rain"),
+            ("hook", "loci hook start --host claude-code"),
         ],
     ),
     (

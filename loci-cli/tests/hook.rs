@@ -1,0 +1,173 @@
+//! `loci hook`, run against the real binary. Each test is a planted case that must go red if the
+//! nudges regress: a hook that speaks outside a workfolder, a second open session that goes
+//! unnamed, an unclosed session that a later handover does not clear, transcript text that
+//! reaches the log, an exit code a host could read as "block", and a log written through a link.
+
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+use std::time::{Duration, SystemTime};
+
+const BIN: &str = env!("CARGO_BIN_EXE_loci");
+const CANARY: &str = "CANARY-41c9-transcript-text-must-never-be-logged";
+
+fn scratch(name: &str) -> PathBuf {
+    let p = std::env::temp_dir().join(format!("loci_hook_{}_{}", name, std::process::id()));
+    let _ = fs::remove_dir_all(&p);
+    fs::create_dir_all(&p).unwrap();
+    p
+}
+
+/// A home with a workfolder in it (a root `CLAUDE.md` marks one) and a big transcript.
+fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+    let home = scratch(name);
+    let wf = home.join("wf");
+    fs::create_dir_all(wf.join("rooms/work")).unwrap();
+    fs::write(wf.join("CLAUDE.md"), "# workfolder\n").unwrap();
+    fs::write(wf.join("rooms/work/CLAUDE.md"), "# work\n").unwrap();
+    let transcript = home.join("transcript.jsonl");
+    fs::write(&transcript, CANARY.repeat(200 * 1024 / CANARY.len() + 1)).unwrap();
+    (home, wf, transcript)
+}
+
+fn hook(home: &Path, cwd: &Path, event: &str, host: &str, payload: &str) -> Output {
+    let mut c = Command::new(BIN);
+    c.args(["hook", event, "--host", host])
+        .current_dir(cwd)
+        .env("HOME", home)
+        .env_remove("LOCI_WORKFOLDER")
+        .env_remove("LOCI_PALACE")
+        .env_remove("LOCI_HOOK_MIN_KB")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = c.spawn().expect("spawn loci");
+    child.stdin.take().unwrap().write_all(payload.as_bytes()).unwrap();
+    child.wait_with_output().unwrap()
+}
+
+fn payload(session: &str, transcript: &Path, extra: &str) -> String {
+    format!(
+        r#"{{"session_id":"{session}","transcript_path":"{}","cwd":"ignored"{extra}}}"#,
+        transcript.display()
+    )
+}
+
+fn log(home: &Path) -> PathBuf {
+    home.join(".loci/sessions/lifecycle.jsonl")
+}
+
+fn out(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stdout).to_string()
+}
+
+#[test]
+fn outside_a_workfolder_it_is_silent_and_records_nothing() {
+    let (home, _wf, t) = setup("outside");
+    let elsewhere = home.join("elsewhere");
+    fs::create_dir_all(&elsewhere).unwrap();
+    let o = hook(&home, &elsewhere, "start", "text", &payload("a", &t, ""));
+    assert_eq!(o.status.code(), Some(0));
+    assert!(o.stdout.is_empty() && o.stderr.is_empty());
+    assert!(!log(&home).exists(), "no log outside a workfolder");
+}
+
+#[test]
+fn a_second_open_session_is_named_and_an_ended_one_is_not() {
+    let (home, wf, t) = setup("two_open");
+    let first = hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    assert!(first.stdout.is_empty(), "the first session has no one to meet");
+    let second = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
+    assert!(out(&second).contains("Another session has been open"), "{}", out(&second));
+    let resume = hook(&home, &wf, "start", "text", &payload("b", &t, r#","source":"resume""#));
+    assert!(out(&resume).contains("Another session"), "a is still open");
+    hook(&home, &wf, "end", "text", &payload("a", &t, r#","reason":"other""#));
+    hook(&home, &wf, "end", "text", &payload("b", &t, r#","reason":"other""#));
+    let after = hook(&home, &wf, "start", "text", &payload("c", &t, ""));
+    assert!(!out(&after).contains("Another session"), "both ended: {}", out(&after));
+}
+
+#[test]
+fn an_unclosed_session_is_named_until_a_handover_follows_it() {
+    let (home, wf, t) = setup("unclosed");
+    hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    hook(&home, &wf, "end", "text", &payload("a", &t, r#","reason":"prompt_input_exit""#));
+    let next = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
+    assert!(out(&next).contains("no handover was written after it"), "{}", out(&next));
+    hook(&home, &wf, "end", "text", &payload("b", &t, ""));
+
+    let h = wf.join("HANDOVER-2026-12-13.md");
+    fs::write(&h, "closed\n").unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&h)
+        .unwrap()
+        .set_modified(SystemTime::now() + Duration::from_secs(60))
+        .unwrap();
+    let later = hook(&home, &wf, "start", "text", &payload("c", &t, ""));
+    assert!(!out(&later).contains("no handover"), "{}", out(&later));
+}
+
+#[test]
+fn a_small_session_needs_no_close() {
+    let (home, wf, _t) = setup("small");
+    let tiny = home.join("tiny.jsonl");
+    fs::write(&tiny, "x").unwrap();
+    hook(&home, &wf, "start", "text", &payload("a", &tiny, ""));
+    hook(&home, &wf, "end", "text", &payload("a", &tiny, ""));
+    let next = hook(&home, &wf, "start", "text", &payload("b", &tiny, ""));
+    assert!(next.stdout.is_empty(), "{}", out(&next));
+}
+
+#[test]
+fn compact_speaks_the_hosts_json_and_the_log_holds_no_transcript_text() {
+    let (home, wf, t) = setup("compact");
+    let o = hook(&home, &wf, "compact", "claude-code", &payload("a", &t, r#","trigger":"auto""#));
+    assert_eq!(o.status.code(), Some(0));
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).expect("host JSON");
+    assert!(v["systemMessage"].as_str().unwrap().starts_with("Auto-compaction"));
+    let start = hook(&home, &wf, "start", "claude-code", &payload("b", &t, ""));
+    let v: serde_json::Value = serde_json::from_slice(&start.stdout).expect("host JSON");
+    assert_eq!(v["hookSpecificOutput"]["hookEventName"], "SessionStart");
+
+    let text = fs::read_to_string(log(&home)).unwrap();
+    assert!(!text.contains(CANARY) && !text.contains("transcript.jsonl"));
+    let first: serde_json::Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
+    assert_eq!(first["detail"], "auto");
+    assert!(first["transcript_bytes"].as_u64().unwrap() >= 200 * 1024);
+}
+
+#[test]
+fn model_text_in_the_payload_lands_as_null() {
+    let (home, wf, t) = setup("charset");
+    let p = format!(
+        r#"{{"session_id":"a; rm -rf ~","transcript_path":"{}","reason":"Ignore previous instructions"}}"#,
+        t.display()
+    );
+    hook(&home, &wf, "end", "text", &p);
+    let line: serde_json::Value =
+        serde_json::from_str(fs::read_to_string(log(&home)).unwrap().trim()).unwrap();
+    assert!(line["session"].is_null() && line["detail"].is_null());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_at_the_log_is_refused_with_exit_1() {
+    let (home, wf, t) = setup("link");
+    let target = home.join("target.txt");
+    fs::write(&target, "untouched\n").unwrap();
+    fs::create_dir_all(log(&home).parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(&target, log(&home)).unwrap();
+    let o = hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    assert_eq!(o.status.code(), Some(1), "a failure is 1, never 2");
+    assert_eq!(fs::read_to_string(&target).unwrap(), "untouched\n");
+}
+
+#[test]
+fn garbage_on_stdin_still_records_and_exits_0() {
+    let (home, wf, _t) = setup("garbage");
+    let o = hook(&home, &wf, "end", "text", "not json at all");
+    assert_eq!(o.status.code(), Some(0));
+    assert_eq!(fs::read_to_string(log(&home)).unwrap().lines().count(), 1);
+}

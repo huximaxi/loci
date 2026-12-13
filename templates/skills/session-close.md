@@ -69,6 +69,32 @@ never get recalled), the problem is upstream: sessions too small to learn
 anything, or an index too noisy to recall from. Fix those; don't drop the
 close.
 
+## Optional: let your agent host nudge you
+
+The close is yours to run. If you want a reminder when it matters, `loci hook`
+(experimental) can sit in your agent host's session hooks. It records one line
+of metadata per event in `~/.loci/sessions/lifecycle.jsonl` (never transcript
+text) and only ever nudges:
+
+- **At start:** another session is still open on this workfolder (two writers
+  on one folder; decide who owns which files), or the last session here ended
+  with no handover after it (the hard-interrupt case above: close it first).
+- **Before compaction:** what the session learned is about to survive only as
+  a summary.
+
+It never writes the workfolder, never runs a close and never retires anything.
+Outside a workfolder it stays silent. For Claude Code, add this under `"hooks"`
+in `~/.claude/settings.json` yourself; nothing installs it for you:
+
+```json
+"SessionStart": [{"hooks": [{"type": "command", "command": "loci hook start --host claude-code"}]}],
+"PreCompact":   [{"hooks": [{"type": "command", "command": "loci hook compact --host claude-code"}]}],
+"SessionEnd":   [{"hooks": [{"type": "command", "command": "loci hook end"}]}]
+```
+
+Run `echo '{}' | loci hook start` once from inside your workfolder to check it
+works. To stop it, delete the three entries.
+
 ---
 
 ## See also
