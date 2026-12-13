@@ -1250,6 +1250,33 @@ impl Gathered {
     }
 }
 
+/// The rules `loci hook start` summarises: what is due for a person's review. `legacy.bullet` is
+/// left out: it is a format note, not something to promote, extend or compost.
+pub const REVIEW_RULES: [&str; 4] = [
+    "valid_until.due",
+    "anchor.stale",
+    "supersession.same-name",
+    "budget.entry",
+];
+
+/// Run [`REVIEW_RULES`] in process over an already detected workfolder, as of `as_of`. Room scope,
+/// as `loci check` defaults to. Same rules, same findings: only the output differs.
+pub fn review_findings(p: &Palace, as_of: &str) -> Result<Vec<Finding>, Error> {
+    let rules: Vec<Rule> = RULES
+        .iter()
+        .filter(|r| REVIEW_RULES.contains(&r.id))
+        .copied()
+        .collect();
+    let reading = format2::read_palace(p);
+    let ctx = Ctx {
+        palace: p,
+        reading: &reading,
+        scope: Scope::Room,
+        as_of,
+    };
+    Ok(evaluate(&rules, &ctx)?.findings)
+}
+
 pub fn run(args: Args, json: bool) -> Result<Outcome, Error> {
     if args.injection {
         let all: Vec<Rule> = RULES.iter().chain(INJECTION_RULES).copied().collect();

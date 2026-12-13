@@ -318,7 +318,13 @@ through. Keep `--log` out of any folder a model can write.
 What it prints, each a nudge and never an action:
 - `start`: another session (a different id) started on this workfolder in the last 12 hours with no
   `end` after it; or the newest `end` of another session, with a transcript of at least 150 KB
-  (`LOCI_HOOK_MIN_KB`), is newer than the newest handover `loci handover` would show.
+  (`LOCI_HOOK_MIN_KB`), is newer than the newest handover `loci handover` would show; or the
+  review rules of `loci check` (`valid_until.due`, `anchor.stale`, `supersession.same-name`,
+  `budget.entry`, room scope, as of today UTC) found something. That line gives counts per rule and
+  speaks on change: when the set of findings (rule and locations) differs from every set an
+  earlier start here printed, or the last start that printed this same set is 7 days old. A start
+  line then also carries `review` (a fingerprint of the set) and `review_spoken: true` when it
+  printed it. A rule that cannot run is skipped here; `loci check` reports it.
 - `compact`: the session will survive only as a summary; `auto` is named when the host says so.
 - `end`: nothing.
 With `--host claude-code` a nudge is printed as `{"systemMessage": ...}`, and on `start` also as

@@ -171,3 +171,30 @@ fn garbage_on_stdin_still_records_and_exits_0() {
     assert_eq!(o.status.code(), Some(0));
     assert_eq!(fs::read_to_string(log(&home)).unwrap().lines().count(), 1);
 }
+
+#[test]
+fn due_review_speaks_once_then_again_when_the_set_changes() {
+    let (home, wf, t) = setup("due");
+    let room = wf.join("rooms/work/CLAUDE.md");
+    let clean = hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    assert!(!out(&clean).contains("Due for review"), "nothing due: {}", out(&clean));
+
+    fs::write(&room, "# work\n\n◈ Contract: renewal pending\nvalid_until: 2020-01-01\n").unwrap();
+    let first = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
+    assert!(out(&first).contains("Due for review here: 1 crystal past its valid_until"), "{}", out(&first));
+
+    let again = hook(&home, &wf, "start", "text", &payload("c", &t, ""));
+    assert!(!out(&again).contains("Due for review"), "same set, said today: {}", out(&again));
+
+    fs::write(
+        &room,
+        "# work\n\n◈ Contract: renewal pending\nvalid_until: 2020-01-01\n◈ Lease: up for renewal\nvalid_until: 2020-02-01\n",
+    )
+    .unwrap();
+    let changed = hook(&home, &wf, "start", "text", &payload("d", &t, ""));
+    assert!(out(&changed).contains("2 crystals past their valid_until"), "{}", out(&changed));
+    assert!(
+        fs::read_to_string(&room).unwrap().contains("Lease"),
+        "the hook never edits the workfolder"
+    );
+}
