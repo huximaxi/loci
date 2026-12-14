@@ -251,9 +251,9 @@ fn listed(t: &Path, root: &Path, root_override: Option<&Path>, shown: &str, link
     loop {
         if let Ok(rel) = t.strip_prefix(&d) {
             if palace::validate(&d).is_some() {
-                let found = gated::read_within(&d, budget).and_then(|(patterns, _)| {
-                    any |= !patterns.is_empty();
-                    gated::matching(&patterns, rel, budget).map(|m| m.map(|p| p.raw.clone()))
+                let found = gated::listed_in(&d, rel, budget).map(|(has, m)| {
+                    any |= has;
+                    m
                 });
                 match found {
                     Ok(Some(raw)) => {
@@ -341,12 +341,6 @@ pub(crate) fn classify(rel: &Path, before: Option<&str>, after: &str, linked: bo
         return Some(Ask {
             kind: "entry",
             why: format!("this edits the workfolder's entry file ({shown})"),
-        });
-    }
-    if !at_root && palace::ROOT_ONLY_MARKERS.iter().any(|m| m.eq_ignore_ascii_case(&name)) {
-        return Some(Ask {
-            kind: "entry",
-            why: format!("this writes a workfolder marker inside the workfolder, which can make that folder its own ({shown})"),
         });
     }
     if at_root && name.eq_ignore_ascii_case("LOCAL_MAP.md") {

@@ -38,6 +38,12 @@ pub struct Budget {
     patterns: usize,
     bytes: u64,
     cells: u64,
+    /// Lists already read in this call, by the workfolder's real path: a target read three ways
+    /// (as written, through its links) pays for each list once, so a link does not change the
+    /// answer.
+    lists: Vec<(PathBuf, Vec<Pattern>)>,
+    /// Matches already made in this call: (list's real path, path inside it) to the pattern.
+    matched: Vec<((PathBuf, PathBuf), Option<String>)>,
 }
 
 impl Budget {
@@ -46,6 +52,8 @@ impl Budget {
             patterns: 4 * MAX_PATTERNS,
             bytes: 2 * 1024 * 1024,
             cells: 16_000_000,
+            lists: Vec::new(),
+            matched: Vec::new(),
         }
     }
     fn unlimited() -> Self {
@@ -53,6 +61,8 @@ impl Budget {
             patterns: usize::MAX,
             bytes: u64::MAX,
             cells: u64::MAX,
+            lists: Vec::new(),
+            matched: Vec::new(),
         }
     }
 }
@@ -86,12 +96,39 @@ pub struct Problem {
     pub line: usize,
     pub value: String,
     pub why: String,
+    /// The frontmatter runs past what is read: the gate asks about every write in the workfolder.
+    pub cut: bool,
 }
 
 /// Every pattern under `gated:` in the root markers of `root`, and the ones it could not read,
 /// for `loci check`.
 pub fn read(root: &Path) -> (Vec<Pattern>, Vec<Problem>) {
     read_within(root, &mut Budget::unlimited()).unwrap_or_default()
+}
+
+/// The pattern under `gated:` in the workfolder at `root` that `rel` (a path inside it) matches
+/// first, if any, as written in the marker. A list and a match are each paid for once per call.
+pub fn listed_in(
+    root: &Path,
+    rel: &Path,
+    budget: &mut Budget,
+) -> Result<(bool, Option<String>), Spent> {
+    let real = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let key = (real.clone(), rel.to_path_buf());
+    let patterns = match budget.lists.iter().find(|(r, _)| *r == real) {
+        Some((_, p)) => p.clone(),
+        None => {
+            let (p, _) = read_within(root, budget)?;
+            budget.lists.push((real, p.clone()));
+            p
+        }
+    };
+    if let Some((_, m)) = budget.matched.iter().find(|(k, _)| *k == key) {
+        return Ok((!patterns.is_empty(), m.clone()));
+    }
+    let m = matching(&patterns, rel, budget)?.map(|p| p.raw.clone());
+    budget.matched.push((key, m.clone()));
+    Ok((!patterns.is_empty(), m))
 }
 
 /// [`read`], spending from `budget`.
@@ -102,6 +139,8 @@ pub fn read_within(
     let mut patterns = Vec::new();
     let mut problems = Vec::new();
     let mut seen: Vec<PathBuf> = Vec::new();
+    // Counted across the workfolder's markers, not per marker.
+    let mut here = 0;
     for m in palace::MARKERS {
         let path = root.join(m);
         // On a case-insensitive volume two spellings can be one file: read it once.
@@ -129,13 +168,14 @@ pub fn read_within(
                 path: path.clone(),
                 line: 1,
                 value: "---".to_string(),
-                why: "frontmatter that runs past 64 KiB: the gate reads no further".to_string(),
+                why: "frontmatter that runs past 64 KiB: the gate cannot read all of it"
+                    .to_string(),
+                cut: true,
             });
             if budget.patterns != usize::MAX {
                 return Err(Spent);
             }
         }
-        let mut here = 0;
         for (line, value, read) in items {
             let read = read.and_then(|v| {
                 if here >= MAX_PATTERNS {
@@ -154,6 +194,7 @@ pub fn read_within(
                     line,
                     value,
                     why: why.to_string(),
+                    cut: false,
                 }),
             }
         }
@@ -246,8 +287,11 @@ fn entries(text: &str) -> (Vec<Item>, Option<bool>) {
             continue;
         }
         let v = v.trim();
-        if v.is_empty() || strip_comment(v).trim().is_empty() {
+        let bare = strip_comment(v).trim();
+        if bare.is_empty() {
             in_list = true;
+        } else if bare == "~" || bare.eq_ignore_ascii_case("null") {
+            // YAML's empty value: no list.
         } else if v.starts_with('[') {
             match inline(v) {
                 Ok(items) => out.extend(items.into_iter().map(|(raw, r)| (n, raw, r))),
@@ -393,8 +437,12 @@ fn parse(raw: &str) -> Result<Pattern, &'static str> {
             p => segs.push(Seg::One(fold(p).chars().collect())),
         }
     }
-    if segs.iter().all(|s| *s == Seg::Any) {
-        return Err("`**` alone would gate every file: name a folder or a file");
+    let only_stars = |s: &Seg| match s {
+        Seg::Any => true,
+        Seg::One(c) => c.iter().all(|c| *c == '*'),
+    };
+    if (segs.contains(&Seg::Any) || under) && segs.iter().all(only_stars) {
+        return Err("this would gate every file (`**`, `**/*`): name a folder or a file");
     }
     if under {
         // `notes/` gates what is under the folder, not a file named `notes`.
@@ -523,6 +571,9 @@ mod tests {
             "**",
             "**/**",
             "**/",
+            "**/*",
+            "*/**",
+            "*/",
             "a/**b",
         ] {
             assert!(parse(bad).is_err(), "{bad:?} parsed");
@@ -594,6 +645,8 @@ mod tests {
             vec![ok(3, "b/*.md")]
         );
         assert_eq!(vals("---\ngated: []\n---\n"), vec![]);
+        assert_eq!(vals("---\ngated: ~\n---\n"), vec![]);
+        assert_eq!(vals("---\ngated: null # none yet\n---\n"), vec![]);
         assert_eq!(vals("---\ngated: [a.md, ]\n---\n"), vec![ok(2, "a.md")]);
         assert_eq!(
             vals("---\ngated: # later\n  - a.md\n---\n"),

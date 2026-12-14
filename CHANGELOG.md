@@ -20,8 +20,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   workfolder's list counts, so a nested workfolder cannot quiet the one around it. Lists too long
   to read within the gate's budget are asked about rather than read as empty, so they cannot run
   the hook past the host's time limit.
-- `loci hook gate` also asks before a `WORKFOLDER.md` or `PALACE.md` is written below the root:
-  that file can make its folder a workfolder of its own.
 - `gated.pattern` (`warn`) in `loci check`: a `gated:` pattern the gate cannot read, so it asks
   about nothing, including shapes that look like a list but are not one (`a, b` without
   brackets, `-a` without a space, an indented key, an unclosed quote).

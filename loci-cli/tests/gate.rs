@@ -444,18 +444,6 @@ fn a_listed_file_inside_a_room_is_asked() {
 }
 
 #[test]
-fn a_marker_written_below_the_root_is_asked() {
-    // Writing one carves out a nested workfolder, so it is an entry-file act.
-    let (home, wf) = setup("carve");
-    fs::create_dir_all(wf.join("a/r")).unwrap();
-    let o = gate(&home, &wf, "claude-code", &write("a/WORKFOLDER.md", &wf, "# a\n"));
-    assert!(asked(&o));
-    assert!(log(&home).contains(r#""gate":"entry""#));
-    assert!(asked(&gate(&home, &wf, "claude-code", &write("a/palace.md", &wf, "# a\n"))), "any case");
-    let _ = fs::remove_dir_all(&home);
-}
-
-#[test]
 fn lists_too_costly_to_read_are_asked_not_waved_through() {
     // Nested workfolders, each with a long list that matches nothing: the gate stops reading and
     // asks, well inside a host's time limit, rather than running out the clock.
@@ -512,6 +500,55 @@ fn a_hard_link_to_a_listed_file_is_asked() {
     let (home, wf) = setup_gated("listed_hard", "gated: [people/**]\n");
     fs::create_dir_all(wf.join("pub")).unwrap();
     fs::hard_link(wf.join("people/ada.md"), wf.join("pub/ada.md")).unwrap();
-    assert!(asked(&gate(&home, &wf, "claude-code", &edit(&wf.join("pub/ada.md"), "Ada", "A"))));
+    let o = gate(&home, &wf, "claude-code", &edit(&wf.join("pub/ada.md"), "Ada", "A"));
+    assert!(asked(&o));
+    assert!(String::from_utf8_lossy(&o.stdout).contains("second name"), "asked for the listed file, not another kind");
+    assert!(log(&home).contains(r#""gate":"gated""#));
+    let _ = fs::remove_dir_all(&home);
+}
+
+/// Nested workfolders, each with a full list of patterns that match nothing.
+fn full_lists(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+    let (home, wf) = setup(name);
+    let full: String = (0..256).map(|i| format!("  - none/{i}/*.md\n")).collect();
+    fs::write(wf.join("CLAUDE.md"), format!("---\ngated:\n{full}---\n# workfolder\n")).unwrap();
+    let mut d = wf.clone();
+    for _ in 0..2 {
+        d = d.join("in");
+        fs::create_dir_all(d.join("rooms/r")).unwrap();
+        fs::write(d.join("WORKFOLDER.md"), format!("---\ngated:\n{full}---\n# in\n")).unwrap();
+        fs::write(d.join("rooms/r/CLAUDE.md"), "# r\n").unwrap();
+    }
+    fs::write(d.join("plain.txt"), "p\n").unwrap();
+    (home, wf, d)
+}
+
+#[test]
+fn a_link_to_the_workfolder_does_not_change_the_answer() {
+    // Read through a link, the target is read three ways; each list is paid for once.
+    let (home, wf, d) = full_lists("via_link");
+    assert!(!asked(&gate(&home, &wf, "claude-code", &edit(&d.join("plain.txt"), "p", "P"))), "real path");
+    #[cfg(unix)]
+    {
+        let link = home.join("link");
+        std::os::unix::fs::symlink(&wf, &link).unwrap();
+        let through = link.join(d.strip_prefix(&wf).unwrap()).join("plain.txt");
+        assert!(!asked(&gate(&home, &link, "claude-code", &edit(&through, "p", "P"))), "through a link");
+    }
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn the_pattern_cap_counts_the_whole_workfolder() {
+    // 256 in one marker, one more in another: the one past the cap is left out, as documented.
+    let (home, wf) = setup("cap_across");
+    let full: String = (0..256).map(|i| format!("  - none/{i}.md\n")).collect();
+    fs::write(wf.join("WORKFOLDER.md"), format!("---\ngated:\n{full}---\n# wf\n")).unwrap();
+    fs::write(wf.join("AGENTS.md"), "---\ngated: [secret.md]\n---\n# agents\n").unwrap();
+    fs::write(wf.join("secret.md"), "s\n").unwrap();
+    assert!(!asked(&gate(&home, &wf, "claude-code", &edit(&wf.join("secret.md"), "s", "S"))));
+    let out = Command::new(BIN).arg("check").current_dir(&wf).env("HOME", &home).output().unwrap();
+    let out = String::from_utf8_lossy(&out.stdout);
+    assert!(out.contains("gated.pattern") && out.contains("past the first 256"), "{out}");
     let _ = fs::remove_dir_all(&home);
 }

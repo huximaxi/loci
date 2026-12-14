@@ -244,12 +244,19 @@ fn gated_pattern(ctx: &Ctx) -> Vec<Hit> {
     problems
         .into_iter()
         .map(|p| Hit {
-            message: format!(
-                "The gate cannot read the `gated:` pattern `{}` ({}), so it asks about nothing. \
-                 Write a path from the workfolder root with `*`, `?` or `**`, such as \
-                 `people/*.md` or `contracts/**`.",
-                p.value, p.why
-            ),
+            message: if p.cut {
+                "This marker's frontmatter runs past 64 KiB, so the gate cannot read all of its \
+                 `gated:` list and asks about every write in this workfolder. Keep the \
+                 frontmatter short and move the rest into the body."
+                    .to_string()
+            } else {
+                format!(
+                    "The gate cannot read the `gated:` pattern `{}` ({}), so it asks about \
+                     nothing. Write a path from the workfolder root with `*`, `?` or `**`, such \
+                     as `people/*.md` or `contracts/**`.",
+                    p.value, p.why
+                )
+            },
             locations: vec![Location {
                 path: format2::rel(root, &p.path),
                 line: p.line,

@@ -365,8 +365,7 @@ What it prints, each a nudge and never an action:
   `MultiEdit`). It reads `session_id`, `cwd`, `tool_name` and `tool_input` (`file_path` and the
   proposed text: `content`, or `old_string`/`new_string`/`replace_all`, or `edits`) from a payload of
   at most 16 MB. When the write lands on a gated kind it answers "ask": the entry file (a root
-  marker, any case, or a `WORKFOLDER.md` or `PALACE.md` below the root, which can make its folder
-  a workfolder of its own), `LOCAL_MAP.md` at the root, an anchor (`type: anchor` before or after), a ◆
+  marker, any case), `LOCAL_MAP.md` at the root, an anchor (`type: anchor` before or after), a ◆
   crystal added, promoted, changed or removed, a crystal raised from ◇ to ◈, or a file listed under
   `gated:` (below). Crystals are read
   with `loci crystals`' own readers (glyph lines in root markers and room files, file crystals in
@@ -398,10 +397,12 @@ What it prints, each a nudge and never an action:
   entry the reader cannot take as a pattern: a value with a `,` outside brackets, an item without
   a space after its `-`, an indented `gated:`, a quote or a `[` never closed, text after one (each
   a `gated.pattern` finding in `loci check`). A `#` after whitespace, outside quotes, starts a
-  comment. Only the first 64 KiB of each marker is read; a frontmatter that runs past it is
-  asked about. The list only adds an ask: the default kinds are judged first and cannot be
+  comment. `gated: ~` or `null` is no list. Only the first 64 KiB of each marker is read; a
+  frontmatter that runs past it makes every write in that workfolder an ask (and a `gated.pattern`
+  finding). A pattern that would gate every file (`**`, `**/*`, `*/`) is refused. The list only adds an ask: the default kinds are judged first and cannot be
   quieted. Reading the lists has a fixed budget per call (patterns, bytes, and the work of
-  matching); a call that runs past it is asked about (`gated`), never let through unread. A file
+  matching), each list and each match paid for once however many ways the target is read; a call
+  that runs past it is asked about (`gated`), never let through unread. A file
   with a second hard link is asked about when any list around it names files, since its other
   name may be a listed one; a hard link made from outside every listing workfolder is not seen.
   A `,` or a `: ` in a pattern is refused (`?` matches one in a name), so a list or a map written
