@@ -16,10 +16,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   It covers the file tools, not the shell.
 
 ### Fixed
-- `loci check`, the `loci hook start` review line and `loci status`'s tier tally stop at a nested
-  workfolder: a folder below the root holding `WORKFOLDER.md` or `PALACE.md` (a copied kit and
-  its test fixtures, a seed, a workfolder kept for reference) is its own, and none of its crystals,
-  anchors or handovers are read as the outer one's. Before, a copy of the loci repo inside a
+- `loci check`, the `loci hook start` review line, `loci status` (its tier tally and its file
+  counts) and `loci read` stop at a nested workfolder: a folder below the root holding
+  `WORKFOLDER.md` or `PALACE.md` (a copied kit and its test fixtures, a seed, a workfolder kept
+  for reference) is its own, and none of its crystals, anchors or handovers are read as the
+  outer one's. Before, a copy of the loci repo inside a
   workfolder brought its deliberately broken fixtures into every check. `CLAUDE.md` and `AGENTS.md`
   alone are not a boundary, since they are room files too. Run `loci check` inside the nested
   folder to check it.

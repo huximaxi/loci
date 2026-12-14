@@ -452,17 +452,6 @@ fn skipped(name: &str) -> bool {
     name.starts_with('.') || name == "node_modules" || name == "target" || name == "cron"
 }
 
-/// The markers that only ever sit at a workfolder's root. `CLAUDE.md` and `AGENTS.md` are left out
-/// on purpose: they are room files too, and a room may hold rooms.
-const ROOT_ONLY_MARKERS: [&str; 2] = ["WORKFOLDER.md", "PALACE.md"];
-
-/// True when `dir` holds a root-only marker: a workfolder of its own (a copied kit, its test
-/// fixtures, a friend's workfolder kept for reference). Its files belong to it, not to the one
-/// being read, so a walk below the root stops there.
-pub(crate) fn nested_workfolder(dir: &Path) -> bool {
-    ROOT_ONLY_MARKERS.iter().any(|m| dir.join(m).is_file())
-}
-
 /// A container file may hold many crystal lines; a file crystal needs only its frontmatter and
 /// first paragraph. Neither is read past these caps, so a huge file cannot stall a count.
 pub(crate) const CONTAINER_CAP: u64 = 8 * 1024 * 1024;
@@ -492,7 +481,7 @@ pub(crate) fn read_capped(path: &Path, cap: u64) -> Option<(String, bool)> {
     ))
 }
 
-/// Regular `.md` files under `dir`, stopping at a nested workfolder ([`nested_workfolder`]). Symlinks to files and directories are followed, as room
+/// Regular `.md` files under `dir`, stopping at a nested workfolder ([`palace::nested_workfolder`]). Symlinks to files and directories are followed, as room
 /// discovery and the file count do; a directory already seen (by its real path) is not entered
 /// again, so a link back up the tree is read once; a file reached by two paths counts once. FIFOs, sockets and devices are never opened.
 pub(crate) fn md_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
@@ -528,7 +517,7 @@ fn md_walk(
         // `metadata` follows a symlink; a dangling link has none and is skipped.
         let Ok(meta) = fs::metadata(&p) else { continue };
         if meta.is_dir() {
-            if !skipped(&name) && !nested_workfolder(&p) {
+            if !skipped(&name) && !palace::nested_workfolder(&p) {
                 md_walk(&p, out, seen);
             }
         } else if meta.is_file() && p.extension().and_then(|x| x.to_str()) == Some("md") {

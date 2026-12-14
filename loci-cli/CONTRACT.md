@@ -71,7 +71,9 @@ release. The tests compare the key sets exactly, so adding one is a change to th
 Layout, rooms and crystal counts by tier. Exit 2: no workfolder.
 `--json` keys: `palace`, `layout`, `rooms`, `crystal_total`, `files_total`, `tiered`, `documents`,
 `legacy_lines_not_counted`. `crystal_total` and each room's `crystals` are `.md` file counts (their
-1.x meaning); `tiered` is the format 2 count.
+1.x meaning); `tiered` is the format 2 count. A nested workfolder (a folder below the root holding
+`WORKFOLDER.md` or `PALACE.md`) is its own: none of these count its files, and `loci read` does
+not find a crystal inside it.
 
 ### `loci crystals`
 
@@ -149,7 +151,7 @@ marker in that order to set it wins). A value that is not one is itself a `budge
 located at its line, and the budget stays 200. With `--injection`, four more, each `warn` and
 each located at the line: `injection.override`, `injection.role-shift`, `injection.fake-boundary`
 and `injection.agent-address`. They read every `.md` file under the workfolder (not hidden
-directories, `node_modules`, `target` or `cron`), up to 8 MiB each, and skip a phrase that stands
+directories, `node_modules`, `target`, `cron` or a nested workfolder), up to 8 MiB each, and skip a phrase that stands
 alone in quotes or backticks.
 Frozen from 2.0: the keys listed above, at every level, and every released rule id. Additive: new
 keys, new rules, new flags and new `severity` values.

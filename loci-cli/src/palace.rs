@@ -49,6 +49,17 @@ pub fn is_marker(file_name: &str) -> bool {
     MARKERS.contains(&file_name)
 }
 
+/// The markers that only ever sit at a workfolder's root. `CLAUDE.md` and `AGENTS.md` are left out
+/// on purpose: they are room files too, and a room may hold rooms.
+const ROOT_ONLY_MARKERS: [&str; 2] = ["WORKFOLDER.md", "PALACE.md"];
+
+/// True when `dir` holds a root-only marker: a workfolder of its own (a copied kit, its test
+/// fixtures, a friend's workfolder kept for reference). Its files belong to it, not to the one
+/// being read, so a walk below the root stops there.
+pub fn nested_workfolder(dir: &Path) -> bool {
+    ROOT_ONLY_MARKERS.iter().any(|m| dir.join(m).is_file())
+}
+
 /// True when `dir` is a directory holding at least one room file.
 pub fn is_room_dir(dir: &Path) -> bool {
     dir.is_dir() && ROOM_FILES.iter().any(|f| dir.join(f).exists())
@@ -225,7 +236,9 @@ pub fn count_md_files(dir: &Path) -> usize {
             }
             let p = entry.path();
             if p.is_dir() {
-                stack.push(p);
+                if !nested_workfolder(&p) {
+                    stack.push(p);
+                }
             } else if p.extension().and_then(|e| e.to_str()) == Some("md") {
                 count += 1;
             }
@@ -267,7 +280,9 @@ fn walk_for_slug(dir: &Path, slug_lc: &str, hits: &mut Vec<PathBuf>) {
         }
         let p = entry.path();
         if p.is_dir() {
-            walk_for_slug(&p, slug_lc, hits);
+            if !nested_workfolder(&p) {
+                walk_for_slug(&p, slug_lc, hits);
+            }
         } else if p.extension().and_then(|e| e.to_str()) == Some("md") {
             if let Some(stem) = p.file_stem().and_then(|s| s.to_str()) {
                 if stem.to_lowercase() == slug_lc {
@@ -541,6 +556,33 @@ mod tests {
         assert_eq!(p.scan_root, root.join("_palace"));
         assert_eq!(list_rooms(&p).len(), 1);
         let _ = fs::remove_dir_all(&root);
+    }
+
+    /// The file count and the slug lookup stop at a nested workfolder, as the crystal reading does;
+    /// a sub-room (a room file alone) is still part of the room.
+    #[test]
+    fn counts_and_lookups_stop_at_a_nested_workfolder() {
+        for (marker, nested) in [
+            ("WORKFOLDER.md", true),
+            ("PALACE.md", true),
+            ("CLAUDE.md", false),
+        ] {
+            let root = scratch(&format!("nested_{marker}"));
+            fs::write(root.join("WORKFOLDER.md"), "# w\n").unwrap();
+            room(&root.join("rooms"), "work-room");
+            let kit = root.join("rooms/work-room/kit");
+            fs::create_dir_all(&kit).unwrap();
+            fs::write(kit.join(marker), "# kit\n").unwrap();
+            fs::write(kit.join("note.md"), "a fixture\n").unwrap();
+            let p = validate(&root).unwrap();
+            let count = list_rooms(&p)[0].crystal_count;
+            let found = find_crystal(&p, "note", None).len();
+            let _ = fs::remove_dir_all(&root);
+            // The room holds CLAUDE.md and note.md; the kit adds its marker and note.md.
+            let (want_count, want_found) = if nested { (2, 1) } else { (4, 2) };
+            assert_eq!(count, want_count, "{marker}: count");
+            assert_eq!(found, want_found, "{marker}: lookup");
+        }
     }
 
     #[test]
