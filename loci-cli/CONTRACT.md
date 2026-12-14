@@ -365,7 +365,9 @@ What it prints, each a nudge and never an action:
   `MultiEdit`). It reads `session_id`, `cwd`, `tool_name` and `tool_input` (`file_path` and the
   proposed text: `content`, or `old_string`/`new_string`/`replace_all`, or `edits`) from a payload of
   at most 16 MB. When the write lands on a gated kind it answers "ask": the entry file (a root
-  marker, any case), `LOCAL_MAP.md` at the root, an anchor (`type: anchor` before or after), a ◆
+  marker, any case), a file named exactly `WORKFOLDER.md` or `PALACE.md` below the root (`entry`:
+  it would make its folder a workfolder of its own; `palace.md` there is a note), `LOCAL_MAP.md` at
+  the root, an anchor (`type: anchor` before or after), a ◆
   crystal added, promoted, changed or removed, a crystal raised from ◇ to ◈, or a file listed under
   `gated:` (below). Crystals are read
   with `loci crystals`' own readers (glyph lines in root markers and room files, file crystals in

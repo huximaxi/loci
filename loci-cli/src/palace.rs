@@ -51,7 +51,7 @@ pub fn is_marker(file_name: &str) -> bool {
 
 /// The markers that only ever sit at a workfolder's root. `CLAUDE.md` and `AGENTS.md` are left out
 /// on purpose: they are room files too, and a room may hold rooms.
-const ROOT_ONLY_MARKERS: [&str; 2] = ["WORKFOLDER.md", "PALACE.md"];
+pub(crate) const ROOT_ONLY_MARKERS: [&str; 2] = ["WORKFOLDER.md", "PALACE.md"];
 
 /// True when `dir` holds a file named exactly `WORKFOLDER.md` or `PALACE.md`. The names are read
 /// from the directory, not looked up, so on a case-insensitive disk a note called `palace.md` is
