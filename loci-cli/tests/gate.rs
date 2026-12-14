@@ -350,3 +350,168 @@ fn a_crafted_file_name_cannot_write_into_the_prompt() {
     assert!(log(&home).contains(r#"a\n\nloci checked"#), "{}", log(&home));
     let _ = fs::remove_dir_all(&home);
 }
+
+/// The `setup` workfolder with a `gated:` list in its entry file's frontmatter.
+fn setup_gated(name: &str, frontmatter: &str) -> (PathBuf, PathBuf) {
+    let (home, wf) = setup(name);
+    fs::write(wf.join("CLAUDE.md"), format!("---\n{frontmatter}---\n# workfolder\n\n◆ Owner: Ada\n")).unwrap();
+    fs::create_dir_all(wf.join("people/team")).unwrap();
+    fs::write(wf.join("people/ada.md"), "Ada\n").unwrap();
+    fs::write(wf.join("people/team/bo.md"), "Bo\n").unwrap();
+    (home, wf)
+}
+
+#[test]
+fn a_listed_file_is_asked_and_logged_without_content() {
+    let (home, wf) = setup_gated("listed", "gated:\n  - people/*.md\n");
+    let o = gate(&home, &wf, "claude-code", &edit(&wf.join("people/ada.md"), "Ada", CANARY));
+    assert!(asked(&o));
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(out.contains("gated:") && out.contains("people/*.md"), "{out}");
+    let l = log(&home);
+    assert!(l.contains(r#""gate":"gated""#) && l.contains(r#""gate_path":"people/ada.md""#), "{l}");
+    assert!(!l.contains(CANARY), "content reached the log");
+    // A new file is listed by its name before it exists.
+    assert!(asked(&gate(&home, &wf, "claude-code", &write("people/new.md", &wf, "x"))));
+    // `*` stays in one folder; the rest of the workfolder is not nagged.
+    assert!(!asked(&gate(&home, &wf, "claude-code", &edit(&wf.join("people/team/bo.md"), "Bo", "B"))));
+    assert!(!asked(&gate(&home, &wf, "claude-code", &edit(&wf.join("rooms/work/notes.md"), "plain", "p"))));
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn a_listed_file_is_asked_through_path_tricks() {
+    let (home, wf) = setup_gated("listed_tricks", "gated: [people/**]\n");
+    let dotted = wf.join("rooms/work/../../people/team/bo.md");
+    assert!(asked(&gate(&home, &wf, "claude-code", &edit(&dotted, "Bo", "B"))), "..");
+    let cased = wf.join("PEOPLE/Team/BO.md");
+    if cased.exists() {
+        assert!(asked(&gate(&home, &wf, "claude-code", &edit(&cased, "Bo", "B"))), "case");
+    }
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(wf.join("people/ada.md"), wf.join("rooms/work/alias.md")).unwrap();
+        let o = gate(&home, &wf, "claude-code", &edit(&wf.join("rooms/work/alias.md"), "Ada", "A"));
+        assert!(asked(&o), "a link to a listed file is the listed file");
+    }
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn a_gated_list_cannot_quiet_a_default_kind() {
+    let (home, wf) = setup_gated("no_ungate", "gated:\n  - \"!CLAUDE.md\"\n  - \"!rooms/**\"\n");
+    let o = gate(&home, &wf, "claude-code", &edit(&wf.join("CLAUDE.md"), "# workfolder", "x"));
+    assert!(asked(&o), "the entry file stays asked");
+    assert!(log(&home).contains(r#""gate":"entry""#));
+    let room = wf.join("rooms/work/CLAUDE.md");
+    assert!(asked(&gate(&home, &wf, "claude-code", &edit(&room, "◆ Rule: ask first\n", ""))), "a ◆ removed");
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn an_unreadable_pattern_asks_about_nothing_and_keeps_the_rest() {
+    let (home, wf) = setup_gated("unreadable", "gated:\n  - people/{a,b}.md\n  - /etc/**\n  - '**'\n  - people/team/*.md\n");
+    // The broken ones gate nothing: no crash, no answer.
+    assert!(!asked(&gate(&home, &wf, "claude-code", &edit(&wf.join("people/ada.md"), "Ada", "A"))));
+    assert!(!asked(&gate(&home, &wf, "claude-code", &edit(&wf.join("rooms/work/notes.md"), "plain", "p"))));
+    // The readable one still gates.
+    assert!(asked(&gate(&home, &wf, "claude-code", &edit(&wf.join("people/team/bo.md"), "Bo", "B"))));
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn a_nested_workfolder_cannot_quiet_the_list_around_it() {
+    // Both lists count, each from its own root: the inner one adds, the outer one still holds.
+    let (home, wf) = setup_gated("nested_list", "gated: [inner/**/*.md]\n");
+    fs::create_dir_all(wf.join("inner/rooms/r")).unwrap();
+    fs::write(wf.join("inner/WORKFOLDER.md"), "---\ngated: [keep.txt]\n---\n# inner\n").unwrap();
+    fs::write(wf.join("inner/rooms/r/CLAUDE.md"), "# r\n").unwrap();
+    fs::write(wf.join("inner/keep.txt"), "k\n").unwrap();
+    fs::write(wf.join("inner/free.md"), "f\n").unwrap();
+    fs::write(wf.join("inner/free.txt"), "f\n").unwrap();
+    assert!(asked(&gate(&home, &wf, "claude-code", &edit(&wf.join("inner/keep.txt"), "k", "K"))), "inner list");
+    assert!(asked(&gate(&home, &wf, "claude-code", &edit(&wf.join("inner/free.md"), "f", "F"))), "outer list");
+    assert!(!asked(&gate(&home, &wf, "claude-code", &edit(&wf.join("inner/free.txt"), "f", "F"))), "neither");
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn a_listed_file_inside_a_room_is_asked() {
+    // A room folder holds a CLAUDE.md, but it is not a workfolder: the root's list reaches it.
+    let (home, wf) = setup_gated("room_list", "gated: [rooms/**/notes.md]\n");
+    assert!(asked(&gate(&home, &wf, "claude-code", &edit(&wf.join("rooms/work/notes.md"), "plain", "p"))));
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn a_marker_written_below_the_root_is_asked() {
+    // Writing one carves out a nested workfolder, so it is an entry-file act.
+    let (home, wf) = setup("carve");
+    fs::create_dir_all(wf.join("a/r")).unwrap();
+    let o = gate(&home, &wf, "claude-code", &write("a/WORKFOLDER.md", &wf, "# a\n"));
+    assert!(asked(&o));
+    assert!(log(&home).contains(r#""gate":"entry""#));
+    assert!(asked(&gate(&home, &wf, "claude-code", &write("a/palace.md", &wf, "# a\n"))), "any case");
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn lists_too_costly_to_read_are_asked_not_waved_through() {
+    // Nested workfolders, each with a long list that matches nothing: the gate stops reading and
+    // asks, well inside a host's time limit, rather than running out the clock.
+    let (home, wf) = setup("costly");
+    let heavy: String = (0..200).map(|_| format!("  - {}q\n", "*/".repeat(124))).collect();
+    let mut d = wf.clone();
+    for _ in 0..6 {
+        d = d.join("a");
+        fs::create_dir_all(d.join("rooms/r")).unwrap();
+        fs::write(d.join("WORKFOLDER.md"), format!("---\ngated:\n{heavy}---\n# a\n")).unwrap();
+        fs::write(d.join("rooms/r/CLAUDE.md"), "# r\n").unwrap();
+    }
+    fs::write(d.join("plain.md"), "p\n").unwrap();
+    let t = std::time::Instant::now();
+    let o = gate(&home, &wf, "claude-code", &edit(&d.join("plain.md"), "p", "P"));
+    assert!(t.elapsed().as_secs() < 5, "took {:?}", t.elapsed());
+    assert!(asked(&o));
+    assert!(String::from_utf8_lossy(&o.stdout).contains("too long"));
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn a_list_too_costly_to_match_is_asked() {
+    // Few patterns, a long path: the match itself is what runs out.
+    let (home, wf) = setup("costly_match");
+    let heavy: String = (0..200).map(|_| format!("  - {}q\n", "*/".repeat(124))).collect();
+    fs::write(wf.join("CLAUDE.md"), format!("---\ngated:\n{heavy}---\n# workfolder\n")).unwrap();
+    let mut d = wf.clone();
+    for i in 0..4 {
+        d = d.join(format!("{i}{}", "x".repeat(100)));
+    }
+    fs::create_dir_all(&d).unwrap();
+    fs::write(d.join("plain.md"), "p\n").unwrap();
+    let t = std::time::Instant::now();
+    let o = gate(&home, &wf, "claude-code", &edit(&d.join("plain.md"), "p", "P"));
+    assert!(t.elapsed().as_secs() < 5, "took {:?}", t.elapsed());
+    assert!(asked(&o));
+    assert!(String::from_utf8_lossy(&o.stdout).contains("too long"));
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn a_frontmatter_past_the_cap_is_asked() {
+    let filler: String = (0..12000).map(|i| format!("k{i}: v\n")).collect();
+    let (home, wf) = setup_gated("long_fm", &format!("{filler}gated: [rooms/**]\n"));
+    let o = gate(&home, &wf, "claude-code", &edit(&wf.join("rooms/work/notes.md"), "plain", "p"));
+    assert!(asked(&o), "the list past 64 KiB is unread, so the gate asks");
+    assert!(String::from_utf8_lossy(&o.stdout).contains("too long"));
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn a_hard_link_to_a_listed_file_is_asked() {
+    let (home, wf) = setup_gated("listed_hard", "gated: [people/**]\n");
+    fs::create_dir_all(wf.join("pub")).unwrap();
+    fs::hard_link(wf.join("people/ada.md"), wf.join("pub/ada.md")).unwrap();
+    assert!(asked(&gate(&home, &wf, "claude-code", &edit(&wf.join("pub/ada.md"), "Ada", "A"))));
+    let _ = fs::remove_dir_all(&home);
+}

@@ -163,7 +163,9 @@ root entry file (`WORKFOLDER.md`, `PALACE.md`, `CLAUDE.md`, `AGENTS.md`) or room
 budget, located at the line past it; a file linked to another one is checked once. The budget is 200
 lines unless a root marker's frontmatter sets `entry_budget: N` (a whole number above 0; the first
 marker in that order to set it wins). A value that is not one is itself a `budget.entry` finding,
-located at its line, and the budget stays 200. With `--injection`, four more, each `warn` and
+located at its line, and the budget stays 200. `gated.pattern` (`warn`), a `gated:` pattern in a
+root marker's frontmatter that `loci hook gate` cannot read and so leaves out, located at its line
+(see `gate` under `loci hook` for what reads). With `--injection`, four more, each `warn` and
 each located at the line: `injection.override`, `injection.role-shift`, `injection.fake-boundary`
 and `injection.agent-address`. They read every `.md` file under the workfolder (not hidden
 directories, `node_modules`, `target`, `cron` or a nested workfolder), up to 8 MiB each, and skip a phrase that stands
@@ -363,8 +365,10 @@ What it prints, each a nudge and never an action:
   `MultiEdit`). It reads `session_id`, `cwd`, `tool_name` and `tool_input` (`file_path` and the
   proposed text: `content`, or `old_string`/`new_string`/`replace_all`, or `edits`) from a payload of
   at most 16 MB. When the write lands on a gated kind it answers "ask": the entry file (a root
-  marker, any case), `LOCAL_MAP.md` at the root, an anchor (`type: anchor` before or after), a ◆
-  crystal added, promoted, changed or removed, or a crystal raised from ◇ to ◈. Crystals are read
+  marker, any case, or a `WORKFOLDER.md` or `PALACE.md` below the root, which can make its folder
+  a workfolder of its own), `LOCAL_MAP.md` at the root, an anchor (`type: anchor` before or after), a ◆
+  crystal added, promoted, changed or removed, a crystal raised from ◇ to ◈, or a file listed under
+  `gated:` (below). Crystals are read
   with `loci crystals`' own readers (glyph lines in root markers and room files, file crystals in
   any `.md`, a leading BOM dropped, only regular files opened), so a fenced example is not a
   crystal. A ◇ gone and a ◈ come in one write count as a raise, so renaming does not hide one; a
@@ -377,13 +381,31 @@ What it prints, each a nudge and never an action:
   typographic quotes folded (`unmatched`: the host may match that loosely, so what it replaces is
   unknown; text found neither way is a miss the host refuses, and is not asked about), and when a
   `.md` or an anchor is past 8 MB (`oversize`: it cannot be read whole). Each ask appends a line with `event: "gate"`, `gate` (the
-  kind: `entry`, `local-map`, `anchor`, `confirmed`, `promotion`, `unmatched`, `oversize`) and
+  kind: `entry`, `local-map`, `anchor`, `confirmed`, `promotion`, `unmatched`, `oversize`, `gated`) and
   `gate_path` (the path inside the workfolder); never the proposed text. It only ever answers "ask", never "allow" or "deny". A tool it does not
   read, or a path outside a workfolder, gets no answer. A payload that does not parse gets no
   answer and, inside a workfolder, a line with `gate: "error"`. A payload over 16 MB is asked about
   (`oversize`) rather than let through unread when its target is in a workfolder: every
   `file_path` key in the first 16 MB is tried, then the host's `cwd`, then the folder the hook
-  runs in. Limits, by
+  runs in. `gated:` in a root marker's frontmatter, a block list (`- pattern` lines) or an inline
+  `[a, b]`, names more files to ask about; every root marker's list counts, and so does every
+  enclosing workfolder's, each read from its own root. A pattern is a path from that root with
+  `/` between folders: `*` any run of characters within one folder name, `?` one character, `**`
+  as a whole segment any number of folders (none included), a trailing `/` everything under the
+  folder; names compare without case, in NFC. A pattern with `!`, an absolute path, a `.` or `..`
+  folder, `[`, `]`, `{`, `}`, a `\`, an empty folder name, `**` joined to other characters, `**`
+  alone, more than 512 characters or past the first 256 in a workfolder is left out, and so is an
+  entry the reader cannot take as a pattern: a value with a `,` outside brackets, an item without
+  a space after its `-`, an indented `gated:`, a quote or a `[` never closed, text after one (each
+  a `gated.pattern` finding in `loci check`). A `#` after whitespace, outside quotes, starts a
+  comment. Only the first 64 KiB of each marker is read; a frontmatter that runs past it is
+  asked about. The list only adds an ask: the default kinds are judged first and cannot be
+  quieted. Reading the lists has a fixed budget per call (patterns, bytes, and the work of
+  matching); a call that runs past it is asked about (`gated`), never let through unread. A file
+  with a second hard link is asked about when any list around it names files, since its other
+  name may be a listed one; a hard link made from outside every listing workfolder is not seen.
+  A `,` or a `: ` in a pattern is refused (`?` matches one in a name), so a list or a map written
+  where a path goes is a finding, not a pattern that matches nothing. Limits, by
   design: shell commands are not gated (an `rm` or `mv` through Bash does not pass here); a folder
   that is not yet a workfolder (a marker but no room) is not gated; each call is judged alone, so
   a raise split over two calls (a ◇ deleted, later a ◈ added under a new name) is not seen as

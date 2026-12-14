@@ -14,6 +14,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   prompt. It only ever adds "ask", never "allow"; it reads the proposed text in memory and logs
   only the kind and the path. Links, `..` and nested workfolders are resolved before it judges.
   It covers the file tools, not the shell.
+- `gated:` in a root marker's frontmatter: files of your own for `loci hook gate` to ask about
+  (`people/*.md`, `contracts/**`), paths from the workfolder root with `*`, `?` and `**`. It only
+  adds: there is no negation, and the default kinds cannot be quieted. Every enclosing
+  workfolder's list counts, so a nested workfolder cannot quiet the one around it. Lists too long
+  to read within the gate's budget are asked about rather than read as empty, so they cannot run
+  the hook past the host's time limit.
+- `loci hook gate` also asks before a `WORKFOLDER.md` or `PALACE.md` is written below the root:
+  that file can make its folder a workfolder of its own.
+- `gated.pattern` (`warn`) in `loci check`: a `gated:` pattern the gate cannot read, so it asks
+  about nothing, including shapes that look like a list but are not one (`a, b` without
+  brackets, `-a` without a space, an indented key, an unclosed quote).
 
 ### Fixed
 - A workfolder kept inside another one is its own. A folder below the root holding a file named

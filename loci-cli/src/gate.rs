@@ -9,7 +9,8 @@
 //! - the local map (`LOCAL_MAP.md` at the root);
 //! - an anchor (`type: anchor` frontmatter, before or after the write);
 //! - a ◆ crystal added, promoted, changed or removed;
-//! - a crystal raised from ◇ to ◈.
+//! - a crystal raised from ◇ to ◈;
+//! - a file the workfolder lists under `gated:` in a root marker's frontmatter (see `gated`).
 //!
 //! It only ever adds "ask". It never answers "allow", so it cannot loosen the host's own
 //! decision, and anything it cannot judge (a payload it cannot parse, a tool it does not know)
@@ -19,7 +20,7 @@
 //! Each "ask" appends one line to the lifecycle log: the kind and the path inside the
 //! workfolder. Never the content, which is read in memory only.
 
-use crate::{check, format2, hook, palace, tokens, Error, Outcome};
+use crate::{check, format2, gated, hook, palace, tokens, Error, Outcome};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::io::{IsTerminal, Read};
@@ -200,6 +201,7 @@ fn judge(act: &Act, cwd: Option<&Path>, root_override: Option<&Path>) -> Option<
     // A file with a second name may be a room file under it: read its glyph lines too.
     let linked = link_count(&written) > 1;
     let after = after.strip_prefix('\u{feff}').unwrap_or(&after).to_string();
+    let mut budget = gated::Budget::for_gate();
     for t in &targets {
         let Some(root) = workfolder_of(t, root_override) else {
             continue;
@@ -228,12 +230,59 @@ fn judge(act: &Act, cwd: Option<&Path>, root_override: Option<&Path>) -> Option<
             })
         } else {
             classify(rel, before.as_deref(), &after, linked)
+                .or_else(|| listed(t, &root, root_override, &shown, linked, &mut budget))
         };
         if let Some(ask) = ask {
             return Some((root, shown, ask));
         }
     }
     None
+}
+
+/// A file a workfolder names under `gated:` in a root marker. Every enclosing workfolder's list
+/// counts, each read from its own root: a list only ever adds an ask, so a nested workfolder
+/// cannot quiet the one around it. A pattern it cannot read is left out (and `loci check`
+/// reports it as `gated.pattern`). Lists too costly to read within `budget` are asked about,
+/// and so is a file with a second name (`linked`) where any list names files: the other name
+/// may be a listed one.
+fn listed(t: &Path, root: &Path, root_override: Option<&Path>, shown: &str, linked: bool, budget: &mut gated::Budget) -> Option<Ask> {
+    let mut d = root.to_path_buf();
+    let mut any = false;
+    loop {
+        if let Ok(rel) = t.strip_prefix(&d) {
+            if palace::validate(&d).is_some() {
+                let found = gated::read_within(&d, budget).and_then(|(patterns, _)| {
+                    any |= !patterns.is_empty();
+                    gated::matching(&patterns, rel, budget).map(|m| m.map(|p| p.raw.clone()))
+                });
+                match found {
+                    Ok(Some(raw)) => {
+                        // Shown from the workfolder whose list names it.
+                        let from = format2::rel(&d, t);
+                        return Some(Ask {
+                            kind: "gated",
+                            why: format!("this edits a file a workfolder lists under `gated:` ({from}, by `{raw}`)"),
+                        });
+                    }
+                    Ok(None) => {}
+                    Err(gated::Spent) => {
+                        return Some(Ask {
+                            kind: "gated",
+                            why: format!("the `gated:` lists around this file are too long for the gate to read ({shown})"),
+                        })
+                    }
+                }
+            }
+        }
+        // With a root given, that workfolder's list is the only one read.
+        if root_override.is_some() || !d.pop() {
+            break;
+        }
+    }
+    (linked && any).then(|| Ask {
+        kind: "gated",
+        why: format!("this file has a second name, which may be one the workfolder lists under `gated:` ({shown})"),
+    })
 }
 
 fn link_count(p: &Path) -> u64 {
@@ -292,6 +341,12 @@ pub(crate) fn classify(rel: &Path, before: Option<&str>, after: &str, linked: bo
         return Some(Ask {
             kind: "entry",
             why: format!("this edits the workfolder's entry file ({shown})"),
+        });
+    }
+    if !at_root && palace::ROOT_ONLY_MARKERS.iter().any(|m| m.eq_ignore_ascii_case(&name)) {
+        return Some(Ask {
+            kind: "entry",
+            why: format!("this writes a workfolder marker inside the workfolder, which can make that folder its own ({shown})"),
         });
     }
     if at_root && name.eq_ignore_ascii_case("LOCAL_MAP.md") {

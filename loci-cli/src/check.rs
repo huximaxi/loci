@@ -163,6 +163,12 @@ pub const RULES: &[Rule] = &[
         summary: "a root entry file or room file longer than its budget (200 lines, or the workfolder's entry_budget), the size of a file an agent reads every session",
         check: budget_entry,
     },
+    Rule {
+        id: "gated.pattern",
+        severity: Severity::Warn,
+        summary: "a `gated:` pattern in a root marker's frontmatter that `loci hook gate` cannot read, so it asks about nothing",
+        check: gated_pattern,
+    },
 ];
 
 /// The default line budget for an entry file: a root marker or a room file. Every session loads
@@ -228,6 +234,28 @@ fn workfolder_budget(root: &std::path::Path) -> Result<Option<usize>, (PathBuf, 
         }
     }
     Ok(None)
+}
+
+/// A `gated:` pattern the gate leaves out. Silent in the gate (it only ever adds an ask), so it
+/// is said here.
+fn gated_pattern(ctx: &Ctx) -> Vec<Hit> {
+    let root = ctx.palace.root.as_path();
+    let (_, problems) = crate::gated::read(root);
+    problems
+        .into_iter()
+        .map(|p| Hit {
+            message: format!(
+                "The gate cannot read the `gated:` pattern `{}` ({}), so it asks about nothing. \
+                 Write a path from the workfolder root with `*`, `?` or `**`, such as \
+                 `people/*.md` or `contracts/**`.",
+                p.value, p.why
+            ),
+            locations: vec![Location {
+                path: format2::rel(root, &p.path),
+                line: p.line,
+            }],
+        })
+        .collect()
 }
 
 fn budget_entry(ctx: &Ctx) -> Vec<Hit> {
