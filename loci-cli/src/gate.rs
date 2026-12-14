@@ -343,6 +343,15 @@ pub(crate) fn classify(rel: &Path, before: Option<&str>, after: &str, linked: bo
             why: format!("this edits the workfolder's entry file ({shown})"),
         });
     }
+    // Below the root, a file named exactly `WORKFOLDER.md` or `PALACE.md` makes its folder a
+    // workfolder of its own (`palace::holds_root_only_marker` reads exact names), so writing one
+    // carves a folder out of this one. Exact bytes only: a note called `Palace.md` stays a note.
+    if !at_root && palace::ROOT_ONLY_MARKERS.contains(&name.as_str()) {
+        return Some(Ask {
+            kind: "entry",
+            why: format!("this writes a workfolder marker below the root, which makes its folder a workfolder of its own ({shown})"),
+        });
+    }
     if at_root && name.eq_ignore_ascii_case("LOCAL_MAP.md") {
         return Some(Ask {
             kind: "local-map",
@@ -636,6 +645,16 @@ mod tests {
         assert_eq!(kind("AGENTS.md", None, "y"), Some("entry"));
         // A room's CLAUDE.md is not the entry file; only its crystals are judged.
         assert_eq!(kind("rooms/work/CLAUDE.md", Some("x"), "y"), None);
+    }
+
+    #[test]
+    fn a_root_only_marker_below_the_root_is_asked_by_exact_name() {
+        assert_eq!(kind("a/WORKFOLDER.md", None, "# a\n"), Some("entry"));
+        assert_eq!(kind("rooms/work/PALACE.md", Some("x"), "y"), Some("entry"));
+        assert_eq!(kind("rooms/work/palace.md", None, "y"), None);
+        assert_eq!(kind("rooms/work/Workfolder.md", None, "y"), None);
+        // CLAUDE.md and AGENTS.md are room files too: below the root only their crystals count.
+        assert_eq!(kind("rooms/work/AGENTS.md", None, "y"), None);
     }
 
     #[test]

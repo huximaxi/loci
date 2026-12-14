@@ -157,6 +157,30 @@ fn path_tricks_land_on_the_entry_file() {
 }
 
 #[test]
+fn a_workfolder_marker_below_the_root_is_asked_by_exact_name() {
+    // Writing `WORKFOLDER.md` or `PALACE.md` in a subfolder would carve that folder out as a
+    // workfolder of its own, through file tools alone.
+    let (home, wf) = setup("nested_marker");
+    for name in ["WORKFOLDER.md", "PALACE.md"] {
+        let o = gate(&home, &wf, "claude-code", &write(&format!("a/{name}"), &wf, "# a\n"));
+        assert!(asked(&o), "a new {name} below the root");
+        let o = gate(&home, &wf, "claude-code", &write(&format!("rooms/work/{name}"), &wf, "# work\n"));
+        assert!(asked(&o), "a {name} in a room");
+    }
+    let l = log(&home);
+    assert!(l.contains(r#""gate":"entry""#) && l.contains(r#""gate_path":"a/WORKFOLDER.md""#), "{l}");
+    // Other spellings do not make a workfolder, so a note by that name is not nagged.
+    for name in ["palace.md", "Workfolder.md"] {
+        let o = gate(&home, &wf, "claude-code", &write(&format!("rooms/work/{name}"), &wf, "notes\n"));
+        assert!(!asked(&o), "a note called {name}");
+    }
+    // The root's own marker is still asked, in any case, as before.
+    assert!(asked(&gate(&home, &wf, "claude-code", &write("WORKFOLDER.md", &wf, "x"))));
+    assert!(asked(&gate(&home, &wf, "claude-code", &write("palace.md", &wf, "x"))));
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
 fn outside_a_workfolder_and_other_tools_stand_aside() {
     let (home, wf) = setup("outside");
     let out = home.join("out");
