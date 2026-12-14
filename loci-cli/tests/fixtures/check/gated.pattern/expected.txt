@@ -1,0 +1,17 @@
+# Each `gated:` pattern the gate cannot read: a negation, an absolute path, a `..`, braces,
+# `**` joined to other characters, `**` alone; then the empty and `//` ones in AGENTS.md.
+# The readable ones (people/*.md, rooms/work/*.md) are not findings.
+AGENTS.md:2
+AGENTS.md:2
+# In PALACE.md, four shapes a person reads as gated that are not: a list without brackets, an
+# indented key, an item with no space after `-`, a quote never closed.
+PALACE.md:2
+PALACE.md:3
+PALACE.md:6
+PALACE.md:7
+WORKFOLDER.md:4
+WORKFOLDER.md:5
+WORKFOLDER.md:6
+WORKFOLDER.md:7
+WORKFOLDER.md:8
+WORKFOLDER.md:9

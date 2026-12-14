@@ -90,7 +90,20 @@ text) and only ever nudges:
 - **Before a file tool writes (`gate`):** if the write would change your entry
   file, the local map, an anchor or a ◆ crystal, or raise a crystal's tier, the
   host asks you first. It only ever asks; it never lets anything through that
-  your host would not, and it covers the file tools, not the shell.
+  your host would not, and it covers the file tools, not the shell. To add
+  files of your own, list them in your entry file's frontmatter, paths from
+  the workfolder root (`*` within a folder, `**` across folders):
+
+  ```yaml
+  ---
+  gated:
+    - people/*.md
+    - contracts/**
+  ---
+  ```
+
+  The list only adds: it cannot quiet one of the kinds above. `loci check`
+  warns about a pattern the gate cannot read (`gated.pattern`).
 
 It never writes the workfolder, never runs a close and never retires anything.
 Outside a workfolder it stays silent. For Claude Code, add this under `"hooks"`

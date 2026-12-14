@@ -18,6 +18,7 @@ use std::process::ExitCode;
 
 mod check;
 mod format2;
+mod gated;
 mod gate;
 mod hook;
 mod palace;
