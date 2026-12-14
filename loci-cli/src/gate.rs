@@ -349,7 +349,10 @@ pub(crate) fn classify(rel: &Path, before: Option<&str>, after: &str, linked: bo
     if !at_root && palace::ROOT_ONLY_MARKERS.contains(&name.as_str()) {
         return Some(Ask {
             kind: "entry",
-            why: format!("this writes a workfolder marker below the root, which makes its folder a workfolder of its own ({shown})"),
+            why: format!(
+                "this writes a workfolder marker below the root, which makes its folder a \
+                 workfolder of its own ({shown})"
+            ),
         });
     }
     if at_root && name.eq_ignore_ascii_case("LOCAL_MAP.md") {
