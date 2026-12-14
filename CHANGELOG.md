@@ -7,6 +7,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- `loci hook gate` (experimental): a governance gate for an agent host's opt-in PreToolUse hook.
+  Before a file tool writes, it answers "ask" when the write would change the entry file, the local
+  map, an anchor or a ◆ crystal, or raise a crystal's tier, so you approve it in the host's own
+  prompt. It only ever adds "ask", never "allow"; it reads the proposed text in memory and logs
+  only the kind and the path. Links, `..` and nested workfolders are resolved before it judges.
+  It covers the file tools, not the shell.
+
 ## [v2.3.0] - 2026-12-13
 
 Session hooks that nudge, and a writer for the egress receipt. The methodology anchor is unchanged

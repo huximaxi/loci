@@ -11,6 +11,7 @@
 //!   synthesis pass is due: five or more substantial sessions ended here since the newest
 //!   synthesis file. Said once per synthesis, then weekly; the pass itself proposes, never applies.
 //! - compact: what the session learned is about to survive only as a summary.
+//! - gate: before a file tool writes, ask when the write lands on a gated kind (see `gate.rs`).
 //!
 //! It only stages. It never writes the workfolder, never runs a close, never retires or
 //! composts anything: those stay the person's call. It never reads a transcript; it records
@@ -34,6 +35,8 @@ pub enum Event {
     Compact,
     /// A session ended.
     End,
+    /// A file tool is about to write (PreToolUse): ask before a gated kind changes.
+    Gate,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
@@ -62,7 +65,7 @@ struct HostInput {
 }
 
 #[derive(Serialize, Deserialize, Clone)]
-struct Line {
+pub(crate) struct Line {
     ts: String,
     epoch: u64,
     event: Event,
@@ -84,6 +87,37 @@ struct Line {
     /// (`<session>@<end epoch>`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     unclosed_spoken: Option<String>,
+    /// On `gate`: the gated kind it asked about, or `error` for a payload it could not read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    gate: Option<String>,
+    /// On `gate`: the path inside the workfolder. Never the content.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    gate_path: Option<String>,
+}
+
+/// The log line for one gate firing.
+pub(crate) fn gate_line(
+    epoch: u64,
+    session: Option<String>,
+    workfolder: String,
+    kind: &str,
+    rel: Option<String>,
+) -> Line {
+    Line {
+        ts: tokens::epoch_to_iso(epoch),
+        epoch,
+        event: Event::Gate,
+        session,
+        workfolder,
+        detail: None,
+        transcript_bytes: None,
+        review: None,
+        review_spoken: false,
+        synthesis_spoken: None,
+        unclosed_spoken: None,
+        gate: Some(kind.to_string()),
+        gate_path: rel,
+    }
 }
 
 /// A session whose transcript is under this size gets no close nudge: a one-question
@@ -103,6 +137,9 @@ const REVIEW_REPEAT_DAYS: u64 = 7;
 const DEFAULT_SYNTHESIS_EVERY: usize = 5;
 
 pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
+    if args.event == Event::Gate {
+        return crate::gate::run(args);
+    }
     // Outside a workfolder this is someone else's session: say nothing, record nothing.
     let Ok(Some(wf)) = palace::detect(args.workfolder.clone()) else {
         drain_stdin();
@@ -133,6 +170,8 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
         review_spoken: false,
         synthesis_spoken: None,
         unclosed_spoken: None,
+        gate: None,
+        gate_path: None,
     };
 
     // Read before appending, so this session's own line is not among the others.
@@ -171,7 +210,7 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
     let nudge = match args.event {
         Event::Start => join(join(session_msg, review_msg), synthesis_msg),
         Event::Compact => Some(compact_nudge(line.detail.as_deref())),
-        Event::End => None,
+        Event::End | Event::Gate => None,
     };
     if let Some(msg) = nudge {
         emit(args.host, args.event, &msg);
@@ -448,7 +487,7 @@ fn min_bytes() -> u64 {
 }
 
 /// Host session ids: letters, digits, `-` and `_`.
-fn valid_session(s: &str) -> bool {
+pub(crate) fn valid_session(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 64
         && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
@@ -480,7 +519,7 @@ fn drain_stdin() {
     }
 }
 
-fn default_log_path() -> Result<PathBuf, Error> {
+pub(crate) fn default_log_path() -> Result<PathBuf, Error> {
     let home = dirs::home_dir().ok_or_else(|| Error::io("could not resolve home dir".to_string()))?;
     Ok(home.join(".loci").join("sessions").join("lifecycle.jsonl"))
 }
@@ -517,7 +556,7 @@ fn read_log(path: &Path) -> Vec<Line> {
 
 /// Append one line, the file created owner-only in an owner-only folder. Never follows a
 /// link at `path`: this runs with the user's authority outside any sandbox.
-fn append(path: &Path, line: &Line) -> Result<(), Error> {
+pub(crate) fn append(path: &Path, line: &Line) -> Result<(), Error> {
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty() && !d.is_dir()) {
         let mut b = std::fs::DirBuilder::new();
         b.recursive(true);
@@ -564,6 +603,8 @@ mod tests {
             review_spoken: false,
             synthesis_spoken: None,
             unclosed_spoken: None,
+            gate: None,
+            gate_path: None,
         }
     }
 

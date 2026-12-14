@@ -584,7 +584,7 @@ fn latest_dated_handover(ctx: &Ctx, files: &[(PathBuf, String)]) -> Option<(Stri
 /// Where an anchor's body starts (a 0-based line index), or `None` when the file is not an anchor.
 /// An anchor opens with frontmatter (`---` on the first line, closed by `---`) holding
 /// `type: anchor`, key and value in any case.
-fn anchor_body(text: &str) -> Option<usize> {
+pub(crate) fn anchor_body(text: &str) -> Option<usize> {
     let mut lines = text.lines();
     if lines.next()?.trim_end() != "---" {
         return None;

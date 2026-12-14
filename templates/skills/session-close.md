@@ -87,6 +87,10 @@ text) and only ever nudges:
   pass is due (`synthesis-automation.md`).
 - **Before compaction:** what the session learned is about to survive only as
   a summary.
+- **Before a file tool writes (`gate`):** if the write would change your entry
+  file, the local map, an anchor or a ◆ crystal, or raise a crystal's tier, the
+  host asks you first. It only ever asks; it never lets anything through that
+  your host would not, and it covers the file tools, not the shell.
 
 It never writes the workfolder, never runs a close and never retires anything.
 Outside a workfolder it stays silent. For Claude Code, add this under `"hooks"`
@@ -95,11 +99,12 @@ in `~/.claude/settings.json` yourself; nothing installs it for you:
 ```json
 "SessionStart": [{"hooks": [{"type": "command", "command": "loci hook start --host claude-code"}]}],
 "PreCompact":   [{"hooks": [{"type": "command", "command": "loci hook compact --host claude-code"}]}],
-"SessionEnd":   [{"hooks": [{"type": "command", "command": "loci hook end"}]}]
+"SessionEnd":   [{"hooks": [{"type": "command", "command": "loci hook end"}]}],
+"PreToolUse":   [{"matcher": "Write|Edit|MultiEdit", "hooks": [{"type": "command", "command": "loci hook gate --host claude-code"}]}]
 ```
 
 Run `echo '{}' | loci hook start` once from inside your workfolder to check it
-works. To stop it, delete the three entries.
+works. Leave out any line you do not want. To stop it, delete the entries.
 
 ---
 
