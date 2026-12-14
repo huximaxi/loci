@@ -79,7 +79,9 @@ text) and only ever nudges:
 - **At start:** another session is still open on this workfolder (two writers
   on one folder; decide who owns which files), or the last session here ended
   with no handover written during it (the hard-interrupt case above: close
-  it first), or what `loci check` finds due for review: crystals past
+  it first), or the latest handover records no decisions (its decisions
+  section is missing or still the placeholder; write `None.` when there
+  were none), or what `loci check` finds due for review: crystals past
   `valid_until`, stale anchors, name clashes, entry files over budget. That
   line speaks when the list changes, or weekly while it stands. What gets
   promoted, extended or composted is still your call. And, after five

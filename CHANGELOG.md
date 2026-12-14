@@ -22,6 +22,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   the hook past the host's time limit.
 - `loci hook gate` asks before a file tool writes a file named exactly `WORKFOLDER.md` or
   `PALACE.md` below a workfolder's root, since that file makes its folder a workfolder of its own.
+- `loci hook start` names a latest handover that records no decisions: its decisions section
+  is missing or still the template's placeholder. `None.` counts as recorded, so a quiet session
+  is not nagged. Said once per handover, then weekly, and not while the unclosed line applies.
 - `gated.pattern` (`warn`) in `loci check`: a `gated:` pattern the gate cannot read, so it asks
   about nothing, including shapes that look like a list but are not one (`a, b` without
   brackets, `-a` without a space, an indented key, an unclosed quote).
