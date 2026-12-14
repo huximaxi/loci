@@ -120,6 +120,18 @@ wall. Monitor earns its place in between.
 
 ---
 
+## A host that asks for you
+
+The check above is a rule the agent keeps. For the acts on the list that touch
+files (the entry file, the local map, an anchor, a ◆ crystal, a raised tier),
+an agent host can also make it a mechanism: `loci hook gate` runs before the
+host's file tools write and has the host ask you first. It decides only whether
+to ask, not whether the act is right; that is still this skill's cold reader.
+It covers the file tools, not the shell. The line to add is in
+`templates/skills/session-close.md`.
+
+---
+
 ## See also
 
 - `templates/CLAUDE-master.md` §4 *Verify before done*: the done-test is

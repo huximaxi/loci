@@ -342,8 +342,41 @@ What it prints, each a nudge and never an action:
   `synthesis_spoken` (the synthesis file's mtime, `0` with none).
 - `compact`: the session will survive only as a summary; `auto` is named when the host says so.
 - `end`: nothing.
+- `gate`: called before a file tool writes (Claude Code: PreToolUse on `Write`, `Edit`,
+  `MultiEdit`). It reads `session_id`, `cwd`, `tool_name` and `tool_input` (`file_path` and the
+  proposed text: `content`, or `old_string`/`new_string`/`replace_all`, or `edits`) from a payload of
+  at most 16 MB. When the write lands on a gated kind it answers "ask": the entry file (a root
+  marker, any case), `LOCAL_MAP.md` at the root, an anchor (`type: anchor` before or after), a ◆
+  crystal added, promoted, changed or removed, or a crystal raised from ◇ to ◈. Crystals are read
+  with `loci crystals`' own readers (glyph lines in root markers and room files, file crystals in
+  any `.md`, a leading BOM dropped, only regular files opened), so a fenced example is not a
+  crystal. A ◇ gone and a ◈ come in one write count as a raise, so renaming does not hide one; a
+  new ◈ beside untouched crystals is not gated. A `.md` with a second hard link is read as a room
+  file too, so its glyph lines are judged under either name. The target is judged as written (with `.` and `..`
+  resolved by name, a leading `~` read as the home folder) and with every link resolved, and the
+  nearest workfolder holding it is the one that counts, so a symbolic or hard link to the entry
+  file, or a nested workfolder's entry file, is asked about. It also asks when an edit's text is
+  not found byte for byte in a `.md` or an anchor but would be found with line endings and
+  typographic quotes folded (`unmatched`: the host may match that loosely, so what it replaces is
+  unknown; text found neither way is a miss the host refuses, and is not asked about), and when a
+  `.md` or an anchor is past 8 MB (`oversize`: it cannot be read whole). Each ask appends a line with `event: "gate"`, `gate` (the
+  kind: `entry`, `local-map`, `anchor`, `confirmed`, `promotion`, `unmatched`, `oversize`) and
+  `gate_path` (the path inside the workfolder); never the proposed text. It only ever answers "ask", never "allow" or "deny". A tool it does not
+  read, or a path outside a workfolder, gets no answer. A payload that does not parse gets no
+  answer and, inside a workfolder, a line with `gate: "error"`. A payload over 16 MB is asked about
+  (`oversize`) rather than let through unread when its target is in a workfolder: every
+  `file_path` key in the first 16 MB is tried, then the host's `cwd`, then the folder the hook
+  runs in. Limits, by
+  design: shell commands are not gated (an `rm` or `mv` through Bash does not pass here); a folder
+  that is not yet a workfolder (a marker but no room) is not gated; each call is judged alone, so
+  a raise split over two calls (a ◇ deleted, later a ◈ added under a new name) is not seen as
+  one; and an oversize payload whose
+  path lies past its first 16 MB, from a session whose folder is outside the workfolder, gets no
+  answer.
 With `--host claude-code` a nudge is printed as `{"systemMessage": ...}`, and on `start` also as
-`hookSpecificOutput.additionalContext`, so the agent sees it too. `--json` does not change the output.
+`hookSpecificOutput.additionalContext`, so the agent sees it too. On `gate` the answer is
+`hookSpecificOutput` with `permissionDecision: "ask"` and the reason; with `--host text` it is one
+line starting `ask: `. `--json` does not change the output.
 Outside a workfolder it reads stdin, records nothing, prints nothing and exits 0. Any failure exits 1,
 never 2 (a host may read 2 as "block") and never 3 once the arguments parse. A usage error (an
 unknown event) is still 3 and is caught before stdin is read.

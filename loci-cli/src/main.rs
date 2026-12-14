@@ -18,6 +18,7 @@ use std::process::ExitCode;
 
 mod check;
 mod format2;
+mod gate;
 mod hook;
 mod palace;
 mod reads;
@@ -177,14 +178,16 @@ enum Cmd {
         #[command(subcommand)]
         cmd: WalCmd,
     },
-    /// Session nudges for an agent host's hooks (experimental): open elsewhere, unclosed, compacting.
+    /// Session nudges for an agent host's hooks (experimental): open elsewhere, unclosed, compacting, gate.
     ///
     /// The host calls it on session start, before compaction and at session end, with its hook
     /// payload on stdin. It appends one line to ~/.loci/sessions/lifecycle.jsonl (session id,
     /// workfolder, event, the host's reason word, transcript size; never transcript text). On
     /// start it says when another session is still open on this workfolder, or when the last
     /// one ended with no handover written during it; before compaction it says the session will survive
-    /// only as a summary. It never writes the workfolder and never closes or retires anything.
+    /// only as a summary. `gate`, before a file tool writes, answers "ask" when the write would
+    /// change the entry file, the local map, an anchor or a ◆ crystal, or raise a tier; it never
+    /// answers "allow". It never writes the workfolder and never closes or retires anything.
     /// Outside a workfolder it is silent; a failure exits 1, never 2.
     Hook {
         /// Which moment of the session this is.
