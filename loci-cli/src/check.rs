@@ -1612,6 +1612,37 @@ mod tests {
         fs::write(root.join("rooms/work/CLAUDE.md"), body).unwrap();
     }
 
+    /// A workfolder kept inside another one (a copied kit and its test fixtures) is its own: none
+    /// of its crystals or side files reach the outer check. A room file alone is not a boundary,
+    /// since a room may hold rooms.
+    #[test]
+    fn check_stops_at_a_nested_workfolder() {
+        let due = "---\ntype: crystal\ntier: \"◈\"\nvalid_until: 2026-11-20\n---\n# Trial\nThe trial covers the pilot.\n";
+        let findings = |tag: &str, marker: Option<&str>| {
+            let root = scratch(&format!("nested_{tag}"));
+            workfolder(&root, "# work\n");
+            let inner = root.join("rooms/work/kit");
+            fs::create_dir_all(inner.join("garden")).unwrap();
+            fs::create_dir_all(inner.join("rooms/a")).unwrap();
+            fs::write(inner.join("rooms/a/CLAUDE.md"), "# a\n").unwrap();
+            if let Some(m) = marker {
+                fs::write(inner.join(m), "# inner\n").unwrap();
+            }
+            fs::write(inner.join("garden/first.md"), due).unwrap();
+            let p = crate::palace::validate(&root).unwrap();
+            let f = review_findings(&p, "2026-12-14").unwrap();
+            let _ = fs::remove_dir_all(&root);
+            f.into_iter().map(|f| f.rule).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            findings("workfolder", Some("WORKFOLDER.md")),
+            Vec::<&str>::new()
+        );
+        assert_eq!(findings("palace", Some("PALACE.md")), Vec::<&str>::new());
+        assert_eq!(findings("room", Some("CLAUDE.md")), vec!["valid_until.due"]);
+        assert_eq!(findings("none", None), vec!["valid_until.due"]);
+    }
+
     /// budget.entry: a room file linked from the root marker is one file, so one finding.
     #[cfg(unix)]
     #[test]
