@@ -620,7 +620,7 @@ struct RoomOut {
 fn status_out(p: &palace::Palace) -> StatusOut {
     let rooms = palace::list_rooms(p);
     let reading = format2::read_palace(p);
-    let files_total = palace::count_md_files(&p.scan_root);
+    let files_total = palace::count_md_files(p, &p.scan_root);
     StatusOut {
         palace: p.root.display().to_string(),
         layout: layout_name(p),
@@ -841,7 +841,7 @@ fn cmd_crystals(
 
     let mut per_room: Vec<RoomListOut> = Vec::new();
     for r in &rooms {
-        let mut slugs = collect_slugs(&r.path);
+        let mut slugs = collect_slugs(&p, &r.path);
         slugs.sort();
         per_room.push(RoomListOut {
             room: r.name.clone(),
@@ -892,7 +892,7 @@ fn cmd_crystals(
     Ok(())
 }
 
-fn collect_slugs(dir: &std::path::Path) -> Vec<String> {
+fn collect_slugs(pal: &palace::Palace, dir: &std::path::Path) -> Vec<String> {
     let mut slugs = Vec::new();
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {
@@ -906,7 +906,9 @@ fn collect_slugs(dir: &std::path::Path) -> Vec<String> {
             }
             let p = entry.path();
             if p.is_dir() {
-                stack.push(p);
+                if !palace::nested_workfolder(&p, pal) {
+                    stack.push(p);
+                }
             } else if p.extension().and_then(|e| e.to_str()) == Some("md") {
                 if let Some(stem) = p.file_stem().and_then(|s| s.to_str()) {
                     slugs.push(stem.to_string());

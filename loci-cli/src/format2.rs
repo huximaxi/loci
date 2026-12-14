@@ -481,13 +481,14 @@ pub(crate) fn read_capped(path: &Path, cap: u64) -> Option<(String, bool)> {
     ))
 }
 
-/// Regular `.md` files under `dir`. Symlinks to files and directories are followed, as room
+/// Regular `.md` files under `dir`, stopping at a nested workfolder of `pal`
+/// ([`palace::nested_workfolder`]). Symlinks to files and directories are followed, as room
 /// discovery and the file count do; a directory already seen (by its real path) is not entered
 /// again, so a link back up the tree is read once; a file reached by two paths counts once. FIFOs, sockets and devices are never opened.
-pub(crate) fn md_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+pub(crate) fn md_files(pal: &palace::Palace, dir: &Path, out: &mut Vec<std::path::PathBuf>) {
     let mut seen = std::collections::HashSet::new();
     let mut found = Vec::new();
-    md_walk(dir, &mut found, &mut seen);
+    md_walk(pal, dir, &mut found, &mut seen);
     // A file reached by two paths (a link and its target) is one file: keep the first by name.
     found.sort();
     let mut real = std::collections::HashSet::new();
@@ -499,6 +500,7 @@ pub(crate) fn md_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
 }
 
 fn md_walk(
+    pal: &palace::Palace,
     dir: &Path,
     out: &mut Vec<std::path::PathBuf>,
     seen: &mut std::collections::HashSet<std::path::PathBuf>,
@@ -517,8 +519,8 @@ fn md_walk(
         // `metadata` follows a symlink; a dangling link has none and is skipped.
         let Ok(meta) = fs::metadata(&p) else { continue };
         if meta.is_dir() {
-            if !skipped(&name) {
-                md_walk(&p, out, seen);
+            if !skipped(&name) && !palace::nested_workfolder(&p, pal) {
+                md_walk(pal, &p, out, seen);
             }
         } else if meta.is_file() && p.extension().and_then(|x| x.to_str()) == Some("md") {
             out.push(p);
@@ -614,10 +616,11 @@ pub fn read_palace(p: &palace::Palace) -> Reading {
     }
 
     let mut files = Vec::new();
-    md_files(&p.scan_root, &mut files);
+    md_files(p, &p.scan_root, &mut files);
     let garden = root.join("garden");
-    if !garden.starts_with(&p.scan_root) {
-        md_files(&garden, &mut files);
+    // A `garden/` that is a workfolder of its own is skipped here as every other walk skips it.
+    if !garden.starts_with(&p.scan_root) && !palace::nested_workfolder(&garden, p) {
+        md_files(p, &garden, &mut files);
     }
     files.sort();
     files.dedup();
@@ -1239,7 +1242,7 @@ mod tests {
             let root = materialise(name, "status");
             let p = palace::validate(&root).unwrap();
             let out = crate::status_out(&p);
-            let files = palace::count_md_files(&p.scan_root);
+            let files = palace::count_md_files(&p, &p.scan_root);
             let _ = fs::remove_dir_all(&root);
             assert_eq!(out.tiered, want, "{name}: tiered");
             assert_eq!(out.legacy_lines_not_counted, notes, "{name}: legacy lines");

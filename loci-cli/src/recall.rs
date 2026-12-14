@@ -444,7 +444,9 @@ fn build_corpus(root: &Root, qtokens: &[String]) -> Corpus {
                 continue;
             }
             if meta.is_dir() {
-                if skipped_dir(&name) {
+                if skipped_dir(&name)
+                    || root.palace.as_ref().is_some_and(|p| palace::nested_workfolder(&path, p))
+                {
                     coverage.skipped_dirs += 1;
                 } else {
                     subdirs.push(path);

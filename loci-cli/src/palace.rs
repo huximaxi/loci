@@ -49,6 +49,63 @@ pub fn is_marker(file_name: &str) -> bool {
     MARKERS.contains(&file_name)
 }
 
+/// The markers that only ever sit at a workfolder's root. `CLAUDE.md` and `AGENTS.md` are left out
+/// on purpose: they are room files too, and a room may hold rooms.
+const ROOT_ONLY_MARKERS: [&str; 2] = ["WORKFOLDER.md", "PALACE.md"];
+
+/// True when `dir` holds a file named exactly `WORKFOLDER.md` or `PALACE.md`. The names are read
+/// from the directory, not looked up, so on a case-insensitive disk a note called `palace.md` is
+/// still a note.
+pub fn holds_root_only_marker(dir: &Path) -> bool {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return false;
+    };
+    entries.filter_map(|e| e.ok()).any(|e| {
+        ROOT_ONLY_MARKERS.iter().any(|m| e.file_name() == *m) && e.path().is_file()
+    })
+}
+
+/// True when `dir`, a folder a walk of workfolder `p` reaches below where it started, is a
+/// workfolder of its own: it holds `WORKFOLDER.md` or `PALACE.md` and passes [`validate`] (a copied kit, its test
+/// fixtures, a seed, a workfolder kept for reference). Its files belong to it, so the walk stops
+/// there, and it is not one of `p`'s rooms. `p`'s own scan root is never one: in the legacy
+/// layout that is `_palace`, which may hold the `PALACE.md` of the folder it links to. The scan
+/// root is matched as the same directory on disk, not by spelling, so `_Palace/` on a
+/// case-insensitive disk is still it. Detection (`validate`) does not use this: a folder that was
+/// a workfolder stays one, and a nested one still reads as itself when a command is pointed at it.
+pub fn nested_workfolder(dir: &Path, p: &Palace) -> bool {
+    if same_dir(dir, &p.scan_root) {
+        return false;
+    }
+    // A marker alone is not enough: the folder must be a workfolder of its own with a room (the
+    // legacy check in `validate` accepts an empty `_palace/`, so the room is looked for here), or
+    // its notes would belong to no workfolder at all. A drafts folder holding a stray
+    // `WORKFOLDER.md` stays part of this one.
+    holds_root_only_marker(dir) && validate(dir).is_some_and(|w| has_room_in(&w.scan_root))
+}
+
+/// Whether two paths name the same directory on disk, links followed.
+fn same_dir(a: &Path, b: &Path) -> bool {
+    if a == b {
+        return true;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if let (Ok(x), Ok(y)) = (fs::metadata(a), fs::metadata(b)) {
+            return x.dev() == y.dev() && x.ino() == y.ino();
+        }
+        false
+    }
+    #[cfg(not(unix))]
+    {
+        matches!(
+            (fs::canonicalize(a), fs::canonicalize(b)),
+            (Ok(x), Ok(y)) if x == y
+        )
+    }
+}
+
 /// True when `dir` is a directory holding at least one room file.
 pub fn is_room_dir(dir: &Path) -> bool {
     dir.is_dir() && ROOM_FILES.iter().any(|f| dir.join(f).exists())
@@ -198,10 +255,10 @@ pub fn list_rooms(p: &Palace) -> Vec<Room> {
             continue;
         }
         let room_path = entry.path();
-        if !is_room_dir(&room_path) {
+        if !is_room_dir(&room_path) || nested_workfolder(&room_path, p) {
             continue;
         }
-        let crystal_count = count_md_files(&room_path);
+        let crystal_count = count_md_files(p, &room_path);
         rooms.push(Room {
             name,
             path: room_path,
@@ -211,7 +268,7 @@ pub fn list_rooms(p: &Palace) -> Vec<Room> {
     rooms
 }
 
-pub fn count_md_files(dir: &Path) -> usize {
+pub fn count_md_files(p: &Palace, dir: &Path) -> usize {
     let mut count = 0;
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {
@@ -223,10 +280,12 @@ pub fn count_md_files(dir: &Path) -> usize {
             if name.starts_with('.') || name == "node_modules" || name == "target" {
                 continue;
             }
-            let p = entry.path();
-            if p.is_dir() {
-                stack.push(p);
-            } else if p.extension().and_then(|e| e.to_str()) == Some("md") {
+            let path = entry.path();
+            if path.is_dir() {
+                if !nested_workfolder(&path, p) {
+                    stack.push(path);
+                }
+            } else if path.extension().and_then(|e| e.to_str()) == Some("md") {
                 count += 1;
             }
         }
@@ -242,7 +301,7 @@ pub fn find_crystal(p: &Palace, slug: &str, room: Option<&str>) -> Vec<PathBuf> 
     let mut hits = Vec::new();
     let roots: Vec<PathBuf> = if let Some(r) = room {
         let path = p.scan_root.join(r);
-        if path.is_dir() {
+        if path.is_dir() && !nested_workfolder(&path, p) {
             vec![path]
         } else {
             return hits;
@@ -251,12 +310,12 @@ pub fn find_crystal(p: &Palace, slug: &str, room: Option<&str>) -> Vec<PathBuf> 
         list_rooms(p).into_iter().map(|r| r.path).collect()
     };
     for r in roots {
-        walk_for_slug(&r, &slug_lc, &mut hits);
+        walk_for_slug(p, &r, &slug_lc, &mut hits);
     }
     hits
 }
 
-fn walk_for_slug(dir: &Path, slug_lc: &str, hits: &mut Vec<PathBuf>) {
+fn walk_for_slug(pal: &Palace, dir: &Path, slug_lc: &str, hits: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
@@ -267,7 +326,9 @@ fn walk_for_slug(dir: &Path, slug_lc: &str, hits: &mut Vec<PathBuf>) {
         }
         let p = entry.path();
         if p.is_dir() {
-            walk_for_slug(&p, slug_lc, hits);
+            if !nested_workfolder(&p, pal) {
+                walk_for_slug(pal, &p, slug_lc, hits);
+            }
         } else if p.extension().and_then(|e| e.to_str()) == Some("md") {
             if let Some(stem) = p.file_stem().and_then(|s| s.to_str()) {
                 if stem.to_lowercase() == slug_lc {
@@ -321,7 +382,7 @@ pub fn latest_handover(p: &Palace) -> Option<PathBuf> {
             }
             let path = entry.path();
             if path.is_dir() {
-                if !name.eq_ignore_ascii_case("templates") {
+                if !name.eq_ignore_ascii_case("templates") && !nested_workfolder(&path, p) {
                     stack.push(path);
                 }
                 continue;
@@ -541,6 +602,54 @@ mod tests {
         assert_eq!(p.scan_root, root.join("_palace"));
         assert_eq!(list_rooms(&p).len(), 1);
         let _ = fs::remove_dir_all(&root);
+    }
+
+    /// The scan root is matched as the same folder on disk: in the legacy layout `_palace` may be a
+    /// link to a folder that is also reached by its own name, and holds PALACE.md and a room.
+    #[cfg(unix)]
+    #[test]
+    fn the_scan_root_is_exempt_under_any_name() {
+        let root = scratch("linked_scan_root");
+        fs::write(root.join("CLAUDE.md"), "# w\n").unwrap();
+        fs::create_dir_all(root.join("store/work")).unwrap();
+        fs::write(root.join("store/PALACE.md"), "# p\n").unwrap();
+        fs::write(root.join("store/work/CLAUDE.md"), "# work\n").unwrap();
+        std::os::unix::fs::symlink(root.join("store"), root.join("_palace")).unwrap();
+        let p = validate(&root).unwrap();
+        let exempt = !nested_workfolder(&root.join("store"), &p);
+        let _ = fs::remove_dir_all(&root);
+        assert!(exempt);
+    }
+
+    /// The file count and the slug lookup stop at a nested workfolder, as the crystal reading does;
+    /// a sub-room (a room file alone) is still part of the room.
+    #[test]
+    fn counts_and_lookups_stop_at_a_nested_workfolder() {
+        for (marker, nested) in [
+            ("WORKFOLDER.md", true),
+            ("PALACE.md", true),
+            ("CLAUDE.md", false),
+        ] {
+            let root = scratch(&format!("nested_{marker}"));
+            fs::write(root.join("WORKFOLDER.md"), "# w\n").unwrap();
+            room(&root.join("rooms"), "work-room");
+            let kit = root.join("rooms/work-room/kit");
+            fs::create_dir_all(&kit).unwrap();
+            fs::write(kit.join(marker), "# kit\n").unwrap();
+            fs::write(kit.join("note.md"), "a fixture\n").unwrap();
+            // A room, so a kit with a root-only marker is a workfolder of its own.
+            fs::create_dir_all(kit.join("rooms/a")).unwrap();
+            fs::write(kit.join("rooms/a/CLAUDE.md"), "# a\n").unwrap();
+            let p = validate(&root).unwrap();
+            let count = list_rooms(&p)[0].crystal_count;
+            let found = find_crystal(&p, "note", None).len();
+            let _ = fs::remove_dir_all(&root);
+            // The room holds CLAUDE.md and note.md; the kit adds its marker, note.md and its room's
+            // CLAUDE.md.
+            let (want_count, want_found) = if nested { (2, 1) } else { (5, 2) };
+            assert_eq!(count, want_count, "{marker}: count");
+            assert_eq!(found, want_found, "{marker}: lookup");
+        }
     }
 
     #[test]

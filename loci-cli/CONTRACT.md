@@ -26,6 +26,21 @@ at once (the message names the variable), with no fallback to the walk or to the
 found is exit 2. The workfolder spellings are canonical. The old ones (`--palace`, `$LOCI_PALACE`,
 `PALACE.md`) are readable until 3.0 at least and print no warning.
 
+A folder below the workfolder's root that holds a file named exactly `WORKFOLDER.md` or
+`PALACE.md` and is a workfolder by the rule above (so it has a room) is a nested workfolder: a
+workfolder of its own (a copied kit and its fixtures, a seed, one kept for reference). A folder
+with the marker and no room is not one: it stays part of this workfolder and is read as before. It is not listed as one of this workfolder's rooms, and no command that
+walks this workfolder reads into it: `status`, `crystals`, `read`, `handover`, `check`
+(`--injection` included), `recall` (it counts it under `skipped_dirs`), `verify-cite` (a cite into
+it is `not_in_corpus`) and `hook start`. A link to a folder inside it is followed like any other
+link the command follows. The workfolder's own scan root (`rooms/`, or `_palace/` in the legacy
+layout, matched as the same folder on disk whatever its case) is never one, whatever it holds.
+`CLAUDE.md` or `AGENTS.md` alone does not make one: they are room files too, and a room may hold
+rooms. `recall --root` over a plain folder has no nested workfolders: it reads the whole folder.
+Which folder is a workfolder at all is decided as above, unchanged: a nested one is still found by
+a walk up from inside it, and a command pointed at it reads it as itself. The governance gate keeps
+its own reading (any root marker with a room), since it judges one file at a time.
+
 ## Exit codes
 
 | Code | Meaning |
@@ -71,7 +86,9 @@ release. The tests compare the key sets exactly, so adding one is a change to th
 Layout, rooms and crystal counts by tier. Exit 2: no workfolder.
 `--json` keys: `palace`, `layout`, `rooms`, `crystal_total`, `files_total`, `tiered`, `documents`,
 `legacy_lines_not_counted`. `crystal_total` and each room's `crystals` are `.md` file counts (their
-1.x meaning); `tiered` is the format 2 count.
+1.x meaning); `tiered` is the format 2 count. None of them count a nested workfolder's files
+(see Resolving the workfolder): the keys and their meaning hold, and a workfolder holding a nested
+one reports smaller values than 2.3 did.
 
 ### `loci crystals`
 
@@ -149,7 +166,7 @@ marker in that order to set it wins). A value that is not one is itself a `budge
 located at its line, and the budget stays 200. With `--injection`, four more, each `warn` and
 each located at the line: `injection.override`, `injection.role-shift`, `injection.fake-boundary`
 and `injection.agent-address`. They read every `.md` file under the workfolder (not hidden
-directories, `node_modules`, `target` or `cron`), up to 8 MiB each, and skip a phrase that stands
+directories, `node_modules`, `target`, `cron` or a nested workfolder), up to 8 MiB each, and skip a phrase that stands
 alone in quotes or backticks.
 Frozen from 2.0: the keys listed above, at every level, and every released rule id. Additive: new
 keys, new rules, new flags and new `severity` values.
@@ -187,7 +204,7 @@ walk up from the current directory for a workfolder. A plain folder is never fou
 Exit 2: no root, an unknown `--room`. Exit 3: a query with no words, a `--as-of` that is not a real
 date, a `--limit` out of range. A query that matches nothing is exit 0 and says what it searched.
 Never reads outside the root, follows no symlink (counted), skips hidden directories, `node_modules`,
-`target` and `cron`, and counts the `.md` files it could not read (over 1 MiB, not UTF-8, unreadable) and the
+`target`, `cron` and, in a workfolder, a nested workfolder (see Resolving the workfolder), and counts the `.md` files it could not read (over 1 MiB, not UTF-8, unreadable) and the
 directories and entries it could not list or inspect (it cannot tell whether those held notes). Only files ending `.md` are read. In a workfolder it reads nothing outside the root
 either: crystals come from the same walk, so a linked room is skipped like any link. Caps: 1 MiB per file,
 20,000 files and 500,000 chunks per run; past a cap the run stops (the last file is cut at the chunk

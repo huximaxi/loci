@@ -362,6 +362,15 @@ fn open(root: &Root, frame: &Frame, parts: &[String]) -> Opened {
         if last != meta.is_file() {
             return Opened::Missing;
         }
+        // A nested workfolder is not this one's corpus: `recall` does not read into it either.
+        if !last
+            && root
+                .palace
+                .as_ref()
+                .is_some_and(|p| crate::palace::nested_workfolder(&cur, p))
+        {
+            return Opened::NotCorpus;
+        }
         if last {
             // The name as the disk spells it, so a cite that gets the case wrong is read as the
             // file it reaches (same crystals, same stale warning) and counts as one file. It is
