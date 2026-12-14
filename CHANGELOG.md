@@ -16,14 +16,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   It covers the file tools, not the shell.
 
 ### Fixed
-- `loci check`, the `loci hook start` review line, `loci status` (its tier tally and its file
-  counts) and `loci read` stop at a nested workfolder: a folder below the root holding
-  `WORKFOLDER.md` or `PALACE.md` (a copied kit and its test fixtures, a seed, a workfolder kept
-  for reference) is its own, and none of its crystals, anchors or handovers are read as the
-  outer one's. Before, a copy of the loci repo inside a
-  workfolder brought its deliberately broken fixtures into every check. `CLAUDE.md` and `AGENTS.md`
-  alone are not a boundary, since they are room files too. Run `loci check` inside the nested
-  folder to check it.
+- A workfolder kept inside another one is its own. A folder below the root holding a file named
+  exactly `WORKFOLDER.md` or `PALACE.md` and a room (a copied kit and its test fixtures, a seed, a
+  workfolder kept for reference) is not a room of the outer one, and no command that walks the outer
+  workfolder reads into it (a link into it is still followed like any link): `check` (with
+  `--injection`), `status`, `crystals`, `read`, `handover`, `recall`, `verify-cite` and the `hook
+  start` lines. Before, a copy of the loci repo inside a workfolder brought its deliberately broken
+  check fixtures into the outer workfolder's check; now none of them do (the injection examples in
+  `templates/quarantine-fixtures.md` are a template, and still read). The workfolder's own `rooms/`
+  or `_palace/` is never one, so the legacy layout reads as before; a note called `palace.md` stays
+  a note, and a folder with a stray marker but no room is read as before. `CLAUDE.md` or `AGENTS.md`
+  alone does not make one (they are room files too), so a kit whose only marker is `CLAUDE.md` is
+  still read as part of the outer workfolder (two of the repo's format fixtures are such, so
+  `status` still counts them). `recall --root` over a plain folder still reads all of it. Which
+  folder is a workfolder is decided as before, and the governance gate keeps its own reading of a
+  nested workfolder (see CONTRACT). `status` keeps its keys; a workfolder holding a nested one
+  reports smaller counts.
 
 ## [v2.3.0] - 2026-12-13
 

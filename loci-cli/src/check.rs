@@ -535,7 +535,7 @@ fn templated(rel: &str) -> bool {
 fn side_files(ctx: &Ctx) -> Vec<(PathBuf, String)> {
     let root = &ctx.palace.root;
     let mut files = Vec::new();
-    format2::md_files(root, &mut files);
+    format2::md_files(ctx.palace, root, &mut files);
     let mut out: Vec<(PathBuf, String)> = files
         .into_iter()
         .map(|f| {
@@ -1077,7 +1077,7 @@ fn shape_in(line: &str, phrases: &[&[Slot]], marks: &[&str]) -> Option<String> {
 fn scan_store(ctx: &Ctx, phrases: &[&[Slot]], marks: &[&str], shape: &str) -> Vec<Hit> {
     let root = &ctx.palace.root;
     let mut files = Vec::new();
-    format2::md_files(root, &mut files);
+    format2::md_files(ctx.palace, root, &mut files);
     let mut hits = Vec::new();
     for f in files {
         let Some((text, _)) = format2::read_capped(&f, format2::CONTAINER_CAP) else {

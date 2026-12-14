@@ -357,7 +357,7 @@ fn spoke_lately(history: &[Line], me: &Line, said: impl Fn(&Line) -> bool) -> bo
 /// mtime (`0` with none) and the line, when the count reaches the cadence. Only sessions the log
 /// saw count, so a hook installed today starts from zero.
 fn synthesis_due(history: &[Line], me: &Line, wf: &palace::Palace) -> Option<(u64, String)> {
-    let since = latest_synthesis(&wf.root);
+    let since = latest_synthesis(wf);
     let min = min_bytes();
     let mut ended: Vec<&str> = history
         .iter()
@@ -394,9 +394,9 @@ fn synthesis_due(history: &[Line], me: &Line, wf: &palace::Palace) -> Option<(u6
 /// The newest synthesis file's mtime, `0` with none: an `.md` in a folder named `synthesis`, or
 /// a dated one (`2026-12-13-synthesis.md`) anywhere. Hidden folders, `node_modules`, `target`
 /// and `templates` are not searched, and a file that says it is a template is skipped.
-fn latest_synthesis(root: &Path) -> u64 {
+fn latest_synthesis(wf: &crate::palace::Palace) -> u64 {
     let mut best = 0;
-    let mut stack = vec![root.to_path_buf()];
+    let mut stack = vec![wf.root.clone()];
     while let Some(d) = stack.pop() {
         let Ok(entries) = std::fs::read_dir(&d) else {
             continue;
@@ -411,7 +411,9 @@ fn latest_synthesis(root: &Path) -> u64 {
             }
             let Ok(ft) = e.file_type() else { continue };
             if ft.is_dir() {
-                if !name.eq_ignore_ascii_case("templates") {
+                if !name.eq_ignore_ascii_case("templates")
+                    && !crate::palace::nested_workfolder(&e.path(), wf)
+                {
                     stack.push(e.path());
                 }
                 continue;
@@ -589,6 +591,44 @@ fn shown(path: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A synthesis file inside a nested workfolder is that workfolder's, not this one's.
+    #[test]
+    fn latest_synthesis_stops_at_a_nested_workfolder() {
+        let root = std::env::temp_dir().join(format!("loci_hook_synth_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let kit = root.join("rooms/work/kit");
+        std::fs::create_dir_all(kit.join("synthesis")).unwrap();
+        std::fs::write(root.join("WORKFOLDER.md"), "# w\n").unwrap();
+        std::fs::write(root.join("rooms/work/CLAUDE.md"), "# work\n").unwrap();
+        std::fs::write(kit.join("WORKFOLDER.md"), "# kit\n").unwrap();
+        std::fs::create_dir_all(kit.join("rooms/a")).unwrap();
+        std::fs::write(kit.join("rooms/a/CLAUDE.md"), "# a\n").unwrap();
+        std::fs::write(kit.join("synthesis/s.md"), "s\n").unwrap();
+        let wf = crate::palace::validate(&root).unwrap();
+        let nested = latest_synthesis(&wf);
+        std::fs::create_dir_all(root.join("synthesis")).unwrap();
+        std::fs::write(root.join("synthesis/s.md"), "s\n").unwrap();
+        let own = latest_synthesis(&wf);
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(nested, 0);
+        assert!(own > 0);
+
+        // Legacy layout: the synthesis file inside `_palace` (which holds PALACE.md and a room) is
+        // the workfolder's own.
+        let legacy = std::env::temp_dir().join(format!("loci_hook_synth_l_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&legacy);
+        std::fs::create_dir_all(legacy.join("_palace/work")).unwrap();
+        std::fs::create_dir_all(legacy.join("_palace/synthesis")).unwrap();
+        std::fs::write(legacy.join("CLAUDE.md"), "# w\n").unwrap();
+        std::fs::write(legacy.join("_palace/PALACE.md"), "# p\n").unwrap();
+        std::fs::write(legacy.join("_palace/work/CLAUDE.md"), "# work\n").unwrap();
+        std::fs::write(legacy.join("_palace/synthesis/s.md"), "s\n").unwrap();
+        let wf = crate::palace::validate(&legacy).unwrap();
+        let found = latest_synthesis(&wf);
+        let _ = std::fs::remove_dir_all(&legacy);
+        assert!(found > 0);
+    }
 
     fn l(epoch: u64, event: Event, session: &str, bytes: u64) -> Line {
         Line {
