@@ -176,8 +176,9 @@ fn parse_act(i: &GateInput) -> Option<Act> {
 }
 
 /// The workfolder root, the path inside it, and the ask, for the first way of reading the
-/// target that lands on a gated kind. The target is read two ways: as written (with `.` and
-/// `..` resolved) and with every link resolved, so a link to the entry file is the entry file.
+/// target that lands on a gated kind. The target is read three ways: as written (with `.` and
+/// `..` resolved), and with every link resolved from the raw name and from the resolved one, so
+/// a link to the entry file is the entry file.
 fn judge(act: &Act, cwd: Option<&Path>, root_override: Option<&Path>) -> Option<(PathBuf, String, Ask)> {
     let written = lexical(&act.path, cwd)?;
     let mut targets = vec![written.clone()];
@@ -540,11 +541,20 @@ fn record(args: &hook::Args, root: &Path, session: Option<String>, ask: Option<&
     let _ = hook::append(&path, &line);
 }
 
+/// `s` with every control character written as its escape (`\n`, `\u{1b}`), the rest as is.
+fn printable(s: &str) -> String {
+    s.chars()
+        .map(|c| if c.is_control() { c.escape_debug().to_string() } else { c.to_string() })
+        .collect()
+}
+
 fn emit(host: hook::Host, ask: &Ask) {
     use std::io::Write;
+    // The path in the reason is the agent's choice: escape control characters (line breaks,
+    // terminal escapes) so it cannot write its own lines into the prompt meant to check it.
     let reason = format!(
         "loci: {}. Gated acts in this workfolder wait for your yes.",
-        ask.why
+        printable(&ask.why)
     );
     let mut out = std::io::stdout().lock();
     let _ = match host {
