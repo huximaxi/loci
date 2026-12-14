@@ -320,3 +320,165 @@ fn a_log_past_the_read_cap_is_read_from_its_tail() {
     let next = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
     assert!(out(&next).contains("no handover was written during it"), "{}", out(&next));
 }
+const PLACEHOLDER: &str = "# Handover\n\n## Last 3 decisions\n\n1. **[Decision]:** [why] [YYYY-MM-DD]\n2. **[Decision]:** [why] [YYYY-MM-DD]\n\n---\n\n## Open blockers\n\n- none\n";
+
+fn handover(wf: &Path, name: &str, text: &str, age_secs: i64) -> PathBuf {
+    let h = wf.join(name);
+    fs::write(&h, text).unwrap();
+    let t = if age_secs >= 0 {
+        SystemTime::now() - Duration::from_secs(age_secs as u64)
+    } else {
+        SystemTime::now() + Duration::from_secs((-age_secs) as u64)
+    };
+    fs::File::options()
+        .write(true)
+        .open(&h)
+        .unwrap()
+        .set_modified(t)
+        .unwrap();
+    h
+}
+
+const NO_DECISIONS: &str = "records no decisions";
+
+#[test]
+fn a_handover_with_the_placeholder_decisions_is_named() {
+    let (home, wf, t) = setup("decisions_placeholder");
+    handover(&wf, "HANDOVER-a.md", PLACEHOLDER, 60);
+    let o = hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    assert!(out(&o).contains(NO_DECISIONS), "{}", out(&o));
+    assert!(out(&o).contains("HANDOVER-a.md"), "{}", out(&o));
+    let logged = fs::read_to_string(log(&home)).unwrap();
+    assert!(logged.contains("decisions_spoken"), "{logged}");
+    assert!(
+        !logged.contains("HANDOVER-a"),
+        "the log keeps a fingerprint, not the path: {logged}"
+    );
+}
+
+#[test]
+fn a_handover_without_a_decisions_section_is_named() {
+    let (home, wf, t) = setup("decisions_missing");
+    handover(
+        &wf,
+        "HANDOVER-a.md",
+        "# Handover\n\n## What happened\n\nWork.\n",
+        60,
+    );
+    let o = hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    assert!(out(&o).contains(NO_DECISIONS), "{}", out(&o));
+}
+
+#[test]
+fn none_recorded_is_recorded() {
+    let (home, wf, t) = setup("decisions_none");
+    handover(
+        &wf,
+        "HANDOVER-a.md",
+        &PLACEHOLDER.replace(
+            "1. **[Decision]:** [why] [YYYY-MM-DD]\n2. **[Decision]:** [why] [YYYY-MM-DD]\n",
+            "None.\n",
+        ),
+        60,
+    );
+    let o = hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    assert!(!out(&o).contains(NO_DECISIONS), "{}", out(&o));
+}
+
+#[test]
+fn a_renamed_decisions_heading_is_found() {
+    let (home, wf, t) = setup("decisions_renamed");
+    handover(
+        &wf,
+        "HANDOVER-a.md",
+        "# Handover\n\n## Key DECISIONS this week\n\n- Kept the gate on ask.\n",
+        60,
+    );
+    let o = hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    assert!(!out(&o).contains(NO_DECISIONS), "{}", out(&o));
+}
+
+#[test]
+fn the_decisions_line_is_said_once_per_handover() {
+    let (home, wf, t) = setup("decisions_once");
+    handover(&wf, "HANDOVER-a.md", PLACEHOLDER, 60);
+    let first = hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    assert!(out(&first).contains(NO_DECISIONS), "{}", out(&first));
+    let second = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
+    assert!(
+        !out(&second).contains(NO_DECISIONS),
+        "said already: {}",
+        out(&second)
+    );
+    handover(&wf, "HANDOVER-b.md", PLACEHOLDER, -60);
+    let third = hook(&home, &wf, "start", "text", &payload("c", &t, ""));
+    assert!(
+        out(&third).contains("HANDOVER-b.md"),
+        "a new handover is new: {}",
+        out(&third)
+    );
+}
+
+#[test]
+fn the_decisions_line_waits_while_a_session_is_unclosed() {
+    let (home, wf, t) = setup("decisions_unclosed");
+    hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    // Written during a but dated before its start, so no handover covers a, and a's own
+    // start had nothing to say about it.
+    handover(&wf, "HANDOVER-a.md", PLACEHOLDER, 3600);
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    let next = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
+    assert!(
+        out(&next).contains("no handover was written during it"),
+        "{}",
+        out(&next)
+    );
+    assert!(
+        !out(&next).contains(NO_DECISIONS),
+        "one nudge at a time: {}",
+        out(&next)
+    );
+    let again = hook(&home, &wf, "start", "text", &payload("c", &t, ""));
+    assert!(
+        !out(&again).contains(NO_DECISIONS),
+        "still unclosed, said or not: {}",
+        out(&again)
+    );
+}
+
+/// A FIFO named like a handover must not block the start hook: opening one with no writer waits
+/// forever, and this runs at every session start.
+#[cfg(unix)]
+#[test]
+fn a_fifo_named_like_a_handover_does_not_block_the_start() {
+    let (home, wf, t) = setup("decisions_fifo");
+    let fifo = wf.join("X-HANDOVER.md");
+    let made = Command::new("mkfifo").arg(&fifo).status().unwrap();
+    assert!(made.success());
+    let mut child = Command::new(BIN)
+        .args(["hook", "start", "--host", "text"])
+        .current_dir(&wf)
+        .env("HOME", &home)
+        .env_remove("LOCI_WORKFOLDER")
+        .env_remove("LOCI_PALACE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload("a", &t, "").as_bytes())
+        .unwrap();
+    for _ in 0..100 {
+        if let Some(status) = child.try_wait().unwrap() {
+            assert_eq!(status.code(), Some(0));
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let _ = child.kill();
+    panic!("the start hook blocked on a FIFO named like a handover");
+}

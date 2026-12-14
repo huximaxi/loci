@@ -10,6 +10,9 @@
 //!   the set of findings is new, or it last spoke about the same set over 7 days ago. Or a
 //!   synthesis pass is due: five or more substantial sessions ended here since the newest
 //!   synthesis file. Said once per synthesis, then weekly; the pass itself proposes, never applies.
+//!   Or the latest handover records no decisions: its decisions section is missing or still the
+//!   template's placeholder (`None.` counts as recorded). Said once per handover, then weekly,
+//!   and not while the unclosed line applies (no handover is the bigger gap).
 //! - compact: what the session learned is about to survive only as a summary.
 //! - gate: before a file tool writes, ask when the write lands on a gated kind (see `gate.rs`).
 //!
@@ -87,6 +90,10 @@ pub(crate) struct Line {
     /// (`<session>@<end epoch>`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     unclosed_spoken: Option<String>,
+    /// On `start`, when it printed the decisions line: which handover it named (a fingerprint
+    /// of its path, `@` its mtime). Never the path itself or any of its text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    decisions_spoken: Option<String>,
     /// On `gate`: the gated kind it asked about, or `error` for a payload it could not read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     gate: Option<String>,
@@ -115,6 +122,7 @@ pub(crate) fn gate_line(
         review_spoken: false,
         synthesis_spoken: None,
         unclosed_spoken: None,
+        decisions_spoken: None,
         gate: Some(kind.to_string()),
         gate_path: rel,
     }
@@ -170,6 +178,7 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
         review_spoken: false,
         synthesis_spoken: None,
         unclosed_spoken: None,
+        decisions_spoken: None,
         gate: None,
         gate_path: None,
     };
@@ -190,10 +199,21 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
         }
     }
     let mut session_msg = None;
+    let mut decisions_msg = None;
     if args.event == Event::Start {
-        let (msg, named) = start_nudge(&history, &line, &wf);
+        let (msg, named, unclosed_holds) = start_nudge(&history, &line, &wf);
         session_msg = msg;
         line.unclosed_spoken = named;
+        if !unclosed_holds {
+            if let Some((key, msg)) = decisions_missing(&wf) {
+                if !spoke_lately(&history, &line, |l| {
+                    l.decisions_spoken.as_deref() == Some(&key)
+                }) {
+                    decisions_msg = Some(msg);
+                    line.decisions_spoken = Some(key);
+                }
+            }
+        }
     }
     let mut synthesis_msg = None;
     if args.event == Event::Start {
@@ -208,7 +228,10 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
     append(&path, &line)?;
 
     let nudge = match args.event {
-        Event::Start => join(join(session_msg, review_msg), synthesis_msg),
+        Event::Start => join(
+            join(join(session_msg, decisions_msg), review_msg),
+            synthesis_msg,
+        ),
         Event::Compact => Some(compact_nudge(line.detail.as_deref())),
         Event::End | Event::Gate => None,
     };
@@ -221,7 +244,12 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
 /// The open-elsewhere and unclosed lines, and which ended session the unclosed line named (to
 /// record, so it is said once and then weekly, like the other lines). The open-elsewhere line is
 /// said every time: it lasts 12 hours at most, and two writers on one folder is the moment.
-fn start_nudge(history: &[Line], me: &Line, wf: &palace::Palace) -> (Option<String>, Option<String>) {
+/// The last value says whether an unclosed session stands, spoken this time or not.
+fn start_nudge(
+    history: &[Line],
+    me: &Line,
+    wf: &palace::Palace,
+) -> (Option<String>, Option<String>, bool) {
     let here: Vec<&Line> = history
         .iter()
         .filter(|l| l.workfolder == me.workfolder)
@@ -236,7 +264,8 @@ fn start_nudge(history: &[Line], me: &Line, wf: &palace::Palace) -> (Option<Stri
         ));
     }
     let mut named = None;
-    if let Some(e) = unclosed(&here, me, wf) {
+    let gap = unclosed(&here, me, wf);
+    if let Some(e) = gap {
         let key = format!("{}@{}", e.session.as_deref().unwrap_or("-"), e.epoch);
         if !spoke_lately(history, me, |l| l.unclosed_spoken.as_deref() == Some(&key)) {
             named = Some(key);
@@ -248,7 +277,98 @@ fn start_nudge(history: &[Line], me: &Line, wf: &palace::Palace) -> (Option<Stri
             ));
         }
     }
-    ((!out.is_empty()).then(|| out.join("\n")), named)
+    (
+        (!out.is_empty()).then(|| out.join("\n")),
+        named,
+        gap.is_some(),
+    )
+}
+
+/// At most this much of a handover is read for its decisions section.
+const MAX_HANDOVER_BYTES: u64 = 1024 * 1024;
+
+/// The latest handover, when it records no decisions: the key to log (a fingerprint of its
+/// path, `@` its mtime, so a rewrite is a new handover) and the line. With no handover on file
+/// it says nothing: the unclosed line is the one for that gap.
+fn decisions_missing(wf: &palace::Palace) -> Option<(String, String)> {
+    use std::io::Read;
+    let path = palace::latest_handover(wf)?;
+    let meta = std::fs::metadata(&path).ok()?;
+    // Only a regular file is opened: a FIFO named like a handover would block every start.
+    if !meta.is_file() {
+        return None;
+    }
+    let mtime = meta
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs();
+    let mut buf = Vec::new();
+    std::fs::File::open(&path)
+        .ok()?
+        .take(MAX_HANDOVER_BYTES)
+        .read_to_end(&mut buf)
+        .ok()?;
+    if records_decisions(&String::from_utf8_lossy(&buf)) {
+        return None;
+    }
+    let rel = path.strip_prefix(&wf.root).unwrap_or(&path);
+    let key = format!("{:016x}@{mtime}", fnv1a(rel.to_string_lossy().as_bytes()));
+    Some((
+        key,
+        format!(
+            "The latest handover ({}) records no decisions. Add the last ones under its \
+             decisions heading, or write `None.` there if there were none.",
+            shown(rel)
+        ),
+    ))
+}
+
+/// Whether a heading of level 2 or deeper with "decision" in it (any case) has an entry under
+/// it: a line that is not blank, not a rule and not the template's `[Decision]` placeholder.
+/// `None.` is an entry, and so is anything in a fenced block inside the section. The section
+/// runs to the next heading of its level or higher; deeper headings stay inside. Headings in a
+/// fenced block elsewhere do not count. Setext headings (a line underlined with `---`) are not
+/// read as headings.
+fn records_decisions(text: &str) -> bool {
+    let mut fence: Option<char> = None;
+    let mut section: Option<usize> = None;
+    for line in text.lines() {
+        let t = line.trim_start_matches('\u{feff}').trim();
+        let marker = ['`', '~']
+            .into_iter()
+            .find(|c| t.starts_with(&c.to_string().repeat(3)));
+        if fence.is_some() || marker.is_some() {
+            if section.is_some() {
+                return true;
+            }
+            match (fence, marker) {
+                (None, Some(m)) => fence = Some(m),
+                (Some(f), Some(m)) if f == m => fence = None,
+                _ => {}
+            }
+            continue;
+        }
+        let level = t.bytes().take_while(|b| *b == b'#').count();
+        let spaced = matches!(t.as_bytes().get(level), Some(b' ' | b'\t'));
+        if level > 0 && spaced {
+            if section.is_some_and(|s| level <= s) {
+                section = None;
+            }
+            if section.is_none() && level >= 2 && t.to_lowercase().contains("decision") {
+                section = Some(level);
+            }
+            continue;
+        }
+        if section.is_none() || t.is_empty() || t.chars().all(|c| "-*_ ".contains(c)) {
+            continue;
+        }
+        if !t.contains("[Decision]") {
+            return true;
+        }
+    }
+    false
 }
 
 /// The newest start of another session inside the window with no end (or later start) after it.
@@ -643,6 +763,7 @@ mod tests {
             review_spoken: false,
             synthesis_spoken: None,
             unclosed_spoken: None,
+            decisions_spoken: None,
             gate: None,
             gate_path: None,
         }
@@ -685,6 +806,69 @@ mod tests {
         }
         for bad in ["Auto", "rm -rf", "\u{1b}[2J", ""] {
             assert!(!valid_word(bad));
+        }
+    }
+
+    #[test]
+    fn decisions_are_read_from_their_section() {
+        for (text, want, why) in [
+            (
+                "## Last 3 decisions\n\n1. **[Decision]:** [why]\n\n---\n\n## Next\n- x\n",
+                false,
+                "placeholder only",
+            ),
+            ("## Next\n\n- real\n", false, "no section"),
+            (
+                "## Decisions\n\n---\n\n## Next\n- real\n",
+                false,
+                "empty section",
+            ),
+            ("## Decisions\n\nNone.\n", true, "None. is recorded"),
+            (
+                "## Decisions\n### This week\n- kept ask\n",
+                true,
+                "a sub-heading stays inside",
+            ),
+            ("# Decisions\n- not a section\n", false, "only a ## heading"),
+            (
+                "```\n## Decisions\n- x\n```\n",
+                false,
+                "a fenced heading does not count",
+            ),
+            (
+                "##Decisions\n- x\n",
+                false,
+                "not a heading without the space",
+            ),
+            (
+                "## Decisions\n1. **[Decision]:** x\n2. Kept ask.\n",
+                true,
+                "one real entry is enough",
+            ),
+            (
+                "```\n~~~\n```\n## Decisions\n- a\n",
+                true,
+                "a fence closes only on its own marker",
+            ),
+            ("## Decision log\n- a\n", true, "the singular counts"),
+            ("##\tDecisions\n- a\n", true, "a tab after the hashes"),
+            (
+                "\u{feff}## Decisions\n- a\n",
+                true,
+                "a BOM on the first line",
+            ),
+            (
+                "## Notes\n### Decisions\n- a\n",
+                true,
+                "a deeper decisions heading",
+            ),
+            (
+                "## Decisions\n### Detail\n#### More\n## Next\n- x\n",
+                false,
+                "the section ends at its level",
+            ),
+        ] {
+            assert_eq!(records_decisions(text), want, "{why}");
         }
     }
 

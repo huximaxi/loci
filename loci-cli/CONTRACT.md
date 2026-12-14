@@ -345,7 +345,17 @@ What it prints, each a nudge and never an action:
   `transcript_path` has no size, so its sessions count as small and are not named either. That
   line is said once per ended session, then again after 7 days while no handover follows; the
   start line that printed it carries `unclosed_spoken` (`<session>@<end epoch>`). The
-  open-elsewhere line is said at every start while it holds (12 hours at most). Or the
+  open-elsewhere line is said at every start while it holds (12 hours at most). Or the latest
+  handover (the one `loci handover` would show) records no decisions: it has no heading of level 2 or deeper with
+  "decision" in it (any case), or nothing in that section but blank lines, rules and the
+  template's `[Decision]` placeholder. The section runs to the next heading of its level or higher;
+  `None.`, and anything in a fenced block inside it, counts as recorded. Only a regular file is
+  read, at most its first 1 MB; a heading in a fenced block elsewhere does not count, and setext
+  headings are not read as headings. No handover on file, or an unclosed session
+  standing (said this start or not), keeps it silent. That line is said once per handover, then
+  again after 7 days while it stands; the start line that printed it carries `decisions_spoken`
+  (a fingerprint of the handover's path from the root, `@` its mtime; never the path or any text,
+  so rewriting the handover makes it new). Or the
   review rules of `loci check` (`valid_until.due`, `anchor.stale`, `supersession.same-name`,
   `budget.entry`, room scope, as of today UTC) found something. That line gives counts per rule and
   speaks on change: when the set of findings (rule and locations) differs from every set an
