@@ -192,18 +192,6 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
 
     // Read before appending, so this session's own line is not among the others.
     let history = read_log(&path);
-    // A session belongs to the workfolder it first started in: a later call from a folder it
-    // moved into (a room with its own marker, a sibling project) is filed there, so its start
-    // and end stay paired. A home that is no longer a workfolder leaves the call where it is.
-    let mut wf = wf;
-    if let Some(home) = session_home(&history, line.session.as_deref()) {
-        if home != line.workfolder {
-            if let Ok(Some(h)) = palace::detect(Some(PathBuf::from(home))) {
-                line.workfolder = h.root.display().to_string();
-                wf = h;
-            }
-        }
-    }
     let mut review_msg = None;
     if args.event == Event::Start {
         // A rule that cannot run says nothing here: `loci check` is where it speaks up.
@@ -274,7 +262,8 @@ fn start_nudge(
         .filter(|l| l.workfolder == me.workfolder)
         .collect();
     let mut out = Vec::new();
-    if let Some(o) = open_elsewhere(&here, me) {
+    let all: Vec<&Line> = history.iter().collect();
+    if let Some(o) = open_elsewhere(&all, &here, me) {
         out.push(format!(
             "Another session has been open on this workfolder since {} UTC, with no end recorded \
              (or it stopped without one). If you both write here, decide who owns which files, \
@@ -390,28 +379,24 @@ fn records_decisions(text: &str) -> bool {
     false
 }
 
-/// The workfolder a session's first line in the log was filed under.
-fn session_home<'a>(history: &'a [Line], session: Option<&str>) -> Option<&'a str> {
-    let session = session?;
-    history
-        .iter()
-        .find(|l| l.session.as_deref() == Some(session))
-        .map(|l| l.workfolder.as_str())
-}
-
-/// The newest start of another session inside the window with no end after it. After means
-/// later in the log, which is append-only: the epoch keeps whole seconds, and an end and a
-/// resume can share one.
-fn open_elsewhere<'a>(here: &[&'a Line], me: &Line) -> Option<&'a Line> {
+/// The newest start here of another session inside the window with no end after it. The end is
+/// looked for in `all`, every line of the log in order, so a session that started here and
+/// ended in another workfolder (it moved into a nested one) is ended. After means later in the
+/// log, which is append-only: the epoch keeps whole seconds, and an end and a resume can share
+/// one.
+fn open_elsewhere<'a>(all: &[&Line], here: &[&'a Line], me: &Line) -> Option<&'a Line> {
     let since = me.epoch.saturating_sub(OPEN_HOURS * 3600);
     let mut open: Option<&Line> = None;
-    for (i, l) in here.iter().enumerate().filter(|(_, l)| l.epoch >= since) {
+    for l in here.iter().filter(|l| l.epoch >= since) {
         if l.session.is_none() || l.session == me.session {
             continue;
         }
-        let ended = here[i + 1..]
-            .iter()
-            .any(|x| x.session == l.session && x.event == Event::End);
+        let at = all.iter().position(|x| std::ptr::eq(*x, *l));
+        let ended = at.is_some_and(|at| {
+            all[at + 1..]
+                .iter()
+                .any(|x| x.session == l.session && x.event == Event::End)
+        });
         if l.event != Event::End && !ended && open.is_none_or(|o| l.epoch > o.epoch) {
             open = Some(l);
         }
@@ -820,11 +805,19 @@ mod tests {
         let b_end = l(98_500, Event::End, "b", 0);
         let old = l(1_000, Event::Start, "old", 0);
         let here = vec![&a, &b, &b_end, &old];
-        assert_eq!(open_elsewhere(&here, &me).and_then(|o| o.session.clone()), Some("a".into()));
+        assert_eq!(open_elsewhere(&here, &here, &me).and_then(|o| o.session.clone()), Some("a".into()));
         let here = vec![&b, &b_end, &old];
-        assert!(open_elsewhere(&here, &me).is_none(), "ended or out-of-window starts are not open");
+        assert!(open_elsewhere(&here, &here, &me).is_none(), "ended or out-of-window starts are not open");
         let mine = l(99_500, Event::Start, "me", 0);
-        assert!(open_elsewhere(&[&mine], &me).is_none(), "a resume of this session is not another one");
+        assert!(open_elsewhere(&[&mine], &[&mine], &me).is_none(), "a resume of this session is not another one");
+        // Ended in another workfolder: the end is in the log, not here.
+        let all = vec![&a, &b, &b_end];
+        let here = vec![&a, &b];
+        let a_end = l(99_100, Event::End, "a", 0);
+        let mut all_a = all.clone();
+        all_a.push(&a_end);
+        assert_eq!(open_elsewhere(&all, &here, &me).and_then(|o| o.session.clone()), Some("a".into()));
+        assert!(open_elsewhere(&all_a, &here, &me).is_none(), "a ended elsewhere");
     }
 
     #[test]

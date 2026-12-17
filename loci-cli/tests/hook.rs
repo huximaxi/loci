@@ -498,55 +498,29 @@ fn last_workfolder(home: &Path) -> String {
     v["workfolder"].as_str().unwrap().to_string()
 }
 
-/// A session that starts at the root and ends in a room with its own marker stays the root's:
-/// its end is filed with its start, so the root does not see it open for 12 more hours.
+/// A session that starts at the root and ends inside a nested workfolder has ended: the root does
+/// not see it open for 12 more hours. Each line stays where it was made.
 #[test]
-fn a_session_that_moves_into_a_room_ends_where_it_started() {
+fn a_session_that_ends_in_a_nested_workfolder_is_not_open_at_the_root() {
     let (home, wf, t) = setup("moved");
     let room = nested(&wf);
     hook(&home, &wf, "start", "text", &payload("a", &t, ""));
     let root = last_workfolder(&home);
-    hook(&home, &room, "start", "text", &payload("probe", &t, ""));
-    assert!(
-        last_workfolder(&home).ends_with("work"),
-        "the room is its own workfolder"
-    );
-    hook(&home, &room, "end", "text", &payload("probe", &t, ""));
-    hook(&home, &room, "compact", "text", &payload("a", &t, ""));
-    assert_eq!(last_workfolder(&home), root);
     hook(&home, &room, "end", "text", &payload("a", &t, ""));
-    assert_eq!(last_workfolder(&home), root);
-    let next = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
+    let filed = last_workfolder(&home);
+    assert!(
+        filed != root && filed.ends_with("work"),
+        "filed where it was made: {filed}"
+    );
+    let next = hook(&home, &wf, "start", "text", &payload("b", &tiny(&home), ""));
     assert!(!out(&next).contains("Another session"), "{}", out(&next));
 }
 
-/// A session first seen in a room stays the room's when it walks up to the root.
-#[test]
-fn a_session_first_seen_in_a_room_stays_there() {
-    let (home, wf, t) = setup("room_first");
-    let room = nested(&wf);
-    hook(&home, &room, "start", "text", &payload("a", &t, ""));
-    let first = last_workfolder(&home);
-    assert!(first.ends_with("work"), "detected in the room: {first}");
-    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
-    assert_eq!(last_workfolder(&home), first);
-}
-
-/// A home that is no longer a workfolder leaves the call where it is.
-#[test]
-fn a_home_that_lost_its_marker_files_the_call_where_it_is() {
-    let (home, wf, t) = setup("lost_home");
-    let other = home.join("other");
-    fs::create_dir_all(&other).unwrap();
-    fs::write(other.join("CLAUDE.md"), "# other\n").unwrap();
-    fs::create_dir_all(other.join("r")).unwrap();
-    fs::write(other.join("r/CLAUDE.md"), "# r\n").unwrap();
-    hook(&home, &other, "start", "text", &payload("a", &t, ""));
-    assert!(last_workfolder(&home).ends_with("other"));
-    fs::remove_file(other.join("CLAUDE.md")).unwrap();
-    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
-    let here = last_workfolder(&home);
-    assert!(!here.ends_with("other"), "{here}");
+/// A tiny transcript, for a session that needs no close.
+fn tiny(home: &Path) -> PathBuf {
+    let p = home.join("tiny.jsonl");
+    fs::write(&p, "x").unwrap();
+    p
 }
 
 /// An end and a resume in the same second: the resume comes later in the log, so the session
