@@ -335,19 +335,35 @@ rules below means later in the log, which is append-only, not a later `epoch`: a
 resume can share a second. `session` is held to letters, digits, `-` and `_` (64 at most) and `detail` to
 lowercase letters, `_` and `-` (32 at most); a value outside its rule is stored as `null`. A new log
 and its directory are created owner-only, and a link at the log path is refused, never written
-through. Keep `--log` out of any folder a model can write. The log is read before each append; past
+through. Keep `--log` out of any folder a model can write. The log is read before each append, as untrusted text: each line's `ts` is rebuilt from its `epoch`, so a
+printed time comes only from a number, and a line dated more than an hour ahead is dropped; past
 16 MB only its newest 16 MB is read (the cut first line dropped), which holds every window below.
 What it prints, each a nudge and never an action:
 - `start`: another session (a different id) started on this workfolder in the last 12 hours with no
   `end` after it in any workfolder (a session that moved into a nested workfolder ends
-  there); or the newest `end` of another session, with a transcript of at least 150 KB
-  (`LOCI_HOOK_MIN_KB`), had no handover written during it: the newest handover `loci handover`
-  would show is older than that session's first `start` line. A close writes its handover before
-  the session ends, so the start is the line compared. An end with no `start` on record (the hook
-  was installed mid-session, or the host sends no id) is not named. A host that sends no
-  `transcript_path` has no size, so its sessions count as small and are not named either. That
-  line is said once per ended session, then again after 7 days while no handover follows; the
-  start line that printed it carries `unclosed_spoken` (`<session>@<end epoch>`). The
+  there); or other sessions ended here in the last 14 days, each having grown its transcript by
+  at least 150 KB (`LOCI_HOOK_MIN_KB`) over the run judged, and no handover accounts for them.
+  Growth is the end's size less the size at the run's start; a new session (`startup`, or no
+  source word) starts at 0, and a resume or compaction at the size its `start` line recorded.
+  Each session is judged once, by its latest `end` in any workfolder (an earlier end here, with
+  a later line of it elsewhere, is left to that one), and its starts are read in every
+  workfolder, so a session that worked in a room and ended at the root is measured from the room.
+  Its run began at its latest `start` before that end, a `start` after a compaction aside, when
+  the transcript grew by at least 150 KB since that start; otherwise at its first `start`, so a closed session reopened for a moment stays closed,
+  and a resume with no size on record is judged that way too. A handover (any file
+  `loci handover` would consider) accounts for one session only: taking the ends oldest first,
+  each takes the oldest handover not yet taken that was written during its run (a close writes
+  its handover before the session ends); then the sessions left, in the same order, take any not
+  yet taken that was written after their run began (a close run afterwards). Nine sessions
+  ending with two handovers written leaves seven named; which two closed, the log cannot tell
+  when the runs overlap. An end with no `start` on record (the hook was installed mid-session, or
+  the host sends no id) is not named. A host that sends no `transcript_path` has no size, so its
+  sessions count as small and are not named either. One session is named by its end time; more
+  are counted on one line, each end time said once, or past four times the
+  span from the first to the last, dated at both ends when it crosses days. A time on another day than the start's
+  carries its date. Each is said once, then again after 7 days while
+  no handover accounts for it; the start line that printed it carries `unclosed_spoken`, the
+  named `<session>@<end epoch>` keys separated by spaces. The
   open-elsewhere line is said at every start while it holds (12 hours at most). Or the latest
   handover (the one `loci handover` would show) records no decisions: it has no heading of level 2 or deeper with
   "decision" in it (any case), or nothing in that section but blank lines, rules and the
@@ -355,7 +371,7 @@ What it prints, each a nudge and never an action:
   `None.`, and anything in a fenced block inside it, counts as recorded. Only a regular file is
   read, at most its first 1 MB; a heading in a fenced block elsewhere does not count, and setext
   headings are not read as headings. No handover on file, or an unclosed session
-  standing (said this start or not), keeps it silent. That line is said once per handover, then
+  that ended after that handover (said this start or not), keeps it silent: close that one first. That line is said once per handover, then
   again after 7 days while it stands; the start line that printed it carries `decisions_spoken`
   (a fingerprint of the handover's path from the root, `@` its mtime; never the path or any text,
   so rewriting the handover makes it new). Or the

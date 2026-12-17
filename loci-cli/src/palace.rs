@@ -370,6 +370,19 @@ fn beats(
 /// not depend on the order the disk lists them.
 pub fn latest_handover(p: &Palace) -> Option<PathBuf> {
     let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
+    for (modified, path) in handovers(p) {
+        match &best {
+            Some(b) if !beats(modified, &path, b) => {}
+            _ => best = Some((modified, path)),
+        }
+    }
+    best.map(|(_, p)| p)
+}
+
+/// Every handover in the workfolder with its mtime, found by the same walk and name rules as
+/// [`latest_handover`], in no particular order.
+pub fn handovers(p: &Palace) -> Vec<(std::time::SystemTime, PathBuf)> {
+    let mut found = Vec::new();
     let mut stack = vec![p.root.clone()];
     while let Some(d) = stack.pop() {
         let Ok(entries) = fs::read_dir(&d) else {
@@ -400,15 +413,12 @@ pub fn latest_handover(p: &Palace) -> Option<PathBuf> {
             }
             if let Ok(meta) = entry.metadata() {
                 if let Ok(modified) = meta.modified() {
-                    match &best {
-                        Some(b) if !beats(modified, &path, b) => {}
-                        _ => best = Some((modified, path)),
-                    }
+                    found.push((modified, path));
                 }
             }
         }
     }
-    best.map(|(_, p)| p)
+    found
 }
 
 #[cfg(test)]

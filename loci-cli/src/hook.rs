@@ -271,24 +271,30 @@ fn start_nudge(
             hhmm(&o.ts)
         ));
     }
+    let gaps = unclosed(history, me, wf);
+    let said = named_lately(history, me);
+    let fresh: Vec<&Line> = gaps
+        .iter()
+        .copied()
+        .filter(|e| !said.contains(unclosed_key(e).as_str()))
+        .collect();
     let mut named = None;
-    let gap = unclosed(&here, me, wf);
-    if let Some(e) = gap {
-        let key = format!("{}@{}", e.session.as_deref().unwrap_or("-"), e.epoch);
-        if !spoke_lately(history, me, |l| l.unclosed_spoken.as_deref() == Some(&key)) {
-            named = Some(key);
-            out.push(format!(
-            "The last session here ended at {} UTC and no handover was written during it. \
-             If it changed anything worth keeping, run the session-close skill for it before \
-             starting new work.",
-            hhmm(&e.ts)
-            ));
-        }
+    if !fresh.is_empty() {
+        let keys: Vec<String> = fresh.iter().map(|e| unclosed_key(e)).collect();
+        named = Some(keys.join(" "));
+        out.push(unclosed_line(&fresh, me));
     }
+    // The decisions line waits only while an unclosed session ended after the latest handover:
+    // close that one first. Older gaps, said or not, do not hold it for two weeks.
+    let latest = palace::latest_handover(wf)
+        .and_then(|p| std::fs::metadata(p).ok())
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs());
     (
         (!out.is_empty()).then(|| out.join("\n")),
         named,
-        gap.is_some(),
+        gaps.iter().any(|e| e.epoch > latest),
     )
 }
 
@@ -419,30 +425,193 @@ fn open_elsewhere<'a>(all: &[&Line], here: &[&'a Line], me: &Line) -> Option<&'a
     open
 }
 
-/// The newest substantial end, by another session, when no handover was written since that
-/// session started. A close writes its handover before the session ends, so the session's start
-/// is the line to compare with, not its end. With no start line for it (the hook was installed
-/// mid-session, or the host sends no id) it says nothing rather than guess.
-fn unclosed<'a>(here: &[&'a Line], me: &Line, wf: &palace::Palace) -> Option<&'a Line> {
+/// How far back an ended session can still be named as unclosed: two of the 7-day repeats.
+const UNCLOSED_DAYS: u64 = 14;
+
+/// Substantial ends, by other sessions, that no handover accounts for, oldest end first.
+///
+/// Each session counts once, by its latest end in the window, and only when its transcript grew
+/// by at least the close size over the run judged. Its run began at its latest start before
+/// that end, a start after a compaction aside (that is the same run going on), when the
+/// transcript grew by the close size since that start; otherwise at its first start. A
+/// handover accounts for one session only. Taking the ends oldest first, each first takes the
+/// oldest handover not yet taken that was written during its run (a close writes its handover
+/// before the session ends); then the sessions left take, in the same order, any handover not
+/// yet taken that was written after their run began (a close run afterwards). So with nine
+/// sessions ending and two handovers written, seven are named; which two the log cannot tell
+/// when their runs overlap. With no start line for a session (the hook was installed mid-session, or the
+/// host sends no id) it is not named rather than guessed at.
+fn unclosed<'a>(history: &'a [Line], me: &Line, wf: &palace::Palace) -> Vec<&'a Line> {
+    use std::collections::HashMap;
     let min = min_bytes();
-    let last_end = here
-        .iter()
-        .filter(|l| l.event == Event::End && (me.session.is_none() || l.session != me.session))
-        .filter(|l| l.transcript_bytes.unwrap_or(0) >= min)
-        .max_by_key(|l| l.epoch)?;
-    last_end.session.as_ref()?;
-    let started = here
-        .iter()
-        .filter(|l| l.session == last_end.session && l.event == Event::Start && l.epoch <= last_end.epoch)
-        .map(|l| l.epoch)
-        .min()?;
-    let handover_epoch = palace::latest_handover(wf)
-        .and_then(|p| std::fs::metadata(p).ok())
-        .and_then(|m| m.modified().ok())
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+    let since = me.epoch.saturating_sub(UNCLOSED_DAYS * 86_400);
+    // One pass over the log, so a start costs the same however many ends it holds: per session,
+    // the index of its last line that is not a compaction (any workfolder), and its starts.
+    let mut last_live: HashMap<&str, usize> = HashMap::new();
+    let mut starts_of: HashMap<&str, Vec<&'a Line>> = HashMap::new();
+    for (i, l) in history.iter().enumerate() {
+        let Some(s) = l.session.as_deref() else {
+            continue;
+        };
+        if l.event != Event::Compact {
+            last_live.insert(s, i);
+        }
+        if l.event == Event::Start {
+            starts_of.entry(s).or_default().push(l);
+        }
+    }
+    let mut ends: Vec<(&'a Line, u64)> = Vec::new();
+    for (i, l) in history.iter().enumerate() {
+        if l.workfolder != me.workfolder || l.event != Event::End || l.epoch < since {
+            continue;
+        }
+        let Some(s) = l.session.as_deref() else {
+            continue;
+        };
+        if me.session.as_deref() == Some(s) {
+            continue;
+        }
+        // A later line is the one to judge: a later end, or a start that means it is back.
+        // Later in the log, which is append-only (the epoch keeps whole seconds only), and in
+        // any workfolder: a session that came back elsewhere is not gone from here.
+        if last_live.get(s) != Some(&i) {
+            continue;
+        }
+        // The session's starts, in any workfolder, all before this, its last live line: a
+        // session judged once, at its latest end, is measured from where it began.
+        let starts = starts_of.get(s).map(Vec::as_slice).unwrap_or(&[]);
+        let Some(first) = starts.first().copied() else {
+            continue;
+        };
+        // What the transcript grew by since a start: a new session (`startup`, or a host that
+        // sends no source word) began empty; a resume or compaction began at its logged size.
+        // A resume with no size on record has no growth to measure.
+        let size = l.transcript_bytes.unwrap_or(0);
+        let grown = |s: &Line| -> Option<u64> {
+            let base = match s.detail.as_deref() {
+                None | Some("startup") => Some(0),
+                _ => s.transcript_bytes,
+            };
+            base.map(|b| size.saturating_sub(b))
+        };
+        // The run is the last stretch since a start that was not a compaction, when that
+        // stretch grew by the size that needs a close; otherwise the whole session, so a closed
+        // session reopened for a minute stays closed. Either way only growth counts: a long
+        // session resumed for a short chat needs no close of its own.
+        let last_run = starts
+            .iter()
+            .copied()
+            .rfind(|x| x.detail.as_deref() != Some("compact"));
+        let (began, grew) = match last_run.and_then(|s| grown(s).map(|g| (s, g))) {
+            Some((s, g)) if g >= min => (s.epoch, g),
+            _ => (first.epoch, grown(first).unwrap_or(size)),
+        };
+        if grew >= min {
+            ends.push((l, began));
+        }
+    }
+    if ends.is_empty() {
+        return Vec::new();
+    }
+    ends.sort_by_key(|(e, _)| e.epoch);
+    let oldest = ends.iter().map(|(_, b)| *b).min().unwrap_or(0);
+    let mut written: Vec<u64> = palace::handovers(wf)
+        .into_iter()
+        .filter_map(|(t, _)| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_secs())
-        .unwrap_or(0);
-    (handover_epoch < started).then_some(*last_end)
+        .filter(|t| *t >= oldest)
+        .collect();
+    written.sort_unstable();
+    let mut taken = vec![false; written.len()];
+    let mut take = |fits: &dyn Fn(u64) -> bool| -> bool {
+        match (0..written.len()).find(|&i| !taken[i] && fits(written[i])) {
+            Some(i) => {
+                taken[i] = true;
+                true
+            }
+            None => false,
+        }
+    };
+    // First the handovers written during a run, each to a run it falls in; then the rest, a close
+    // run after the session, to whichever sessions are still open.
+    let mut left = Vec::new();
+    for (end, began) in ends {
+        if !take(&|t| t >= began && t <= end.epoch) {
+            left.push((end, began));
+        }
+    }
+    left.into_iter()
+        .filter(|(_, began)| !take(&|t| t >= *began))
+        .map(|(end, _)| end)
+        .collect()
+}
+
+/// The key an unclosed session is recorded under: `<session>@<end epoch>`.
+fn unclosed_key(e: &Line) -> String {
+    format!("{}@{}", e.session.as_deref().unwrap_or("-"), e.epoch)
+}
+
+/// Whether a start line in the last 7 days named this key. `unclosed_spoken` holds the keys a
+/// start named, space-separated.
+/// Every key a start line here named in the last 7 days, gathered in one pass (a line naming
+/// a key within the window is the same test as the latest one doing so). `unclosed_spoken`
+/// holds the keys a start named, space-separated.
+fn named_lately<'a>(history: &'a [Line], me: &Line) -> std::collections::HashSet<&'a str> {
+    history
+        .iter()
+        .filter(|l| l.workfolder == me.workfolder)
+        .filter(|l| me.epoch.saturating_sub(l.epoch) < REVIEW_REPEAT_DAYS * 86_400)
+        .filter_map(|l| l.unclosed_spoken.as_deref())
+        .flat_map(|s| s.split(' '))
+        .collect()
+}
+
+/// An end's time as said: `HH:MM` on the day of `me`, the date before it on another day.
+fn when(e: &Line, me: &Line) -> String {
+    if e.ts.get(..10) == me.ts.get(..10) {
+        hhmm(&e.ts).to_string()
+    } else {
+        format!("{} {}", e.ts.get(..10).unwrap_or(""), hhmm(&e.ts))
+    }
+}
+
+fn unclosed_line(ends: &[&Line], me: &Line) -> String {
+    if let [e] = ends {
+        return format!(
+            "A session here ended at {} UTC and no handover was written during it. If it \
+             changed anything worth keeping, the session-close skill keeps it.",
+            when(e, me)
+        );
+    }
+    // A burst (the host closing many at once) shares one time: say each time once.
+    let mut times: Vec<String> = Vec::new();
+    for e in ends {
+        let t = when(e, me);
+        if !times.contains(&t) {
+            times.push(t);
+        }
+    }
+    // Past a handful of times the list stops helping: say the span instead, dated at both ends
+    // when it crosses days, so it never reads backwards.
+    let at = match times.split_last() {
+        Some((_, _)) if times.len() > 4 => {
+            let (a, b) = (ends[0], ends[ends.len() - 1]);
+            if a.ts.get(..10) == b.ts.get(..10) {
+                format!("between {} and {}", when(a, me), when(b, me))
+            } else {
+                let full = |e: &Line| format!("{} {}", e.ts.get(..10).unwrap_or(""), hhmm(&e.ts));
+                format!("between {} and {}", full(a), full(b))
+            }
+        }
+        Some((last, rest)) if !rest.is_empty() => format!("at {} and {last}", rest.join(", ")),
+        _ => format!("at {}", times.concat()),
+    };
+    format!(
+        "{} sessions here ended with no handover written for them ({at} UTC; a handover \
+         counts for one session). If they changed anything worth keeping, the session-close \
+         skill keeps it.",
+        ends.len()
+    )
 }
 
 fn join(a: Option<String>, b: Option<String>) -> Option<String> {
@@ -703,7 +872,18 @@ fn read_log(path: &Path) -> Vec<Line> {
     } else {
         &text
     };
-    text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect()
+    // The log is text anyone with a shell can append to, so nothing printed is taken from it as
+    // text: `ts` is rebuilt from `epoch`, and a line dated past now (with an hour of clock skew)
+    // is dropped, so it cannot stand as the latest of anything.
+    let horizon = tokens::epoch_now().saturating_add(3600);
+    text.lines()
+        .filter_map(|l| serde_json::from_str::<Line>(l).ok())
+        .filter(|l| l.epoch <= horizon)
+        .map(|mut l| {
+            l.ts = tokens::epoch_to_iso(l.epoch);
+            l
+        })
+        .collect()
 }
 
 /// Append one line, the file created owner-only in an owner-only folder. Never follows a
