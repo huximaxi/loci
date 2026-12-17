@@ -114,9 +114,9 @@ pub fn run(args: hook::Args) -> Result<Outcome, Error> {
 }
 
 /// A payload past the cap, with the part that was read.
-struct Oversize(Vec<u8>);
+pub(crate) struct Oversize(pub(crate) Vec<u8>);
 
-fn read_raw() -> Result<Vec<u8>, Oversize> {
+pub(crate) fn read_raw() -> Result<Vec<u8>, Oversize> {
     let stdin = std::io::stdin();
     if stdin.is_terminal() {
         return Ok(Vec::new());
@@ -132,7 +132,7 @@ fn read_raw() -> Result<Vec<u8>, Oversize> {
 
 /// Every string under `key` in a payload too large to parse whole: each place the quoted key is
 /// followed by `:` and a string. A match that is not a key (text inside a value) is skipped.
-fn strings_in(head: &[u8], key: &str) -> Vec<PathBuf> {
+pub(crate) fn strings_in(head: &[u8], key: &str) -> Vec<PathBuf> {
     let key = format!("\"{key}\"");
     let key = key.as_bytes();
     let mut out = Vec::new();
@@ -523,7 +523,7 @@ fn joined(p: &Path, cwd: Option<&Path>) -> Option<PathBuf> {
 }
 
 /// [`joined`], with `.` and `..` resolved by name.
-fn lexical(p: &Path, cwd: Option<&Path>) -> Option<PathBuf> {
+pub(crate) fn lexical(p: &Path, cwd: Option<&Path>) -> Option<PathBuf> {
     let base = joined(p, cwd)?;
     let mut out = PathBuf::new();
     for c in base.components() {
@@ -560,7 +560,7 @@ fn resolved(p: &Path) -> Option<PathBuf> {
 }
 
 /// The nearest workfolder holding `p`, or the given one when `p` is inside it.
-fn workfolder_of(p: &Path, root_override: Option<&Path>) -> Option<PathBuf> {
+pub(crate) fn workfolder_of(p: &Path, root_override: Option<&Path>) -> Option<PathBuf> {
     if let Some(r) = root_override {
         let r = palace::validate(r)?.root;
         for candidate in [Some(r.clone()), std::fs::canonicalize(&r).ok()].into_iter().flatten() {
