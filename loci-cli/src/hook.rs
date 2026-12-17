@@ -636,7 +636,7 @@ fn shutdown_note(here: &[&Line], named: &[&Line], me: &Line) -> Option<String> {
     let (size, first) = best?;
     Some(format!(
         "{size} sessions ended together at {} UTC: that reads as the app closing them, not as \
-         {size} separate ends, so one sweep may cover them.",
+         {size} separate ends.",
         when(first, me)
     ))
 }

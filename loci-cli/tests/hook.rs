@@ -1102,3 +1102,28 @@ fn said_at(epoch: u64) -> String {
         secs % 3600 / 60
     )
 }
+
+/// With several shutdowns holding named sessions, the largest is said, wherever it falls.
+#[test]
+fn the_largest_shutdown_is_said() {
+    let (home, wf, t) = setup("largest");
+    let chains = [&["a1", "a2", "a3"][..], &["b1", "b2", "b3", "b4"], &["c1", "c2", "c3"]];
+    // All open before any ends, so no start names an earlier chain.
+    for id in chains.iter().flat_map(|c| c.iter()) {
+        hook(&home, &wf, "start", "text", &payload(id, &t, ""));
+    }
+    for chain in chains {
+        for id in chain {
+            hook(&home, &wf, "end", "text", &payload(id, &t, ""));
+        }
+        std::thread::sleep(Duration::from_millis(3100));
+    }
+    let said = out(&hook(
+        &home,
+        &wf,
+        "start",
+        "text",
+        &payload("next", &tiny(&home), ""),
+    ));
+    assert!(said.contains(&format!("4 {TOGETHER}")), "{said}");
+}
