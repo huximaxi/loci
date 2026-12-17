@@ -3,7 +3,7 @@
 //! The loci CLI sends nothing; the agent host does, when it reads workfolder files into a
 //! model's context. This is called by the host's own hook at that moment, never by the model:
 //! after a `Read` (PostToolUse), and at session start for the entry files the host loads itself
-//! (every `CLAUDE.md` from the working folder up to the workfolder root). It writes one frame per
+//! (every `CLAUDE.md` from the working folder upward that sits in a workfolder). It writes one frame per
 //! file per session to the log `loci audit` reads, through the same writer as `loci wal record`.
 //!
 //! The frame holds the class, the destination host, the event, and (local only) the hash and
@@ -35,8 +35,14 @@ pub fn run(args: hook::Args) -> Result<Outcome, Error> {
         // before it ran sent nothing. Other tools are not covered yet, and `loci audit` says that
         // anything no writer saw is not covered.
         Some("PostToolUse") if p.text("tool_name").as_deref() == Some("Read") => {
-            ("hook.claude-code.read", p.file_path().into_iter().collect())
+            match p.file_path() {
+                Some(f) => ("hook.claude-code.read", vec![f]),
+                None => return unrecognized(),
+            }
         }
+        // A payload with no event name the hook knows: the host changed its shape, and every
+        // receipt would stop without a trace. Leave one where `loci audit` looks.
+        None if !p.is_empty() => return unrecognized(),
         _ => return Ok(Outcome::Clean),
     };
 
@@ -70,23 +76,36 @@ pub fn run(args: hook::Args) -> Result<Outcome, Error> {
     Ok(Outcome::Clean)
 }
 
+fn unrecognized() -> Result<Outcome, Error> {
+    wal_record::mark_degraded(&default_wal_path()?, "payload-unrecognized")?;
+    Ok(Outcome::Clean)
+}
+
 /// The hook payload: top-level fields from the parsed JSON, or, past the read cap, the first match
 /// of each key in the head that was read (a payload that large is asked about, never trusted).
 enum Payload {
     Whole(serde_json::Value),
     Head(Vec<u8>),
+    /// Bytes that do not parse as JSON.
+    Garbled,
 }
 
 impl Payload {
     fn read() -> Payload {
         match read_raw() {
-            Ok(b) => serde_json::from_slice(&b).map_or(Payload::Head(Vec::new()), Payload::Whole),
+            Ok(b) if b.iter().all(u8::is_ascii_whitespace) => Payload::Head(Vec::new()),
+            Ok(b) => serde_json::from_slice(&b).map_or(Payload::Garbled, Payload::Whole),
             Err(Oversize(head)) => Payload::Head(head),
         }
     }
 
+    fn is_empty(&self) -> bool {
+        matches!(self, Payload::Head(h) if h.is_empty())
+    }
+
     fn text(&self, key: &str) -> Option<String> {
         match self {
+            Payload::Garbled => None,
             Payload::Whole(v) => v.get(key)?.as_str().map(str::to_string),
             Payload::Head(h) => strings_in(h, key)
                 .into_iter()
@@ -97,6 +116,7 @@ impl Payload {
 
     fn file_path(&self) -> Option<PathBuf> {
         match self {
+            Payload::Garbled => None,
             Payload::Whole(v) => v
                 .get("tool_input")?
                 .get("file_path")?
@@ -155,10 +175,16 @@ fn route() -> (Class, String) {
 /// The host (and port) of a URL, held to the charset `wal record` accepts for `--dest`.
 fn host_of(url: &str) -> Option<String> {
     let rest = url.split_once("://").map_or(url, |(_, r)| r);
-    // Userinfo first, at the last `@` anywhere: a `#`, `?` or `/` left unencoded in a password
-    // must not end the authority early and leave the credential where the host goes.
-    let rest = rest.rsplit_once('@').map_or(rest, |(_, h)| h);
-    let hostport = rest.split(['/', '?', '#']).next()?;
+    // An `@` after the authority could end (a `/`, `?` or `#`) is ambiguous: a password with one
+    // of those left unencoded, or an `@` in the path or query. Either reading can be wrong (a
+    // credential, or a local-looking host from the path), so no host is read: `unknown`, which
+    // counts as leaving.
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let hostport = match rest.rfind('@') {
+        Some(at) if at > end => return None,
+        Some(at) => &rest[at + 1..end],
+        None => &rest[..end],
+    };
     let ok = !hostport.is_empty()
         && hostport.len() <= 253
         && !hostport.starts_with('-')
@@ -214,19 +240,22 @@ fn seen_path(wal: &Path, session: &str) -> PathBuf {
     wal.with_file_name("receipt-seen").join(session)
 }
 
-/// The path's hash and the content's hash: the same file read again unchanged is one receipt, and
-/// read again after it changed is a new one (new bytes went to the model).
+/// The path's hash with the file's size and modified time: the same file read again unchanged is
+/// one receipt, and read again after it changed is a new one (new bytes went to the model). Read
+/// from metadata, so a repeat read of a large file is not hashed again.
 fn fingerprint(path: &Path) -> String {
-    let hash = |r: &mut dyn std::io::Read| {
-        Frame::hash_payload_reader(r)
-            .map(|(h, _)| h)
-            .unwrap_or_default()
-    };
-    let name = hash(&mut path.as_os_str().as_encoded_bytes());
-    let body = open_regular(path)
-        .map(|mut f| hash(&mut f))
+    let name = Frame::hash_payload_reader(path.as_os_str().as_encoded_bytes())
+        .map(|(h, _)| h)
         .unwrap_or_default();
-    format!("{name}:{body}")
+    let (len, mtime) = std::fs::metadata(path).map_or((0, 0), |m| {
+        let t = m
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_nanos());
+        (m.len(), t)
+    });
+    format!("{name}:{len}:{mtime}")
 }
 
 /// Open without blocking and keep the handle only if it is a regular file: a FIFO swapped in after
@@ -306,16 +335,6 @@ mod tests {
                 "proxy.example.com",
             ),
             ("https://8.8.8.8", Class::ExternalCloud, "8.8.8.8"),
-            (
-                "https://u:p#x@proxy.example.com",
-                Class::ExternalCloud,
-                "proxy.example.com",
-            ),
-            (
-                "https://u:p?x/y@proxy.example.com/v1",
-                Class::ExternalCloud,
-                "proxy.example.com",
-            ),
         ] {
             let h = host_of(url).unwrap();
             assert_eq!(h, dest, "{url}");
@@ -328,5 +347,10 @@ mod tests {
         assert_eq!(host_of("https://evil.com\n<script>"), None);
         assert_eq!(host_of("https://-flag"), None);
         assert_eq!(host_of(""), None);
+        // An `@` past the authority: never a host from the path, never a credential as the host.
+        assert_eq!(host_of("https://gw.example.com/v1?tag=a@127.0.0.1"), None);
+        assert_eq!(host_of("https://gw.example.com/u/me@192.168.1.5/x"), None);
+        assert_eq!(host_of("https://u:p#x@proxy.example.com"), None);
+        assert_eq!(host_of("https://u:p?x/y@proxy.example.com/v1"), None);
     }
 }

@@ -383,3 +383,43 @@ fn a_linked_seen_folder_is_not_written_through() {
         "a seen-file was written through the link"
     );
 }
+
+#[test]
+fn a_payload_shape_the_hook_does_not_know_leaves_a_degraded_line() {
+    let (home, wf) = setup("shape");
+    let note = wf.join("rooms/work/note-secret-name.md");
+    let marker = home.join(".loci/wal/egress.degraded");
+    let lines = || {
+        fs::read_to_string(&marker)
+            .unwrap_or_default()
+            .lines()
+            .count()
+    };
+    let renamed_event = read_payload("s1", &wf, &note).replace("hook_event_name", "event");
+    let renamed_path = read_payload("s1", &wf, &note).replace("\"file_path\"", "\"path\"");
+    for (n, payload) in [renamed_event, renamed_path, "not json".to_string()]
+        .iter()
+        .enumerate()
+    {
+        let o = run(&home, payload, &[]);
+        assert_eq!(
+            o.status.code(),
+            Some(0),
+            "an unknown shape blocked the read"
+        );
+        assert_eq!(lines(), n + 1, "an unknown shape left no trace: {payload}");
+    }
+    assert!(fs::read_to_string(&marker)
+        .unwrap()
+        .lines()
+        .all(|l| l.ends_with(" payload-unrecognized")));
+    assert!(!wal(&home).exists());
+    // Nothing on stdin, and a hook event this writer deliberately skips, are not shape changes.
+    run(&home, "", &[]);
+    run(
+        &home,
+        &read_payload("s1", &wf, &note).replace("\"PostToolUse\"", "\"PreToolUse\""),
+        &[],
+    );
+    assert_eq!(lines(), 3);
+}

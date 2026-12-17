@@ -222,7 +222,10 @@ pub(crate) fn write(
     let ts = tokens::epoch_to_iso(tokens::epoch_now());
     if disabled() {
         ensure_dir(path)?;
-        write_private(&path.with_file_name("egress.disabled"), format!("{ts}\n").as_bytes())?;
+        write_private(
+            &path.with_file_name("egress.disabled"),
+            format!("{ts}\n").as_bytes(),
+        )?;
         return Ok(Written::Disabled);
     }
     let args = Args {
@@ -236,6 +239,15 @@ pub(crate) fn write(
         Ok(_) => Ok(Written::Frame),
         Err((reason, _)) => degrade(path, &ts, reason).map(|()| Written::Degraded),
     }
+}
+
+/// A lost event the caller found before any frame: one `<ts> <reason>` line, unless the writer is
+/// disabled. `reason` is a fixed word.
+pub(crate) fn mark_degraded(path: &Path, reason: &str) -> Result<(), Error> {
+    if disabled() {
+        return Ok(());
+    }
+    degrade(path, &tokens::epoch_to_iso(tokens::epoch_now()), reason)
 }
 
 /// One line per lost event: `<ts> <reason>`, the shape `loci audit` reads.

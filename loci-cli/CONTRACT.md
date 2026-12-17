@@ -433,18 +433,23 @@ What it prints, each a nudge and never an action:
   workfolder. For each, it appends one frame to the log `loci audit` reads (`~/.loci/wal/egress.jsonl`)
   through the writer `loci wal record` uses: event `hook.claude-code.read` or
   `hook.claude-code.start`, the class and destination from the host's model route, and the hash and
-  size of the file's bytes, never its path or text. The route: `CLAUDE_CODE_USE_BEDROCK` is
+  size of the whole file's bytes, never its path or text. The class names the first stop only: a
+  local proxy that forwards to a cloud model is `local`. The route: `CLAUDE_CODE_USE_BEDROCK` is
   `external-cloud` to `bedrock-runtime.amazonaws.com`, `CLAUDE_CODE_USE_VERTEX` to
-  `aiplatform.googleapis.com`; otherwise `ANTHROPIC_BASE_URL`'s host (userinfo dropped) is `local`
+  `aiplatform.googleapis.com`; otherwise `ANTHROPIC_BASE_URL`'s host (userinfo dropped; an `@` past the host's end reads no host) is `local`
   for a loopback address or `localhost`, `local-network` for a private, link-local or unique-local
   address or a `.ts.net` name, and `external-cloud` for anything else, `unknown` when no host can be
   read; unset, `api.anthropic.com`. One frame per file per session: a file read again unchanged in
-  the same session is not written again, a file read after it changed is. The files seen are kept
-  as hashes of path and content in `receipt-seen/<session>` beside the log, owner-only, never
+  the same session is not written again, a file read after it changed (size or modified time) is.
+  The files seen are kept as a hash of the path with size and modified time in `receipt-seen/<session>` beside the log, owner-only, never
   written through a link; a host that sends no session id gets no dedupe. Anyone with the user's
   authority can add to that list and so hide a later read: the receipt records what the hook saw,
   it is not a guard against the user's own account. A failed write appends `<ts> <reason>` to
-  `egress.degraded` and exits 0; `LOCI_WAL_DISABLED` writes `egress.disabled` and no frame. It
+  `egress.degraded` and exits 0 (1 only when even that marker cannot be written, or there is no home
+  folder; never 2); `LOCI_WAL_DISABLED` writes `egress.disabled` and no frame. A payload
+  with no event name it knows, a `Read` with no `file_path`, or bytes that are not JSON append
+  `payload-unrecognized` to `egress.degraded` (the host changed its shape); empty stdin and events it
+  skips by design (another tool, PreToolUse) do not. It
   prints nothing and writes nothing to the session log.
 With `--host claude-code` a nudge is printed as `{"systemMessage": ...}`, and on `start` also as
 `hookSpecificOutput.additionalContext`, so the agent sees it too. On `gate` the answer is
