@@ -282,7 +282,11 @@ fn start_nudge(
     if !fresh.is_empty() {
         let keys: Vec<String> = fresh.iter().map(|e| unclosed_key(e)).collect();
         named = Some(keys.join(" "));
-        out.push(unclosed_line(&fresh, me));
+        let mut said = unclosed_line(&fresh, me);
+        if let Some(note) = shutdown_note(&here, &fresh, me) {
+            said = format!("{said} {note}");
+        }
+        out.push(said);
     }
     // The decisions line waits only while an unclosed session ended after the latest handover:
     // close that one first. Older gaps, said or not, do not hold it for two weeks.
@@ -612,6 +616,52 @@ fn unclosed_line(ends: &[&Line], me: &Line) -> String {
          skill keeps it.",
         ends.len()
     )
+}
+
+/// Ends this close together, chained, read as one shutdown.
+const BURST_GAP_SECS: u64 = 2;
+/// At least this many sessions ending in one chain make a shutdown, not a coincidence.
+const BURST_MIN: usize = 3;
+
+/// The host ends every open session when it quits or restarts, and sends the same reason word
+/// for each (`other`, for one), so the log alone reads them as separate goodbyes. A chain of
+/// ends by different sessions, each within 2 seconds of the last, at least 3 long, is said as
+/// one shutdown, when a named session ended in it. With several, the largest is said.
+fn shutdown_note(here: &[&Line], named: &[&Line], me: &Line) -> Option<String> {
+    let mut ends: Vec<&Line> = here
+        .iter()
+        .copied()
+        .filter(|l| l.event == Event::End && l.session.is_some())
+        .collect();
+    ends.sort_by_key(|l| l.epoch);
+    let mut best: Option<(usize, &Line)> = None;
+    let mut i = 0;
+    while i < ends.len() {
+        let mut j = i + 1;
+        while j < ends.len() && ends[j].epoch - ends[j - 1].epoch <= BURST_GAP_SECS {
+            j += 1;
+        }
+        let chain = &ends[i..j];
+        let mut sessions: Vec<&str> = chain.iter().filter_map(|l| l.session.as_deref()).collect();
+        sessions.sort_unstable();
+        sessions.dedup();
+        let holds_named = named
+            .iter()
+            .any(|n| chain.iter().any(|c| std::ptr::eq(*c, *n)));
+        if sessions.len() >= BURST_MIN
+            && holds_named
+            && best.is_none_or(|(n, _)| sessions.len() > n)
+        {
+            best = Some((sessions.len(), chain[0]));
+        }
+        i = j;
+    }
+    let (size, first) = best?;
+    Some(format!(
+        "{size} sessions ended together at {} UTC: that reads as the app closing them, not as \
+         {size} separate ends.",
+        when(first, me)
+    ))
 }
 
 fn join(a: Option<String>, b: Option<String>) -> Option<String> {
