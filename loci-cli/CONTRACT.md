@@ -339,7 +339,8 @@ through. Keep `--log` out of any folder a model can write. The log is read befor
 16 MB only its newest 16 MB is read (the cut first line dropped), which holds every window below.
 What it prints, each a nudge and never an action:
 - `start`: another session (a different id) started on this workfolder in the last 12 hours with no
-  `end` after it in any workfolder (a session that moved into a nested workfolder ends there); or the newest `end` of another session, with a transcript of at least 150 KB
+  `end` after it in any workfolder (a session that moved into a nested workfolder ends
+  there); or the newest `end` of another session, with a transcript of at least 150 KB
   (`LOCI_HOOK_MIN_KB`), had no handover written during it: the newest handover `loci handover`
   would show is older than that session's first `start` line. A close writes its handover before
   the session ends, so the start is the line compared. An end with no `start` on record (the hook
