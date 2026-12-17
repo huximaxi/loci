@@ -764,3 +764,112 @@ fn many_end_times_are_said_as_a_span() {
         "{said}"
     );
 }
+
+/// A long session resumed for a short chat grew too little to need a close of its own.
+#[test]
+fn a_resume_that_grew_little_is_not_named() {
+    let (home, wf, t) = setup("small_growth");
+    // Its first start is not on record: the hook met it as a resume with 200 KB already behind.
+    let resume = payload("a", &t, r#","source":"resume""#);
+    hook(&home, &wf, "start", "text", &resume);
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    let said = out(&hook(
+        &home,
+        &wf,
+        "start",
+        "text",
+        &payload("b", &tiny(&home), ""),
+    ));
+    assert!(!said.contains("no handover"), "{said}");
+}
+
+/// A resume whose size was not sent has no growth to measure: the whole session is judged.
+#[test]
+fn a_resume_with_no_size_is_judged_with_the_whole_session() {
+    let (home, wf, t) = setup("no_size");
+    hook(
+        &home,
+        &wf,
+        "start",
+        "text",
+        &payload("a", &t, r#","source":"startup""#),
+    );
+    std::thread::sleep(Duration::from_millis(1100));
+    handover(&wf, "HANDOVER-a.md", "# h\n## Decisions\nNone.\n", 0);
+    std::thread::sleep(Duration::from_millis(1100));
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    let no_path = r#"{"session_id":"a","source":"resume"}"#;
+    hook(&home, &wf, "start", "text", no_path);
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    let said = out(&hook(
+        &home,
+        &wf,
+        "start",
+        "text",
+        &payload("b", &tiny(&home), ""),
+    ));
+    assert!(!said.contains("no handover"), "{said}");
+}
+
+/// A session that came back in another workfolder is not gone from the one it ended in.
+#[test]
+fn a_session_back_in_another_workfolder_is_not_named() {
+    let (home, wf, t) = setup("back_elsewhere");
+    let room = wf.join("rooms/work");
+    fs::create_dir_all(room.join("drafts")).unwrap();
+    fs::write(room.join("drafts/CLAUDE.md"), "# drafts\n").unwrap();
+    hook(&home, &room, "start", "text", &payload("a", &t, ""));
+    hook(&home, &room, "end", "text", &payload("a", &t, ""));
+    let resume = payload("a", &t, r#","source":"resume""#);
+    hook(&home, &wf, "start", "text", &resume);
+    let said = out(&hook(
+        &home,
+        &room,
+        "start",
+        "text",
+        &payload("b", &tiny(&home), ""),
+    ));
+    assert!(!said.contains("no handover"), "{said}");
+}
+
+/// A span that crosses days carries the date at both ends, so it never reads backwards.
+#[test]
+fn a_span_into_today_is_dated_at_both_ends() {
+    let (home, wf, t) = setup("span_today");
+    let small = tiny(&home);
+    hook(&home, &wf, "start", "text", &payload("probe", &small, ""));
+    hook(&home, &wf, "end", "text", &payload("probe", &small, ""));
+    let root = first_workfolder(&home);
+    // Today's session is open before the older lines land, so its start names none of them.
+    hook(&home, &wf, "start", "text", &payload("today", &t, ""));
+    let now = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let mut f = fs::File::options().append(true).open(log(&home)).unwrap();
+    for i in 1..=4u64 {
+        let at = now - i * 86_400;
+        let day = 5 - i;
+        for event in ["start", "end"] {
+            writeln!(
+                f,
+                r#"{{"ts":"2000-01-0{day}T10:00:00Z","epoch":{at},"event":"{event}","session":"s{i}","workfolder":"{root}","detail":null,"transcript_bytes":300000}}"#
+            )
+            .unwrap();
+        }
+    }
+    drop(f);
+    hook(&home, &wf, "end", "text", &payload("today", &t, ""));
+    let said = out(&hook(
+        &home,
+        &wf,
+        "start",
+        "text",
+        &payload("b", &small, ""),
+    ));
+    let today = &fs::read_to_string(log(&home)).unwrap();
+    let last: serde_json::Value = serde_json::from_str(today.lines().last().unwrap()).unwrap();
+    let day = &last["ts"].as_str().unwrap()[..10];
+    assert!(said.contains("between 2000-01-01 10:00 and "), "{said}");
+    assert!(said.contains(&format!("and {day} ")), "{said}");
+}

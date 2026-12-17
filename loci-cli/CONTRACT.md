@@ -337,12 +337,15 @@ through. Keep `--log` out of any folder a model can write. The log is read befor
 16 MB only its newest 16 MB is read (the cut first line dropped), which holds every window below.
 What it prints, each a nudge and never an action:
 - `start`: another session (a different id) started on this workfolder in the last 12 hours with no
-  `end` after it; or other sessions ended here in the last 14 days, each with a transcript of at
-  least 150 KB (`LOCI_HOOK_MIN_KB`), and no handover accounts for them. Each session is judged by
-  its latest `end`, and not at all when a later line of it shows it back. Its run began at its
-  latest `start` before that end, a `start` after a compaction aside, when the transcript grew
-  by at least 150 KB since that start; otherwise at its first `start`, so a closed session
-  reopened for a moment stays closed. A handover (any file
+  `end` after it; or other sessions ended here in the last 14 days, each having grown its transcript by
+  at least 150 KB (`LOCI_HOOK_MIN_KB`) over the run judged, and no handover accounts for them.
+  Growth is the end's size less the size at the run's start; a new session (`startup`, or no
+  source word) starts at 0, and a resume or compaction at the size its `start` line recorded.
+  Each session is judged by its latest `end`, and not at all when a later line of it, in any
+  workfolder, shows it back. Its run began at its latest `start` before that end, a `start`
+  after a compaction aside, when the transcript grew by at least 150 KB since that start;
+  otherwise at its first `start` here, so a closed session reopened for a moment stays closed,
+  and a resume with no size on record is judged that way too. A handover (any file
   `loci handover` would consider) accounts for one session only: taking the ends oldest first,
   each takes the oldest handover not yet taken that was written during its run (a close writes
   its handover before the session ends); then the sessions left, in the same order, take any not
@@ -352,7 +355,7 @@ What it prints, each a nudge and never an action:
   the host sends no id) is not named. A host that sends no `transcript_path` has no size, so its
   sessions count as small and are not named either. One session is named by its end time; more
   are counted on one line, each end time said once, or past four times the
-  span from the first to the last. A time on another day than the start's
+  span from the first to the last, dated at both ends when it crosses days. A time on another day than the start's
   carries its date. Each is said once, then again after 7 days while
   no handover accounts for it; the start line that printed it carries `unclosed_spoken`, the
   named `<session>@<end epoch>` keys separated by spaces. The

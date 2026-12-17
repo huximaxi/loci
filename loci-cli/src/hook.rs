@@ -270,7 +270,7 @@ fn start_nudge(
             hhmm(&o.ts)
         ));
     }
-    let gaps = unclosed(&here, me, wf);
+    let gaps = unclosed(history, &here, me, wf);
     let fresh: Vec<&Line> = gaps
         .iter()
         .copied()
@@ -406,9 +406,10 @@ const UNCLOSED_DAYS: u64 = 14;
 
 /// Substantial ends, by other sessions, that no handover accounts for, oldest end first.
 ///
-/// Each session counts once, by its latest end in the window. Its run began at its latest start
-/// before that end, a start after a compaction aside (that is the same run going on), when the
-/// transcript grew by at least the close size since that start; otherwise at its first start. A
+/// Each session counts once, by its latest end in the window, and only when its transcript grew
+/// by at least the close size over the run judged. Its run began at its latest start before
+/// that end, a start after a compaction aside (that is the same run going on), when the
+/// transcript grew by the close size since that start; otherwise at its first start. A
 /// handover accounts for one session only. Taking the ends oldest first, each first takes the
 /// oldest handover not yet taken that was written during its run (a close writes its handover
 /// before the session ends); then the sessions left take, in the same order, any handover not
@@ -416,44 +417,64 @@ const UNCLOSED_DAYS: u64 = 14;
 /// sessions ending and two handovers written, seven are named; which two the log cannot tell
 /// when their runs overlap. With no start line for a session (the hook was installed mid-session, or the
 /// host sends no id) it is not named rather than guessed at.
-fn unclosed<'a>(here: &[&'a Line], me: &Line, wf: &palace::Palace) -> Vec<&'a Line> {
+fn unclosed<'a>(
+    history: &[Line],
+    here: &[&'a Line],
+    me: &Line,
+    wf: &palace::Palace,
+) -> Vec<&'a Line> {
     let min = min_bytes();
     let since = me.epoch.saturating_sub(UNCLOSED_DAYS * 86_400);
     let mut ends: Vec<(&'a Line, u64)> = Vec::new();
     for (i, l) in here.iter().copied().enumerate() {
-        if l.event != Event::End || l.epoch < since || l.transcript_bytes.unwrap_or(0) < min {
+        if l.event != Event::End || l.epoch < since {
             continue;
         }
         if l.session.is_none() || (me.session.is_some() && l.session == me.session) {
             continue;
         }
         // A later end is the one to judge; a later start means it is back, and open again.
-        // Later in the log, which is append-only: the epoch keeps whole seconds only.
-        let later = here[i + 1..]
-            .iter()
-            .any(|x| x.session == l.session && x.event != Event::Compact);
+        // Later in the log, which is append-only (the epoch keeps whole seconds only), and in
+        // any workfolder: a session that came back elsewhere is not gone from here.
+        let at = history.iter().position(|x| std::ptr::eq(x, l));
+        let later = at.is_some_and(|at| {
+            history[at + 1..]
+                .iter()
+                .any(|x| x.session == l.session && x.event != Event::Compact)
+        });
         if later {
             continue;
         }
         let starts = || {
             here[..i]
                 .iter()
+                .copied()
                 .filter(|x| x.session == l.session && x.event == Event::Start)
         };
-        // The run is the last stretch since a start that was not a compaction. A resume whose
-        // stretch grew the transcript by less than the size that needs a close is judged with
-        // the whole session instead: a closed session reopened for a minute stays closed.
-        let first = starts().map(|x| x.epoch).min();
+        let Some(first) = starts().next() else {
+            continue;
+        };
+        // What the transcript grew by since a start: a new session (`startup`, or a host that
+        // sends no source word) began empty; a resume or compaction began at its logged size.
+        // A resume with no size on record has no growth to measure.
+        let size = l.transcript_bytes.unwrap_or(0);
+        let grown = |s: &Line| -> Option<u64> {
+            let base = match s.detail.as_deref() {
+                None | Some("startup") => Some(0),
+                _ => s.transcript_bytes,
+            };
+            base.map(|b| size.saturating_sub(b))
+        };
+        // The run is the last stretch since a start that was not a compaction, when that
+        // stretch grew by the size that needs a close; otherwise the whole session, so a closed
+        // session reopened for a minute stays closed. Either way only growth counts: a long
+        // session resumed for a short chat needs no close of its own.
         let last_run = starts().rfind(|x| x.detail.as_deref() != Some("compact"));
-        let grew = |s: &Line| {
-            let at_start = s.transcript_bytes.unwrap_or(0);
-            l.transcript_bytes.unwrap_or(0).saturating_sub(at_start) >= min
+        let (began, grew) = match last_run.and_then(|s| grown(s).map(|g| (s, g))) {
+            Some((s, g)) if g >= min => (s.epoch, g),
+            _ => (first.epoch, grown(first).unwrap_or(size)),
         };
-        let began = match last_run {
-            Some(s) if grew(s) => Some(s.epoch),
-            _ => first,
-        };
-        if let Some(began) = began {
+        if grew >= min {
             ends.push((l, began));
         }
     }
@@ -521,8 +542,7 @@ fn unclosed_line(ends: &[&Line], me: &Line) -> String {
     if let [e] = ends {
         return format!(
             "A session here ended at {} UTC and no handover was written during it. If it \
-             changed anything worth keeping, run the session-close skill for it before \
-             starting new work.",
+             changed anything worth keeping, the session-close skill keeps it.",
             when(e, me)
         );
     }
@@ -534,16 +554,25 @@ fn unclosed_line(ends: &[&Line], me: &Line) -> String {
             times.push(t);
         }
     }
-    // Past a handful of times the list stops helping: say the span instead.
+    // Past a handful of times the list stops helping: say the span instead, dated at both ends
+    // when it crosses days, so it never reads backwards.
     let at = match times.split_last() {
-        Some((last, _)) if times.len() > 4 => format!("between {} and {last}", times[0]),
+        Some((_, _)) if times.len() > 4 => {
+            let (a, b) = (ends[0], ends[ends.len() - 1]);
+            if a.ts.get(..10) == b.ts.get(..10) {
+                format!("between {} and {}", when(a, me), when(b, me))
+            } else {
+                let full = |e: &Line| format!("{} {}", e.ts.get(..10).unwrap_or(""), hhmm(&e.ts));
+                format!("between {} and {}", full(a), full(b))
+            }
+        }
         Some((last, rest)) if !rest.is_empty() => format!("at {} and {last}", rest.join(", ")),
         _ => format!("at {}", times.concat()),
     };
     format!(
         "{} sessions here ended with no handover written for them ({at} UTC; a handover \
-         counts for one session). If they changed anything worth keeping, run the \
-         session-close skill for each before starting new work.",
+         counts for one session). If they changed anything worth keeping, the session-close \
+         skill keeps it.",
         ends.len()
     )
 }
