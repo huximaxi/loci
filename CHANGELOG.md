@@ -7,6 +7,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.4.0] - 2026-12-17
+
+A gate that asks before trusted memory changes, and the egress receipt's first host writer. The
+methodology anchor is unchanged (`2.1-candidate`, stable `2.0`), and so is `loci-wal` (0.2.0).
+
 ### Added
 - `loci hook read` (experimental, opt-in): the egress receipt's first writer. Installed as a Claude
   Code hook (`templates/hooks/claude-code/receipt.json`, two settings entries to add and to delete),

@@ -18,7 +18,7 @@ AI reads and writes like a small local database. It ships as a kit of plain-text
 any file-aware AI can run. What you settle once stays settled, in files you can read, move
 or delete. Local-first. No cloud, no accounts, no lock-in.
 
-The CLI in this repo (v2.3.0) is an optional door into the workfolder. You do not need it
+The CLI in this repo (v2.4.0) is an optional door into the workfolder. You do not need it
 to start.
 
 ## Start in plain markdown (the door)
@@ -74,9 +74,9 @@ Two ways, and the door is the first. The workfolder is the same underneath both.
 | Run mode | What it is |
 |---|---|
 | **Plain markdown** | The door. Clone `templates/`, point any file-aware AI at `PALACE.md`. No build. |
-| **CLI** | [`loci-cli/`](loci-cli/) (v2.3.0, optional). A small Rust binary that reads your workfolder from the terminal: `loci status`, `loci crystals`, `loci read`, `loci handover`, `loci check`, `loci tokens`, `loci rain`, `loci recall` (experimental), `loci verify-cite` (experimental), `loci init`. Mostly reads (`new` and `init` write); it never starts an agent. No network. No inference. See [loci-cli/README.md](loci-cli/README.md). |
+| **CLI** | [`loci-cli/`](loci-cli/) (v2.4.0, optional). A small Rust binary that reads your workfolder from the terminal: `loci status`, `loci crystals`, `loci read`, `loci handover`, `loci check`, `loci tokens`, `loci rain`, `loci recall` (experimental), `loci verify-cite` (experimental), `loci init`. Mostly reads (`new` and `init` write); it never starts an agent. No network. No inference. See [loci-cli/README.md](loci-cli/README.md). |
 
-One version line: the CLI, the templates kit and the methodology share the major version 2 (this release is `2.3.0`; `loci --version` also prints the format it reads, loci format 2). The methodology version and full changelog: [PALACE-METHODOLOGY.md](PALACE-METHODOLOGY.md).
+One version line: the CLI, the templates kit and the methodology share the major version 2 (this release is `2.4.0`; `loci --version` also prints the format it reads, loci format 2). The methodology version and full changelog: [PALACE-METHODOLOGY.md](PALACE-METHODOLOGY.md).
 
 ## Discoveries
 
