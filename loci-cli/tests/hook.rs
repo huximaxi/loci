@@ -734,6 +734,83 @@ fn an_older_gap_does_not_hold_the_decisions_line() {
     assert!(said.contains(NO_DECISIONS), "{said}");
 }
 
+const TOGETHER: &str = "sessions ended together at";
+
+/// The app quitting ends every open session at once: said as one shutdown.
+#[test]
+fn ends_in_one_burst_are_said_as_one_shutdown() {
+    let (home, wf, t) = setup("shutdown");
+    let ids = ["a", "b", "c", "d"];
+    for id in ids {
+        hook(&home, &wf, "start", "text", &payload(id, &t, ""));
+    }
+    for id in ids {
+        hook(
+            &home,
+            &wf,
+            "end",
+            "text",
+            &payload(id, &t, r#","reason":"other""#),
+        );
+    }
+    let said = out(&hook(
+        &home,
+        &wf,
+        "start",
+        "text",
+        &payload("e", &tiny(&home), ""),
+    ));
+    assert!(said.contains(&format!("4 {TOGETHER}")), "{said}");
+}
+
+/// Ends spread over time are separate ends, however many.
+#[test]
+fn ends_apart_are_not_a_shutdown() {
+    let (home, wf, t) = setup("apart");
+    let ids = ["a", "b", "c"];
+    for id in ids {
+        hook(&home, &wf, "start", "text", &payload(id, &t, ""));
+    }
+    for id in ids {
+        hook(&home, &wf, "end", "text", &payload(id, &t, ""));
+        std::thread::sleep(Duration::from_millis(3100));
+    }
+    let said = out(&hook(
+        &home,
+        &wf,
+        "start",
+        "text",
+        &payload("e", &tiny(&home), ""),
+    ));
+    assert!(said.contains("3 sessions here ended"), "{said}");
+    assert!(!said.contains(TOGETHER), "{said}");
+}
+
+/// A burst that holds no session being named is not mentioned.
+#[test]
+fn a_burst_of_small_sessions_is_not_mentioned() {
+    let (home, wf, t) = setup("small_burst");
+    let small = tiny(&home);
+    for id in ["a", "b", "c"] {
+        hook(&home, &wf, "start", "text", &payload(id, &small, ""));
+    }
+    hook(&home, &wf, "start", "text", &payload("big", &t, ""));
+    for id in ["a", "b", "c"] {
+        hook(&home, &wf, "end", "text", &payload(id, &small, ""));
+    }
+    std::thread::sleep(Duration::from_millis(3100));
+    hook(&home, &wf, "end", "text", &payload("big", &t, ""));
+    let said = out(&hook(
+        &home,
+        &wf,
+        "start",
+        "text",
+        &payload("e", &small, ""),
+    ));
+    assert!(said.contains("no handover was written during it"), "{said}");
+    assert!(!said.contains(TOGETHER), "{said}");
+}
+
 /// Many end times are said as a span, not a list.
 #[test]
 fn many_end_times_are_said_as_a_span() {

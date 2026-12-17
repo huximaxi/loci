@@ -357,8 +357,12 @@ What it prints, each a nudge and never an action:
   the host sends no id) is not named. A host that sends no `transcript_path` has no size, so its
   sessions count as small and are not named either. One session is named by its end time; more
   are counted on one line, each end time said once, or past four times the
-  span from the first to the last, dated at both ends when it crosses days. A time on another day than the start's
-  carries its date. Each is said once, then again after 7 days while
+  span from the first to the last, dated at both ends when it crosses days. A time on another
+  day than the start's carries its date. When a named session ended in a shutdown (at least 3
+  sessions ending in one chain, each end within 2 seconds of the one before, whatever their
+  reason word or size: a host ends every open session when it quits), the line adds how many
+  ended together and when; with several such chains, the largest. Each is said once, then again
+  after 7 days while
   no handover accounts for it; the start line that printed it carries `unclosed_spoken`, the
   named `<session>@<end epoch>` keys separated by spaces. The
   open-elsewhere line is said at every start while it holds (12 hours at most). Or the latest
