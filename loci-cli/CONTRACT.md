@@ -341,10 +341,11 @@ What it prints, each a nudge and never an action:
   at least 150 KB (`LOCI_HOOK_MIN_KB`) over the run judged, and no handover accounts for them.
   Growth is the end's size less the size at the run's start; a new session (`startup`, or no
   source word) starts at 0, and a resume or compaction at the size its `start` line recorded.
-  Each session is judged by its latest `end`, and not at all when a later line of it, in any
-  workfolder, shows it back. Its run began at its latest `start` before that end, a `start`
-  after a compaction aside, when the transcript grew by at least 150 KB since that start;
-  otherwise at its first `start` here, so a closed session reopened for a moment stays closed,
+  Each session is judged once, by its latest `end` in any workfolder (an earlier end here, with
+  a later line of it elsewhere, is left to that one), and its starts are read in every
+  workfolder, so a session that worked in a room and ended at the root is measured from the room.
+  Its run began at its latest `start` before that end, a `start` after a compaction aside, when
+  the transcript grew by at least 150 KB since that start; otherwise at its first `start`, so a closed session reopened for a moment stays closed,
   and a resume with no size on record is judged that way too. A handover (any file
   `loci handover` would consider) accounts for one session only: taking the ends oldest first,
   each takes the oldest handover not yet taken that was written during its run (a close writes

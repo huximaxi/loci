@@ -873,3 +873,69 @@ fn a_span_into_today_is_dated_at_both_ends() {
     assert!(said.contains("between 2000-01-01 10:00 and "), "{said}");
     assert!(said.contains(&format!("and {day} ")), "{said}");
 }
+
+/// Work done in a room, then a short return at the root: the session is judged once, at its
+/// latest end, and measured from where it began, so the room's work is not lost between the two.
+#[test]
+fn work_in_a_room_then_a_short_return_at_the_root_is_named() {
+    let (home, wf, t) = setup("room_then_root");
+    let room = wf.join("rooms/work");
+    fs::create_dir_all(room.join("drafts")).unwrap();
+    fs::write(room.join("drafts/CLAUDE.md"), "# drafts\n").unwrap();
+    let small = tiny(&home);
+    hook(
+        &home,
+        &room,
+        "start",
+        "text",
+        &payload("a", &small, r#","source":"startup""#),
+    );
+    hook(&home, &room, "end", "text", &payload("a", &t, ""));
+    let resume = payload("a", &t, r#","source":"resume""#);
+    hook(&home, &wf, "start", "text", &resume);
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    let at_root = out(&hook(
+        &home,
+        &wf,
+        "start",
+        "text",
+        &payload("b", &small, ""),
+    ));
+    assert!(
+        at_root.contains("no handover was written during it"),
+        "{at_root}"
+    );
+    let in_room = out(&hook(
+        &home,
+        &room,
+        "start",
+        "text",
+        &payload("c", &small, ""),
+    ));
+    assert!(
+        !in_room.contains("no handover"),
+        "judged once, at the root: {in_room}"
+    );
+}
+
+/// A `startup` session began empty, whatever its transcript held when the start was logged.
+#[test]
+fn a_startup_counts_from_zero() {
+    let (home, wf, t) = setup("startup_zero");
+    hook(
+        &home,
+        &wf,
+        "start",
+        "text",
+        &payload("a", &t, r#","source":"startup""#),
+    );
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    let said = out(&hook(
+        &home,
+        &wf,
+        "start",
+        "text",
+        &payload("b", &tiny(&home), ""),
+    ));
+    assert!(said.contains("no handover was written during it"), "{said}");
+}

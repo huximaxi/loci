@@ -445,8 +445,14 @@ fn unclosed<'a>(
         if later {
             continue;
         }
+        // The session's starts before this end, in any workfolder: a session judged once, at
+        // its latest end, is measured from where it began, even if that was another folder.
+        let before: Vec<&Line> = match at {
+            Some(at) => history[..at].iter().collect(),
+            None => here[..i].to_vec(),
+        };
         let starts = || {
-            here[..i]
+            before
                 .iter()
                 .copied()
                 .filter(|x| x.session == l.session && x.event == Event::Start)
