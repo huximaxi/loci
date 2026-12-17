@@ -330,7 +330,9 @@ payload comes on stdin as JSON and is read for five fields only: `session_id`, `
 (only its byte size is kept), and the first present of `trigger`, `reason`, `source`. Anything else,
 or a payload that does not parse, is ignored. It never reads the transcript.
 It appends one line per call: `ts`, `epoch`, `event`, `session`, `workfolder`, `detail`,
-`transcript_bytes`. `session` is held to letters, digits, `-` and `_` (64 at most) and `detail` to
+`transcript_bytes`. Each line is filed under the workfolder the call came from. "After" in the
+rules below means later in the log, which is append-only, not a later `epoch`: an end and a
+resume can share a second. `session` is held to letters, digits, `-` and `_` (64 at most) and `detail` to
 lowercase letters, `_` and `-` (32 at most); a value outside its rule is stored as `null`. A new log
 and its directory are created owner-only, and a link at the log path is refused, never written
 through. Keep `--log` out of any folder a model can write. The log is read before each append, as untrusted text: each line's `ts` is rebuilt from its `epoch`, so a
@@ -338,7 +340,8 @@ printed time comes only from a number, and a line dated more than an hour ahead 
 16 MB only its newest 16 MB is read (the cut first line dropped), which holds every window below.
 What it prints, each a nudge and never an action:
 - `start`: another session (a different id) started on this workfolder in the last 12 hours with no
-  `end` after it; or other sessions ended here in the last 14 days, each having grown its transcript by
+  `end` after it in any workfolder (a session that moved into a nested workfolder ends
+  there); or other sessions ended here in the last 14 days, each having grown its transcript by
   at least 150 KB (`LOCI_HOOK_MIN_KB`) over the run judged, and no handover accounts for them.
   Growth is the end's size less the size at the run's start; a new session (`startup`, or no
   source word) starts at 0, and a resume or compaction at the size its `start` line recorded.

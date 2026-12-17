@@ -1127,3 +1127,54 @@ fn the_largest_shutdown_is_said() {
     ));
     assert!(said.contains(&format!("4 {TOGETHER}")), "{said}");
 }
+
+/// A room that is a workfolder of its own (a marker and a room inside), like a design room
+/// holding its projects: a session that moves into it is detected there.
+fn nested(wf: &Path) -> PathBuf {
+    let room = wf.join("rooms/work");
+    fs::create_dir_all(room.join("drafts")).unwrap();
+    fs::write(room.join("drafts/CLAUDE.md"), "# drafts\n").unwrap();
+    room
+}
+
+fn last_workfolder(home: &Path) -> String {
+    let text = fs::read_to_string(log(home)).unwrap();
+    let v: serde_json::Value = serde_json::from_str(text.lines().last().unwrap()).unwrap();
+    v["workfolder"].as_str().unwrap().to_string()
+}
+
+/// A session that starts at the root and ends inside a nested workfolder has ended: the root does
+/// not see it open for 12 more hours. Each line stays where it was made.
+#[test]
+fn a_session_that_ends_in_a_nested_workfolder_is_not_open_at_the_root() {
+    let (home, wf, t) = setup("moved");
+    let room = nested(&wf);
+    hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    let root = last_workfolder(&home);
+    hook(&home, &room, "end", "text", &payload("a", &t, ""));
+    let filed = last_workfolder(&home);
+    assert!(
+        filed != root && filed.ends_with("work"),
+        "filed where it was made: {filed}"
+    );
+    let next = hook(&home, &wf, "start", "text", &payload("b", &tiny(&home), ""));
+    assert!(!out(&next).contains("Another session"), "{}", out(&next));
+}
+
+/// An end and a resume in the same second: the resume comes later in the log, so the session
+/// is open again.
+#[test]
+fn a_session_resumed_in_the_same_second_it_ended_is_open() {
+    let (home, wf, t) = setup("same_second");
+    hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    hook(
+        &home,
+        &wf,
+        "start",
+        "text",
+        &payload("a", &t, r#","source":"resume""#),
+    );
+    let next = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
+    assert!(out(&next).contains("Another session"), "{}", out(&next));
+}

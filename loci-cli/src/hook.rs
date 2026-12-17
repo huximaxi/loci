@@ -262,7 +262,8 @@ fn start_nudge(
         .filter(|l| l.workfolder == me.workfolder)
         .collect();
     let mut out = Vec::new();
-    if let Some(o) = open_elsewhere(&here, me) {
+    let all: Vec<&Line> = history.iter().collect();
+    if let Some(o) = open_elsewhere(&all, &here, me) {
         out.push(format!(
             "Another session has been open on this workfolder since {} UTC, with no end recorded \
              (or it stopped without one). If you both write here, decide who owns which files, \
@@ -388,18 +389,40 @@ fn records_decisions(text: &str) -> bool {
     false
 }
 
-/// The newest start of another session inside the window with no end (or later start) after it.
-fn open_elsewhere<'a>(here: &[&'a Line], me: &Line) -> Option<&'a Line> {
+/// The newest start here of another session inside the window with no end after it. The end is
+/// looked for in `all`, every line of the log in order, so a session that started here and
+/// ended in another workfolder (it moved into a nested one) is ended. After means later in the
+/// log, which is append-only: the epoch keeps whole seconds, and an end and a resume can share
+/// one.
+fn open_elsewhere<'a>(all: &[&Line], here: &[&'a Line], me: &Line) -> Option<&'a Line> {
+    use std::collections::HashMap;
     let since = me.epoch.saturating_sub(OPEN_HOURS * 3600);
+    // One pass, so a start costs the same however long the log: each line's place in it, and
+    // each session's last end.
+    let mut place: HashMap<*const Line, usize> = HashMap::with_capacity(all.len());
+    let mut last_end: HashMap<&str, usize> = HashMap::new();
+    for (i, x) in all.iter().enumerate() {
+        place.insert(*x as *const Line, i);
+        if x.event == Event::End {
+            if let Some(s) = x.session.as_deref() {
+                last_end.insert(s, i);
+            }
+        }
+    }
     let mut open: Option<&Line> = None;
-    for l in here.iter().filter(|l| l.epoch >= since) {
-        if l.session.is_none() || l.session == me.session {
+    for l in here
+        .iter()
+        .filter(|l| l.epoch >= since && l.event != Event::End)
+    {
+        let Some(s) = l.session.as_deref() else {
+            continue;
+        };
+        if l.session == me.session {
             continue;
         }
-        let ended = here.iter().any(|x| {
-            x.session == l.session && x.event == Event::End && x.epoch >= l.epoch
-        });
-        if l.event != Event::End && !ended && open.is_none_or(|o| l.epoch > o.epoch) {
+        let at = place.get(&(*l as *const Line));
+        let ended = at.is_some_and(|at| last_end.get(s).is_some_and(|e| e > at));
+        if !ended && open.is_none_or(|o| l.epoch > o.epoch) {
             open = Some(l);
         }
     }
@@ -1027,11 +1050,19 @@ mod tests {
         let b_end = l(98_500, Event::End, "b", 0);
         let old = l(1_000, Event::Start, "old", 0);
         let here = vec![&a, &b, &b_end, &old];
-        assert_eq!(open_elsewhere(&here, &me).and_then(|o| o.session.clone()), Some("a".into()));
+        assert_eq!(open_elsewhere(&here, &here, &me).and_then(|o| o.session.clone()), Some("a".into()));
         let here = vec![&b, &b_end, &old];
-        assert!(open_elsewhere(&here, &me).is_none(), "ended or out-of-window starts are not open");
+        assert!(open_elsewhere(&here, &here, &me).is_none(), "ended or out-of-window starts are not open");
         let mine = l(99_500, Event::Start, "me", 0);
-        assert!(open_elsewhere(&[&mine], &me).is_none(), "a resume of this session is not another one");
+        assert!(open_elsewhere(&[&mine], &[&mine], &me).is_none(), "a resume of this session is not another one");
+        // Ended in another workfolder: the end is in the log, not here.
+        let all = vec![&a, &b, &b_end];
+        let here = vec![&a, &b];
+        let a_end = l(99_100, Event::End, "a", 0);
+        let mut all_a = all.clone();
+        all_a.push(&a_end);
+        assert_eq!(open_elsewhere(&all, &here, &me).and_then(|o| o.session.clone()), Some("a".into()));
+        assert!(open_elsewhere(&all_a, &here, &me).is_none(), "a ended elsewhere");
     }
 
     #[test]
