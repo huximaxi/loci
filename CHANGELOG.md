@@ -8,6 +8,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- `loci hook read` (experimental, opt-in): the egress receipt's first writer. Installed as a Claude
+  Code hook (`templates/hooks/claude-code/receipt.json`, two settings entries to add and to delete),
+  it writes one frame per file per session when the host reads a workfolder file into a model's
+  context: the class and the host the model runs on, from the host's model route, and the file's
+  hash and size in the local log. Never the path, never the content. It never blocks the read: a
+  failed write, or a missing `loci`, leaves a line in `egress.degraded` for `loci audit` to report.
 - `loci hook gate` (experimental): a governance gate for an agent host's opt-in PreToolUse hook.
   Before a file tool writes, it answers "ask" when the write would change the entry file, the local
   map, an anchor or a ◆ crystal, or raise a crystal's tier, so you approve it in the host's own
@@ -28,6 +34,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `gated.pattern` (`warn`) in `loci check`: a `gated:` pattern the gate cannot read, so it asks
   about nothing, including shapes that look like a list but are not one (`a, b` without
   brackets, `-a` without a space, an indented key, an unclosed quote).
+
+### Changed
+- The README's egress receipt section states what the receipt covers now that a writer ships, and
+  what it does not. The old "one frame per outbound call" wording predated the per-file hook.
 
 ### Fixed
 - A workfolder kept inside another one is its own. A folder below the root holding a file named
