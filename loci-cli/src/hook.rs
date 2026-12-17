@@ -270,11 +270,12 @@ fn start_nudge(
             hhmm(&o.ts)
         ));
     }
-    let gaps = unclosed(history, &here, me, wf);
+    let gaps = unclosed(history, me, wf);
+    let said = named_lately(history, me);
     let fresh: Vec<&Line> = gaps
         .iter()
         .copied()
-        .filter(|e| !named_lately(history, me, &unclosed_key(e)))
+        .filter(|e| !said.contains(unclosed_key(e).as_str()))
         .collect();
     let mut named = None;
     if !fresh.is_empty() {
@@ -417,47 +418,46 @@ const UNCLOSED_DAYS: u64 = 14;
 /// sessions ending and two handovers written, seven are named; which two the log cannot tell
 /// when their runs overlap. With no start line for a session (the hook was installed mid-session, or the
 /// host sends no id) it is not named rather than guessed at.
-fn unclosed<'a>(
-    history: &[Line],
-    here: &[&'a Line],
-    me: &Line,
-    wf: &palace::Palace,
-) -> Vec<&'a Line> {
+fn unclosed<'a>(history: &'a [Line], me: &Line, wf: &palace::Palace) -> Vec<&'a Line> {
+    use std::collections::HashMap;
     let min = min_bytes();
     let since = me.epoch.saturating_sub(UNCLOSED_DAYS * 86_400);
+    // One pass over the log, so a start costs the same however many ends it holds: per session,
+    // the index of its last line that is not a compaction (any workfolder), and its starts.
+    let mut last_live: HashMap<&str, usize> = HashMap::new();
+    let mut starts_of: HashMap<&str, Vec<&'a Line>> = HashMap::new();
+    for (i, l) in history.iter().enumerate() {
+        let Some(s) = l.session.as_deref() else {
+            continue;
+        };
+        if l.event != Event::Compact {
+            last_live.insert(s, i);
+        }
+        if l.event == Event::Start {
+            starts_of.entry(s).or_default().push(l);
+        }
+    }
     let mut ends: Vec<(&'a Line, u64)> = Vec::new();
-    for (i, l) in here.iter().copied().enumerate() {
-        if l.event != Event::End || l.epoch < since {
+    for (i, l) in history.iter().enumerate() {
+        if l.workfolder != me.workfolder || l.event != Event::End || l.epoch < since {
             continue;
         }
-        if l.session.is_none() || (me.session.is_some() && l.session == me.session) {
+        let Some(s) = l.session.as_deref() else {
+            continue;
+        };
+        if me.session.as_deref() == Some(s) {
             continue;
         }
-        // A later end is the one to judge; a later start means it is back, and open again.
+        // A later line is the one to judge: a later end, or a start that means it is back.
         // Later in the log, which is append-only (the epoch keeps whole seconds only), and in
         // any workfolder: a session that came back elsewhere is not gone from here.
-        let at = history.iter().position(|x| std::ptr::eq(x, l));
-        let later = at.is_some_and(|at| {
-            history[at + 1..]
-                .iter()
-                .any(|x| x.session == l.session && x.event != Event::Compact)
-        });
-        if later {
+        if last_live.get(s) != Some(&i) {
             continue;
         }
-        // The session's starts before this end, in any workfolder: a session judged once, at
-        // its latest end, is measured from where it began, even if that was another folder.
-        let before: Vec<&Line> = match at {
-            Some(at) => history[..at].iter().collect(),
-            None => here[..i].to_vec(),
-        };
-        let starts = || {
-            before
-                .iter()
-                .copied()
-                .filter(|x| x.session == l.session && x.event == Event::Start)
-        };
-        let Some(first) = starts().next() else {
+        // The session's starts, in any workfolder, all before this, its last live line: a
+        // session judged once, at its latest end, is measured from where it began.
+        let starts = starts_of.get(s).map(Vec::as_slice).unwrap_or(&[]);
+        let Some(first) = starts.first().copied() else {
             continue;
         };
         // What the transcript grew by since a start: a new session (`startup`, or a host that
@@ -475,7 +475,10 @@ fn unclosed<'a>(
         // stretch grew by the size that needs a close; otherwise the whole session, so a closed
         // session reopened for a minute stays closed. Either way only growth counts: a long
         // session resumed for a short chat needs no close of its own.
-        let last_run = starts().rfind(|x| x.detail.as_deref() != Some("compact"));
+        let last_run = starts
+            .iter()
+            .copied()
+            .rfind(|x| x.detail.as_deref() != Some("compact"));
         let (began, grew) = match last_run.and_then(|s| grown(s).map(|g| (s, g))) {
             Some((s, g)) if g >= min => (s.epoch, g),
             _ => (first.epoch, grown(first).unwrap_or(size)),
@@ -527,12 +530,17 @@ fn unclosed_key(e: &Line) -> String {
 
 /// Whether a start line in the last 7 days named this key. `unclosed_spoken` holds the keys a
 /// start named, space-separated.
-fn named_lately(history: &[Line], me: &Line, key: &str) -> bool {
-    spoke_lately(history, me, |l| {
-        l.unclosed_spoken
-            .as_deref()
-            .is_some_and(|s| s.split(' ').any(|k| k == key))
-    })
+/// Every key a start line here named in the last 7 days, gathered in one pass (a line naming
+/// a key within the window is the same test as the latest one doing so). `unclosed_spoken`
+/// holds the keys a start named, space-separated.
+fn named_lately<'a>(history: &'a [Line], me: &Line) -> std::collections::HashSet<&'a str> {
+    history
+        .iter()
+        .filter(|l| l.workfolder == me.workfolder)
+        .filter(|l| me.epoch.saturating_sub(l.epoch) < REVIEW_REPEAT_DAYS * 86_400)
+        .filter_map(|l| l.unclosed_spoken.as_deref())
+        .flat_map(|s| s.split(' '))
+        .collect()
 }
 
 /// An end's time as said: `HH:MM` on the day of `me`, the date before it on another day.
