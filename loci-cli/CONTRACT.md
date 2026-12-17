@@ -333,7 +333,8 @@ It appends one line per call: `ts`, `epoch`, `event`, `session`, `workfolder`, `
 `transcript_bytes`. `session` is held to letters, digits, `-` and `_` (64 at most) and `detail` to
 lowercase letters, `_` and `-` (32 at most); a value outside its rule is stored as `null`. A new log
 and its directory are created owner-only, and a link at the log path is refused, never written
-through. Keep `--log` out of any folder a model can write. The log is read before each append; past
+through. Keep `--log` out of any folder a model can write. The log is read before each append, as untrusted text: each line's `ts` is rebuilt from its `epoch`, so a
+printed time comes only from a number, and a line dated more than an hour ahead is dropped; past
 16 MB only its newest 16 MB is read (the cut first line dropped), which holds every window below.
 What it prints, each a nudge and never an action:
 - `start`: another session (a different id) started on this workfolder in the last 12 hours with no

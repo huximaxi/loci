@@ -841,7 +841,18 @@ fn read_log(path: &Path) -> Vec<Line> {
     } else {
         &text
     };
-    text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect()
+    // The log is text anyone with a shell can append to, so nothing printed is taken from it as
+    // text: `ts` is rebuilt from `epoch`, and a line dated past now (with an hour of clock skew)
+    // is dropped, so it cannot stand as the latest of anything.
+    let horizon = tokens::epoch_now().saturating_add(3600);
+    text.lines()
+        .filter_map(|l| serde_json::from_str::<Line>(l).ok())
+        .filter(|l| l.epoch <= horizon)
+        .map(|mut l| {
+            l.ts = tokens::epoch_to_iso(l.epoch);
+            l
+        })
+        .collect()
 }
 
 /// Append one line, the file created owner-only in an owner-only folder. Never follows a
