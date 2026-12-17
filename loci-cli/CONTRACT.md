@@ -330,7 +330,11 @@ payload comes on stdin as JSON and is read for five fields only: `session_id`, `
 (only its byte size is kept), and the first present of `trigger`, `reason`, `source`. Anything else,
 or a payload that does not parse, is ignored. It never reads the transcript.
 It appends one line per call: `ts`, `epoch`, `event`, `session`, `workfolder`, `detail`,
-`transcript_bytes`. `session` is held to letters, digits, `-` and `_` (64 at most) and `detail` to
+`transcript_bytes`. A session belongs to the workfolder its first line was filed under: a later
+call from inside another workfolder (it moved into a room that is a workfolder of its own, or a
+sibling) is filed under that first one, and its nudges are read there, while the first is still
+a workfolder. "After" in the rules below means later in the log, which is append-only, not a
+later `epoch`: an end and a resume can share a second. `session` is held to letters, digits, `-` and `_` (64 at most) and `detail` to
 lowercase letters, `_` and `-` (32 at most); a value outside its rule is stored as `null`. A new log
 and its directory are created owner-only, and a link at the log path is refused, never written
 through. Keep `--log` out of any folder a model can write. The log is read before each append; past

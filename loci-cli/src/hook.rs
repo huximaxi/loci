@@ -192,6 +192,18 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
 
     // Read before appending, so this session's own line is not among the others.
     let history = read_log(&path);
+    // A session belongs to the workfolder it first started in: a later call from a folder it
+    // moved into (a room with its own marker, a sibling project) is filed there, so its start
+    // and end stay paired. A home that is no longer a workfolder leaves the call where it is.
+    let mut wf = wf;
+    if let Some(home) = session_home(&history, line.session.as_deref()) {
+        if home != line.workfolder {
+            if let Ok(Some(h)) = palace::detect(Some(PathBuf::from(home))) {
+                line.workfolder = h.root.display().to_string();
+                wf = h;
+            }
+        }
+    }
     let mut review_msg = None;
     if args.event == Event::Start {
         // A rule that cannot run says nothing here: `loci check` is where it speaks up.
@@ -378,17 +390,28 @@ fn records_decisions(text: &str) -> bool {
     false
 }
 
-/// The newest start of another session inside the window with no end (or later start) after it.
+/// The workfolder a session's first line in the log was filed under.
+fn session_home<'a>(history: &'a [Line], session: Option<&str>) -> Option<&'a str> {
+    let session = session?;
+    history
+        .iter()
+        .find(|l| l.session.as_deref() == Some(session))
+        .map(|l| l.workfolder.as_str())
+}
+
+/// The newest start of another session inside the window with no end after it. After means
+/// later in the log, which is append-only: the epoch keeps whole seconds, and an end and a
+/// resume can share one.
 fn open_elsewhere<'a>(here: &[&'a Line], me: &Line) -> Option<&'a Line> {
     let since = me.epoch.saturating_sub(OPEN_HOURS * 3600);
     let mut open: Option<&Line> = None;
-    for l in here.iter().filter(|l| l.epoch >= since) {
+    for (i, l) in here.iter().enumerate().filter(|(_, l)| l.epoch >= since) {
         if l.session.is_none() || l.session == me.session {
             continue;
         }
-        let ended = here.iter().any(|x| {
-            x.session == l.session && x.event == Event::End && x.epoch >= l.epoch
-        });
+        let ended = here[i + 1..]
+            .iter()
+            .any(|x| x.session == l.session && x.event == Event::End);
         if l.event != Event::End && !ended && open.is_none_or(|o| l.epoch > o.epoch) {
             open = Some(l);
         }
