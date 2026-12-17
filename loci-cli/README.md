@@ -104,7 +104,9 @@ show what went where instead of asking you to take it on trust.
 Nothing writes it until you install the host hook. For Claude Code, add the two entries in
 [`templates/hooks/claude-code/receipt.json`](../templates/hooks/claude-code/receipt.json) under
 `"hooks"` in your settings (`~/.claude/settings.json`, or a workfolder's `.claude/settings.json`).
-To stop it, delete those two entries. Nothing installs or removes it for you.
+If your settings already have a `PostToolUse` or `SessionStart` list (the session hooks above use
+one), add the entry to that list: a second key of the same name drops one of them. To stop it,
+delete those two entries. Nothing installs or removes it for you.
 
 With it installed, `loci hook read` writes one frame per file per session (and a new one when a
 file is read again after it changed): when the host's `Read` tool opens a file inside a
@@ -114,13 +116,17 @@ and the host the model runs on (read from the host's model route: a loopback `AN
 or `localhost` is `local`, a private address or `.ts.net` name `local_network`, anything else
 `external_cloud` to that host, so an unclear route is counted as leaving; Bedrock and Vertex name
 their endpoints), and, in the local log only, the hash and size of
-the file's bytes. Never the path, never the content. A failed write never blocks the read: it
+the whole file's bytes (a read of part of a file still records the whole file). Never the path,
+never the content. `local` means the first stop is on this machine: a local proxy that forwards to
+a cloud model is recorded as `local`. A failed write never blocks the read: it
 leaves a line in `egress.degraded` beside the log, and so does the snippet when `loci` itself is
-missing or fails. `loci audit` reports both.
+missing or fails, or when the host's payload no longer has the shape the hook reads
+(`payload-unrecognized`). `loci audit` reports them.
 
 What it does not cover: other tools that put file text in context (`Grep`, `Glob`, a shell
 `cat`), files a `CLAUDE.md` imports with `@`, entry files the host loads from elsewhere
-(`CLAUDE.local.md`, `.claude/CLAUDE.md`, `~/.claude/CLAUDE.md`), other agent hosts, a host's own transcript or sync,
+(`CLAUDE.local.md`, `.claude/CLAUDE.md`, `~/.claude/CLAUDE.md`), a subfolder's `CLAUDE.md`
+the host loads later when a read reaches that folder, other agent hosts, a host's own transcript or sync,
 text pasted into a chat, and any time the hook was not installed. `loci audit` names the writers it
 saw and says that anything none of them saw is not covered.
 An empty receipt is still not evidence that nothing left the device. The receipt records what the
