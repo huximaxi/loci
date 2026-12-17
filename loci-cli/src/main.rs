@@ -27,6 +27,7 @@ mod recall;
 mod scaffold;
 mod tokens;
 mod verify_cite;
+mod receipt;
 mod wal_record;
 
 #[derive(Parser)]

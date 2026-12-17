@@ -201,6 +201,55 @@ fn record(
         .map_err(io_fail)
 }
 
+/// What one in-process write came to (for the receipt hook, which must not stop the host).
+pub(crate) enum Written {
+    Frame,
+    /// `LOCI_WAL_DISABLED`: nothing recorded, `egress.disabled` stamped.
+    Disabled,
+    /// The write failed and `egress.degraded` has the line.
+    Degraded,
+}
+
+/// The same writer as `loci wal record`, for a caller inside this binary. Only an error when
+/// even the degraded marker could not be written: the receipt then has no trace at all.
+pub(crate) fn write(
+    path: &Path,
+    class: Class,
+    dest: &str,
+    event: &str,
+    payload: impl Read,
+) -> Result<Written, Error> {
+    let ts = tokens::epoch_to_iso(tokens::epoch_now());
+    if disabled() {
+        ensure_dir(path)?;
+        write_private(
+            &path.with_file_name("egress.disabled"),
+            format!("{ts}\n").as_bytes(),
+        )?;
+        return Ok(Written::Disabled);
+    }
+    let args = Args {
+        class,
+        dest: dest.to_string(),
+        event: event.to_string(),
+        consent: None,
+        wal: None,
+    };
+    match record(path, &args, &ts, payload) {
+        Ok(_) => Ok(Written::Frame),
+        Err((reason, _)) => degrade(path, &ts, reason).map(|()| Written::Degraded),
+    }
+}
+
+/// A lost event the caller found before any frame: one `<ts> <reason>` line, unless the writer is
+/// disabled. `reason` is a fixed word.
+pub(crate) fn mark_degraded(path: &Path, reason: &str) -> Result<(), Error> {
+    if disabled() {
+        return Ok(());
+    }
+    degrade(path, &tokens::epoch_to_iso(tokens::epoch_now()), reason)
+}
+
 /// One line per lost event: `<ts> <reason>`, the shape `loci audit` reads.
 fn degrade(path: &Path, ts: &str, reason: &str) -> Result<(), Error> {
     ensure_dir(path)?;

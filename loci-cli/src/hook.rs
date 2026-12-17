@@ -40,6 +40,10 @@ pub enum Event {
     End,
     /// A file tool is about to write (PreToolUse): ask before a gated kind changes.
     Gate,
+    /// Workfolder content entered the session (opt-in egress receipt): a `Read` (PostToolUse)
+    /// or the entry file the host loads itself (SessionStart). Writes one frame per file per
+    /// session to the log `loci audit` reads. See `receipt.rs`.
+    Read,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
@@ -148,6 +152,9 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
     if args.event == Event::Gate {
         return crate::gate::run(args);
     }
+    if args.event == Event::Read {
+        return crate::receipt::run(args);
+    }
     // Outside a workfolder this is someone else's session: say nothing, record nothing.
     let Ok(Some(wf)) = palace::detect(args.workfolder.clone()) else {
         drain_stdin();
@@ -233,7 +240,7 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
             synthesis_msg,
         ),
         Event::Compact => Some(compact_nudge(line.detail.as_deref())),
-        Event::End | Event::Gate => None,
+        Event::End | Event::Gate | Event::Read => None,
     };
     if let Some(msg) = nudge {
         emit(args.host, args.event, &msg);

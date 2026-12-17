@@ -324,7 +324,7 @@ stderr. Exit 1: unreadable or malformed bundle (nothing on stdout).
 ### `loci hook`
 
 **Experimental.** Session nudges, called by an agent host's opt-in hook, never by a model.
-Argument: the event, `start`, `compact` or `end`. Optional: `--host` (`text`, the default, or
+Argument: the event, `start`, `compact`, `end`, `gate` or `read`. Optional: `--host` (`text`, the default, or
 `claude-code`) and `--log <path>` (default `~/.loci/sessions/lifecycle.jsonl`). The host's hook
 payload comes on stdin as JSON and is read for five fields only: `session_id`, `transcript_path`
 (only its byte size is kept), and the first present of `trigger`, `reason`, `source`. Anything else,
@@ -425,6 +425,32 @@ What it prints, each a nudge and never an action:
   one; and an oversize payload whose
   path lies past its first 16 MB, from a session whose folder is outside the workfolder, gets no
   answer.
+- `read`: the egress receipt's writer (Claude Code: PostToolUse on `Read`, and SessionStart). It
+  reads `session_id`, `cwd`, `hook_event_name`, `tool_name` and `tool_input.file_path` from the top
+  level of the payload (past 16 MB, the first of each key in the part read). On PostToolUse for
+  `Read` the target is that file; on SessionStart, each `CLAUDE.md` from the working folder up to the
+  filesystem root. A target counts only when it resolves, links followed, to a regular file inside a
+  workfolder. For each, it appends one frame to the log `loci audit` reads (`~/.loci/wal/egress.jsonl`)
+  through the writer `loci wal record` uses: event `hook.claude-code.read` or
+  `hook.claude-code.start`, the class and destination from the host's model route, and the hash and
+  size of the whole file's bytes, never its path or text. The class names the first stop only: a
+  local proxy that forwards to a cloud model is `local`. The route: `CLAUDE_CODE_USE_BEDROCK` is
+  `external-cloud` to `bedrock-runtime.amazonaws.com`, `CLAUDE_CODE_USE_VERTEX` to
+  `aiplatform.googleapis.com`; otherwise `ANTHROPIC_BASE_URL`'s host (userinfo dropped; an `@` past the host's end reads no host) is `local`
+  for a loopback address or `localhost`, `local-network` for a private, link-local or unique-local
+  address or a `.ts.net` name, and `external-cloud` for anything else, `unknown` when no host can be
+  read; unset, `api.anthropic.com`. One frame per file per session: a file read again unchanged in
+  the same session is not written again, a file read after it changed (size or modified time) is.
+  The files seen are kept as a hash of the path with size and modified time in `receipt-seen/<session>` beside the log, owner-only, never
+  written through a link; a host that sends no session id gets no dedupe. Anyone with the user's
+  authority can add to that list and so hide a later read: the receipt records what the hook saw,
+  it is not a guard against the user's own account. A failed write appends `<ts> <reason>` to
+  `egress.degraded` and exits 0 (1 only when even that marker cannot be written, or there is no home
+  folder; never 2); `LOCI_WAL_DISABLED` writes `egress.disabled` and no frame. A payload
+  with no event name it knows, a `Read` with no `file_path`, or bytes that are not JSON append
+  `payload-unrecognized` to `egress.degraded` (the host changed its shape); empty stdin and events it
+  skips by design (another tool, PreToolUse) do not. It
+  prints nothing and writes nothing to the session log.
 With `--host claude-code` a nudge is printed as `{"systemMessage": ...}`, and on `start` also as
 `hookSpecificOutput.additionalContext`, so the agent sees it too. On `gate` the answer is
 `hookSpecificOutput` with `permissionDecision: "ask"` and the reason; with `--host text` it is one
