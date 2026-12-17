@@ -110,7 +110,10 @@ fn an_unclosed_session_is_named_until_a_handover_is_written() {
     hook(&home, &wf, "end", "text", &payload("a", &t, r#","reason":"prompt_input_exit""#));
     let next = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
     assert!(out(&next).contains("no handover was written during it"), "{}", out(&next));
-    hook(&home, &wf, "end", "text", &payload("b", &t, ""));
+    // b is small: only a needs the close, so one handover settles the folder.
+    let tiny = home.join("tiny.jsonl");
+    fs::write(&tiny, "x").unwrap();
+    hook(&home, &wf, "end", "text", &payload("b", &tiny, ""));
 
     let h = wf.join("HANDOVER-closed.md");
     fs::write(&h, "closed\n").unwrap();
@@ -147,7 +150,160 @@ fn a_session_that_closed_before_it_ended_is_not_named() {
         .unwrap();
     hook(&home, &wf, "end", "text", &payload("b", &t, ""));
     let after = hook(&home, &wf, "start", "text", &payload("c", &t, ""));
-    assert!(out(&after).contains("no handover was written during it"), "{}", out(&after));
+    // Neither a nor b has a handover written after it began now: both are named.
+    let said = out(&after);
+    assert!(
+        said.contains("2 sessions here ended with no handover"),
+        "{said}"
+    );
+}
+
+/// A tiny transcript, for a session that needs no close.
+fn tiny(home: &Path) -> PathBuf {
+    let p = home.join("tiny.jsonl");
+    fs::write(&p, "x").unwrap();
+    p
+}
+
+fn unclosed_keys(home: &Path) -> Vec<String> {
+    let text = fs::read_to_string(log(home)).unwrap();
+    let last = text.lines().last().unwrap();
+    let v: serde_json::Value = serde_json::from_str(last).unwrap();
+    v["unclosed_spoken"]
+        .as_str()
+        .map(|s| s.split(' ').map(str::to_string).collect())
+        .unwrap_or_default()
+}
+
+/// The 02:37 case: nine sessions end in one burst and two handovers were written while they ran.
+/// The newest end alone used to be judged, and any handover since it began cleared it.
+#[test]
+fn a_burst_of_ends_names_every_session_the_handovers_do_not_cover() {
+    let (home, wf, t) = setup("burst");
+    let ids: Vec<String> = (0..9).map(|i| format!("s{i}")).collect();
+    for id in &ids {
+        hook(&home, &wf, "start", "text", &payload(id, &t, ""));
+    }
+    std::thread::sleep(Duration::from_millis(1100));
+    handover(&wf, "HANDOVER-one.md", "# h\n## Decisions\nNone.\n", 0);
+    handover(&wf, "HANDOVER-two.md", "# h\n## Decisions\nNone.\n", 0);
+    std::thread::sleep(Duration::from_millis(1100));
+    for id in &ids {
+        let ended = payload(id, &t, r#","reason":"other""#);
+        hook(&home, &wf, "end", "text", &ended);
+    }
+    let next = hook(&home, &wf, "start", "text", &payload("next", &t, ""));
+    let said = out(&next);
+    assert!(
+        said.contains("7 sessions here ended with no handover"),
+        "{said}"
+    );
+    let keys = unclosed_keys(&home);
+    assert_eq!(keys.len(), 7);
+    assert!(keys.iter().all(|k| k.starts_with('s')), "{keys:?}");
+    // Said once: the same seven are not named again at the next start.
+    let again = hook(&home, &wf, "start", "text", &payload("again", &t, ""));
+    assert!(!out(&again).contains("no handover"), "{}", out(&again));
+}
+
+/// Two sessions run side by side; the one that ends first leaves no handover, the one that ends
+/// last closes. The newest end alone used to be judged, so the first was never named.
+#[test]
+fn an_older_unclosed_end_is_named_when_the_newest_one_closed() {
+    let (home, wf, t) = setup("older_open");
+    hook(&home, &wf, "start", "text", &payload("old", &t, ""));
+    hook(&home, &wf, "start", "text", &payload("new", &t, ""));
+    hook(&home, &wf, "end", "text", &payload("old", &t, ""));
+    std::thread::sleep(Duration::from_millis(1100));
+    handover(&wf, "HANDOVER-new.md", "# h\n## Decisions\nNone.\n", 0);
+    std::thread::sleep(Duration::from_millis(1100));
+    hook(&home, &wf, "end", "text", &payload("new", &t, ""));
+    let next = hook(
+        &home,
+        &wf,
+        "start",
+        "text",
+        &payload("next", &tiny(&home), ""),
+    );
+    assert!(
+        out(&next).contains("no handover was written during it"),
+        "{}",
+        out(&next)
+    );
+    let keys = unclosed_keys(&home);
+    assert!(keys.len() == 1 && keys[0].starts_with("old@"), "{keys:?}");
+}
+
+/// A session that ended and then resumed is open again, not unclosed.
+#[test]
+fn a_resumed_session_is_not_named_as_unclosed() {
+    let (home, wf, t) = setup("resumed");
+    hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    hook(
+        &home,
+        &wf,
+        "start",
+        "text",
+        &payload("a", &t, r#","source":"resume""#),
+    );
+    let next = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
+    assert!(!out(&next).contains("no handover"), "{}", out(&next));
+}
+
+/// A compaction restarts the context, not the run: a handover written before it still counts.
+#[test]
+fn a_handover_before_a_compaction_still_counts_for_the_run() {
+    let (home, wf, t) = setup("compact_run");
+    hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    std::thread::sleep(Duration::from_millis(1100));
+    handover(&wf, "HANDOVER-a.md", "# h\n## Decisions\nNone.\n", 0);
+    std::thread::sleep(Duration::from_millis(1100));
+    hook(
+        &home,
+        &wf,
+        "compact",
+        "text",
+        &payload("a", &t, r#","trigger":"auto""#),
+    );
+    hook(
+        &home,
+        &wf,
+        "start",
+        "text",
+        &payload("a", &t, r#","source":"compact""#),
+    );
+    // Real work after the compaction: the size rule alone would not hide a wrong run start.
+    grow(&t);
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    let next = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
+    assert!(!out(&next).contains("no handover"), "{}", out(&next));
+}
+
+/// A resume starts a new run: a handover from before it does not cover what came after.
+#[test]
+fn a_handover_from_before_a_resume_does_not_cover_the_new_run() {
+    let (home, wf, t) = setup("resume_run");
+    hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    std::thread::sleep(Duration::from_millis(1100));
+    handover(&wf, "HANDOVER-a.md", "# h\n## Decisions\nNone.\n", 0);
+    std::thread::sleep(Duration::from_millis(1100));
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    hook(
+        &home,
+        &wf,
+        "start",
+        "text",
+        &payload("a", &t, r#","source":"resume""#),
+    );
+    grow(&t);
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    let next = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
+    assert!(
+        out(&next).contains("no handover was written during it"),
+        "{}",
+        out(&next)
+    );
 }
 
 #[test]
@@ -481,4 +637,130 @@ fn a_fifo_named_like_a_handover_does_not_block_the_start() {
     }
     let _ = child.kill();
     panic!("the start hook blocked on a FIFO named like a handover");
+}
+
+/// Add 200 KB to a transcript: the session did real work since the last line.
+fn grow(t: &Path) {
+    let mut f = fs::File::options().append(true).open(t).unwrap();
+    f.write_all(&vec![b'x'; 200 * 1024]).unwrap();
+}
+
+fn first_workfolder(home: &Path) -> String {
+    let text = fs::read_to_string(log(home)).unwrap();
+    let v: serde_json::Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
+    v["workfolder"].as_str().unwrap().to_string()
+}
+
+/// A closed session reopened for a minute stays closed: the resumed stretch is too small to need
+/// its own handover, so the whole session is judged.
+#[test]
+fn a_closed_session_reopened_briefly_stays_closed() {
+    let (home, wf, t) = setup("brief_resume");
+    hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    std::thread::sleep(Duration::from_millis(1100));
+    handover(&wf, "HANDOVER-a.md", "# h\n## Decisions\nNone.\n", 0);
+    std::thread::sleep(Duration::from_millis(1100));
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    let resume = payload("a", &t, r#","source":"resume""#);
+    hook(&home, &wf, "start", "text", &resume);
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    let next = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
+    assert!(!out(&next).contains("no handover"), "{}", out(&next));
+}
+
+/// An end older than 14 days is not named; one inside the window is, with its date.
+#[test]
+fn an_end_past_fourteen_days_is_not_named() {
+    let (home, wf, t) = setup("window");
+    let small = tiny(&home);
+    hook(&home, &wf, "start", "text", &payload("probe", &small, ""));
+    hook(&home, &wf, "end", "text", &payload("probe", &small, ""));
+    let root = first_workfolder(&home);
+    let now = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let line = |session: &str, event: &str, epoch: u64, day: &str| {
+        format!(
+            r#"{{"ts":"{day}T10:00:00Z","epoch":{epoch},"event":"{event}","session":"{session}","workfolder":"{root}","detail":null,"transcript_bytes":300000}}"#
+        )
+    };
+    let mut f = fs::File::options().append(true).open(log(&home)).unwrap();
+    for (id, days, day) in [("old", 15, "2000-01-01"), ("recent", 13, "2000-01-03")] {
+        let at = now - days * 86_400;
+        writeln!(f, "{}", line(id, "start", at, day)).unwrap();
+        writeln!(f, "{}", line(id, "end", at + 60, day)).unwrap();
+    }
+    drop(f);
+    let next = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
+    let keys = unclosed_keys(&home);
+    assert!(keys.len() == 1 && keys[0].starts_with("recent@"), "{keys:?}");
+    assert!(out(&next).contains("2000-01-03 10:00 UTC"), "{}", out(&next));
+}
+
+/// A handover written after one session ended and before another began goes to the one that
+/// had ended: it cannot belong to a run that had not started.
+#[test]
+fn a_late_handover_goes_to_the_session_that_had_ended() {
+    let (home, wf, t) = setup("late_close");
+    hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    std::thread::sleep(Duration::from_millis(1100));
+    handover(&wf, "HANDOVER-a.md", "# h\n## Decisions\nNone.\n", 0);
+    std::thread::sleep(Duration::from_millis(1100));
+    hook(&home, &wf, "start", "text", &payload("b", &tiny(&home), ""));
+    hook(&home, &wf, "end", "text", &payload("b", &t, ""));
+    hook(&home, &wf, "start", "text", &payload("c", &tiny(&home), ""));
+    let keys = unclosed_keys(&home);
+    assert!(keys.len() == 1 && keys[0].starts_with("b@"), "{keys:?}");
+}
+
+/// An unclosed session older than the latest handover does not hold the decisions line.
+#[test]
+fn an_older_gap_does_not_hold_the_decisions_line() {
+    let (home, wf, t) = setup("old_gap_decisions");
+    hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    hook(&home, &wf, "start", "text", &payload("b", &t, ""));
+    hook(&home, &wf, "end", "text", &payload("a", &t, ""));
+    hook(&home, &wf, "end", "text", &payload("b", &t, ""));
+    std::thread::sleep(Duration::from_millis(1100));
+    // One late close, with no decisions recorded: it covers one of the two.
+    handover(&wf, "HANDOVER-late.md", PLACEHOLDER, 0);
+    let next = hook(&home, &wf, "start", "text", &payload("c", &tiny(&home), ""));
+    let said = out(&next);
+    assert!(said.contains("no handover was written during it"), "{said}");
+    assert!(said.contains(NO_DECISIONS), "{said}");
+}
+
+/// Many end times are said as a span, not a list.
+#[test]
+fn many_end_times_are_said_as_a_span() {
+    let (home, wf, t) = setup("span");
+    let small = tiny(&home);
+    hook(&home, &wf, "start", "text", &payload("probe", &small, ""));
+    hook(&home, &wf, "end", "text", &payload("probe", &small, ""));
+    let root = first_workfolder(&home);
+    let now = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let mut f = fs::File::options().append(true).open(log(&home)).unwrap();
+    for i in 1..=5u64 {
+        let at = now - i * 86_400;
+        let day = 6 - i;
+        for event in ["start", "end"] {
+            writeln!(
+                f,
+                r#"{{"ts":"2000-01-0{day}T10:00:00Z","epoch":{at},"event":"{event}","session":"s{i}","workfolder":"{root}","detail":null,"transcript_bytes":300000}}"#
+            )
+            .unwrap();
+        }
+    }
+    drop(f);
+    let said = out(&hook(&home, &wf, "start", "text", &payload("b", &t, "")));
+    assert!(said.contains("5 sessions here ended"), "{said}");
+    assert!(
+        said.contains("between 2000-01-01 10:00 and 2000-01-05 10:00 UTC"),
+        "{said}"
+    );
 }

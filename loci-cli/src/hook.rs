@@ -270,24 +270,29 @@ fn start_nudge(
             hhmm(&o.ts)
         ));
     }
+    let gaps = unclosed(&here, me, wf);
+    let fresh: Vec<&Line> = gaps
+        .iter()
+        .copied()
+        .filter(|e| !named_lately(history, me, &unclosed_key(e)))
+        .collect();
     let mut named = None;
-    let gap = unclosed(&here, me, wf);
-    if let Some(e) = gap {
-        let key = format!("{}@{}", e.session.as_deref().unwrap_or("-"), e.epoch);
-        if !spoke_lately(history, me, |l| l.unclosed_spoken.as_deref() == Some(&key)) {
-            named = Some(key);
-            out.push(format!(
-            "The last session here ended at {} UTC and no handover was written during it. \
-             If it changed anything worth keeping, run the session-close skill for it before \
-             starting new work.",
-            hhmm(&e.ts)
-            ));
-        }
+    if !fresh.is_empty() {
+        let keys: Vec<String> = fresh.iter().map(|e| unclosed_key(e)).collect();
+        named = Some(keys.join(" "));
+        out.push(unclosed_line(&fresh, me));
     }
+    // The decisions line waits only while an unclosed session ended after the latest handover:
+    // close that one first. Older gaps, said or not, do not hold it for two weeks.
+    let latest = palace::latest_handover(wf)
+        .and_then(|p| std::fs::metadata(p).ok())
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs());
     (
         (!out.is_empty()).then(|| out.join("\n")),
         named,
-        gap.is_some(),
+        gaps.iter().any(|e| e.epoch > latest),
     )
 }
 
@@ -396,30 +401,151 @@ fn open_elsewhere<'a>(here: &[&'a Line], me: &Line) -> Option<&'a Line> {
     open
 }
 
-/// The newest substantial end, by another session, when no handover was written since that
-/// session started. A close writes its handover before the session ends, so the session's start
-/// is the line to compare with, not its end. With no start line for it (the hook was installed
-/// mid-session, or the host sends no id) it says nothing rather than guess.
-fn unclosed<'a>(here: &[&'a Line], me: &Line, wf: &palace::Palace) -> Option<&'a Line> {
+/// How far back an ended session can still be named as unclosed: two of the 7-day repeats.
+const UNCLOSED_DAYS: u64 = 14;
+
+/// Substantial ends, by other sessions, that no handover accounts for, oldest end first.
+///
+/// Each session counts once, by its latest end in the window. Its run began at its latest start
+/// before that end, a start after a compaction aside (that is the same run going on), when the
+/// transcript grew by at least the close size since that start; otherwise at its first start. A
+/// handover accounts for one session only. Taking the ends oldest first, each first takes the
+/// oldest handover not yet taken that was written during its run (a close writes its handover
+/// before the session ends); then the sessions left take, in the same order, any handover not
+/// yet taken that was written after their run began (a close run afterwards). So with nine
+/// sessions ending and two handovers written, seven are named; which two the log cannot tell
+/// when their runs overlap. With no start line for a session (the hook was installed mid-session, or the
+/// host sends no id) it is not named rather than guessed at.
+fn unclosed<'a>(here: &[&'a Line], me: &Line, wf: &palace::Palace) -> Vec<&'a Line> {
     let min = min_bytes();
-    let last_end = here
-        .iter()
-        .filter(|l| l.event == Event::End && (me.session.is_none() || l.session != me.session))
-        .filter(|l| l.transcript_bytes.unwrap_or(0) >= min)
-        .max_by_key(|l| l.epoch)?;
-    last_end.session.as_ref()?;
-    let started = here
-        .iter()
-        .filter(|l| l.session == last_end.session && l.event == Event::Start && l.epoch <= last_end.epoch)
-        .map(|l| l.epoch)
-        .min()?;
-    let handover_epoch = palace::latest_handover(wf)
-        .and_then(|p| std::fs::metadata(p).ok())
-        .and_then(|m| m.modified().ok())
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+    let since = me.epoch.saturating_sub(UNCLOSED_DAYS * 86_400);
+    let mut ends: Vec<(&'a Line, u64)> = Vec::new();
+    for (i, l) in here.iter().copied().enumerate() {
+        if l.event != Event::End || l.epoch < since || l.transcript_bytes.unwrap_or(0) < min {
+            continue;
+        }
+        if l.session.is_none() || (me.session.is_some() && l.session == me.session) {
+            continue;
+        }
+        // A later end is the one to judge; a later start means it is back, and open again.
+        // Later in the log, which is append-only: the epoch keeps whole seconds only.
+        let later = here[i + 1..]
+            .iter()
+            .any(|x| x.session == l.session && x.event != Event::Compact);
+        if later {
+            continue;
+        }
+        let starts = || {
+            here[..i]
+                .iter()
+                .filter(|x| x.session == l.session && x.event == Event::Start)
+        };
+        // The run is the last stretch since a start that was not a compaction. A resume whose
+        // stretch grew the transcript by less than the size that needs a close is judged with
+        // the whole session instead: a closed session reopened for a minute stays closed.
+        let first = starts().map(|x| x.epoch).min();
+        let last_run = starts().rfind(|x| x.detail.as_deref() != Some("compact"));
+        let grew = |s: &Line| {
+            let at_start = s.transcript_bytes.unwrap_or(0);
+            l.transcript_bytes.unwrap_or(0).saturating_sub(at_start) >= min
+        };
+        let began = match last_run {
+            Some(s) if grew(s) => Some(s.epoch),
+            _ => first,
+        };
+        if let Some(began) = began {
+            ends.push((l, began));
+        }
+    }
+    if ends.is_empty() {
+        return Vec::new();
+    }
+    ends.sort_by_key(|(e, _)| e.epoch);
+    let oldest = ends.iter().map(|(_, b)| *b).min().unwrap_or(0);
+    let mut written: Vec<u64> = palace::handovers(wf)
+        .into_iter()
+        .filter_map(|(t, _)| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_secs())
-        .unwrap_or(0);
-    (handover_epoch < started).then_some(*last_end)
+        .filter(|t| *t >= oldest)
+        .collect();
+    written.sort_unstable();
+    let mut taken = vec![false; written.len()];
+    let mut take = |fits: &dyn Fn(u64) -> bool| -> bool {
+        match (0..written.len()).find(|&i| !taken[i] && fits(written[i])) {
+            Some(i) => {
+                taken[i] = true;
+                true
+            }
+            None => false,
+        }
+    };
+    // First the handovers written during a run, each to a run it falls in; then the rest, a close
+    // run after the session, to whichever sessions are still open.
+    let mut left = Vec::new();
+    for (end, began) in ends {
+        if !take(&|t| t >= began && t <= end.epoch) {
+            left.push((end, began));
+        }
+    }
+    left.into_iter()
+        .filter(|(_, began)| !take(&|t| t >= *began))
+        .map(|(end, _)| end)
+        .collect()
+}
+
+/// The key an unclosed session is recorded under: `<session>@<end epoch>`.
+fn unclosed_key(e: &Line) -> String {
+    format!("{}@{}", e.session.as_deref().unwrap_or("-"), e.epoch)
+}
+
+/// Whether a start line in the last 7 days named this key. `unclosed_spoken` holds the keys a
+/// start named, space-separated.
+fn named_lately(history: &[Line], me: &Line, key: &str) -> bool {
+    spoke_lately(history, me, |l| {
+        l.unclosed_spoken
+            .as_deref()
+            .is_some_and(|s| s.split(' ').any(|k| k == key))
+    })
+}
+
+/// An end's time as said: `HH:MM` on the day of `me`, the date before it on another day.
+fn when(e: &Line, me: &Line) -> String {
+    if e.ts.get(..10) == me.ts.get(..10) {
+        hhmm(&e.ts).to_string()
+    } else {
+        format!("{} {}", e.ts.get(..10).unwrap_or(""), hhmm(&e.ts))
+    }
+}
+
+fn unclosed_line(ends: &[&Line], me: &Line) -> String {
+    if let [e] = ends {
+        return format!(
+            "A session here ended at {} UTC and no handover was written during it. If it \
+             changed anything worth keeping, run the session-close skill for it before \
+             starting new work.",
+            when(e, me)
+        );
+    }
+    // A burst (the host closing many at once) shares one time: say each time once.
+    let mut times: Vec<String> = Vec::new();
+    for e in ends {
+        let t = when(e, me);
+        if !times.contains(&t) {
+            times.push(t);
+        }
+    }
+    // Past a handful of times the list stops helping: say the span instead.
+    let at = match times.split_last() {
+        Some((last, _)) if times.len() > 4 => format!("between {} and {last}", times[0]),
+        Some((last, rest)) if !rest.is_empty() => format!("at {} and {last}", rest.join(", ")),
+        _ => format!("at {}", times.concat()),
+    };
+    format!(
+        "{} sessions here ended with no handover written for them ({at} UTC; a handover \
+         counts for one session). If they changed anything worth keeping, run the \
+         session-close skill for each before starting new work.",
+        ends.len()
+    )
 }
 
 fn join(a: Option<String>, b: Option<String>) -> Option<String> {
