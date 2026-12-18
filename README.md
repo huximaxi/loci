@@ -11,7 +11,7 @@
 ◇  ◈  ◆  ◈  ◇  ◈  ◆  ◈  ◇  ◈  ◆  ◈  ◇
 ```
 
-**A local AI topology, in one folder you own.**
+** A flexible, private & local AI topology schema, in one folder on your machine.**
 
 loci is a local AI topology: one nested workfolder on your machine, with fixed places your
 AI reads and writes like a small local database. It ships as a kit of plain-text templates
