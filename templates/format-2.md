@@ -46,6 +46,7 @@ On a crystal line the glyph carries the tier. In frontmatter, `tier` is the glyp
 | `occurred` | a date | When the thing the crystal records happened. |
 | `mentioned` | a date | When the crystal was last said or confirmed. |
 | `superseded_by` | the name of another crystal | The crystal stays in place. History matters. |
+| `subtype` | `view` | The opinion of the crystal's submitter, not a fact. A view never corrects a fact: a fact marked `superseded_by` a view is a `loci check` finding (`view.supersedes`). Other values are read and ignored. |
 | `pinned` | `true` | Protects the crystal from agent-initiated cleanup. |
 | `pinned_until` | a date | Protects it up to and including that day. Enough on its own, with no `pinned: true`. Normal review resumes the next day. |
 | `retired` | a date, then optionally a space and a reason | Marks a composted crystal. The date is the first word. |

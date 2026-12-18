@@ -13,7 +13,14 @@
 //!   Or the latest handover records no decisions: its decisions section is missing or still the
 //!   template's placeholder (`None.` counts as recorded). Said once per handover, then weekly,
 //!   and not while the unclosed line applies (no handover is the bigger gap).
-//! - compact: what the session learned is about to survive only as a summary.
+//! - compact: what the session learned is about to survive only as a summary. For Claude Code
+//!   the output is plain text, not a `systemMessage`: Claude Code drops a PreCompact hook's
+//!   `systemMessage` and reads its stdout as instructions for the summary. They ask the summary to
+//!   end with a "For the workfolder" section of format-2 lines.
+//! - start after a compaction (source `compact`): the agent is asked to copy that section, as
+//!   written, into `.staged/<date>.md`: proposals a person accepts into a room file or drops.
+//!   `.staged/` is hidden, so `loci recall` never answers from it, and it is no room file, so no
+//!   reader counts its lines as crystals. `loci check` names it (`staged.waiting`).
 //! - gate: before a file tool writes, ask when the write lands on a gated kind (see `gate.rs`).
 //!
 //! It only stages. It never writes the workfolder, never runs a close, never retires or
@@ -232,11 +239,18 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
             }
         }
     }
+    let staged_msg = (args.event == Event::Start && line.detail.as_deref() == Some("compact"))
+        .then(|| stage_nudge(&line.ts[..10], line.session.as_deref()));
     append(&path, &line)?;
 
+    if args.event == Event::Compact && args.host == Host::ClaudeCode {
+        // Plain stdout: Claude Code reads it as instructions for the summary.
+        let _ = writeln!(std::io::stdout().lock(), "{STAGE_INSTRUCTIONS}");
+        return Ok(Outcome::Clean);
+    }
     let nudge = match args.event {
         Event::Start => join(
-            join(join(session_msg, decisions_msg), review_msg),
+            join(join(join(staged_msg, session_msg), decisions_msg), review_msg),
             synthesis_msg,
         ),
         Event::Compact => Some(compact_nudge(line.detail.as_deref())),
@@ -683,6 +697,7 @@ fn review_summary(found: &[check::Finding]) -> Option<(String, String)> {
         ("anchor.stale", "stale anchor", "stale anchors"),
         ("supersession.same-name", "name clash", "name clashes"),
         ("budget.entry", "entry file over budget", "entry files over budget"),
+        ("staged.waiting", "file of staged proposals", "files of staged proposals"),
     ] {
         match n(id) {
             0 => {}
@@ -825,6 +840,31 @@ fn compact_nudge(trigger: Option<&str>) -> String {
     format!(
         "{how} ahead: what this session learned will survive only as a summary. If it changed \
          anything worth keeping, run the session-close skill now, or right after."
+    )
+}
+
+/// What a PreCompact hook prints for Claude Code: instructions for the compaction summary. Well
+/// under Claude Code's 10,000-character cap, leaving room for other hooks.
+pub(crate) const STAGE_INSTRUCTIONS: &str = "\
+End the summary with a section headed \"For the workfolder\". In it, list only what this session \
+established that is worth keeping after it: a decision and its reason, a fact that changed, a \
+correction the person made. One entry each, in loci format 2: a tier glyph (◆ verified, ◈ true \
+for now, ◇ a hypothesis), a space, a short name, a colon and a space, the fact in one line. Under \
+it, unindented, `occurred: YYYY-MM-DD` when the session says when the thing happened. When a fact \
+changed, write the new one as its own entry and name in its line the earlier fact it replaces; \
+the person marks the old one. Keep names, paths and numbers exact. Leave out what was only \
+discussed, anything you inferred, and every secret, key or password even if one appeared. If \
+nothing qualifies, write the heading and `None.`";
+
+/// The start line after a compaction: copy the summary's section into the staging file.
+fn stage_nudge(day: &str, session: Option<&str>) -> String {
+    let from = session.map(|s| format!(" from session {s}")).unwrap_or_default();
+    format!(
+        "This session was just compacted. If the summary ends with a \"For the workfolder\" \
+         section that is not `None.`, append it as written to `.staged/{day}.md` in the \
+         workfolder (create the folder if needed), under a line `## Staged {day}{from}`. These \
+         are proposals: do not copy them into crystals or room files yourself. The person \
+         accepts each into a room file or deletes it."
     )
 }
 
@@ -1138,6 +1178,21 @@ mod tests {
         ] {
             assert_eq!(records_decisions(text), want, "{why}");
         }
+    }
+
+    #[test]
+    fn compact_instructions_fit_the_cap_and_ask_for_the_section() {
+        assert!(STAGE_INSTRUCTIONS.len() < 2_000);
+        assert!(STAGE_INSTRUCTIONS.contains("\"For the workfolder\""));
+        assert!(!STAGE_INSTRUCTIONS.contains('\u{2014}'));
+    }
+
+    #[test]
+    fn the_stage_line_names_the_day_and_the_session() {
+        let m = stage_nudge("2026-12-18", Some("abc"));
+        assert!(m.contains("`.staged/2026-12-18.md`"));
+        assert!(m.contains("## Staged 2026-12-18 from session abc"));
+        assert!(!stage_nudge("2026-12-18", None).contains("from session"));
     }
 
     #[test]

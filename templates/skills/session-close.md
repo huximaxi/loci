@@ -82,16 +82,22 @@ text) and only ever nudges:
   it first), or the latest handover records no decisions (its decisions
   section is missing or still the placeholder; write `None.` when there
   were none), or what `loci check` finds due for review: crystals past
-  `valid_until`, stale anchors, name clashes, entry files over budget. That
+  `valid_until`, stale anchors, name clashes, entry files over budget,
+  staged proposals waiting. That
   line speaks when the list changes, or weekly while it stands. What gets
   promoted, extended or composted is still your call. And, after five
   sessions since the last synthesis file, that a proposals-only synthesis
   pass is due (`synthesis-automation.md`).
 - **Before compaction:** what the session learned is about to survive only as
-  a summary.
+  a summary. In Claude Code the hook steers that summary instead: it asks it to
+  end with a "For the workfolder" list of format-2 lines worth keeping. On the
+  start right after, the agent is asked to append that list to
+  `.staged/<date>.md` as proposals. Accept each into a room file or delete it;
+  `loci check` names a staged file until you do (`staged.waiting`), and `loci
+  recall` never reads `.staged/`.
 - **Before a file tool writes (`gate`):** if the write would change your entry
-  file, the local map, an anchor or a ◆ crystal, or raise a crystal's tier, the
-  host asks you first. It only ever asks; it never lets anything through that
+  file, the local map, an anchor or a ◆ crystal, raise a crystal's tier, or
+  set, change or remove a crystal's `author:`, the host asks you first. It only ever asks; it never lets anything through that
   your host would not, and it covers the file tools, not the shell. To add
   files of your own, list them in your entry file's frontmatter, paths from
   the workfolder root (`*` within a folder, `**` across folders):

@@ -1,0 +1,2 @@
+# A fact marked superseded by a view: the finding points at the fact.
+rooms/work/CLAUDE.md:3

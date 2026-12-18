@@ -113,6 +113,13 @@ pub struct Crystal {
     pub mentioned: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub superseded_by: Option<String>,
+    /// `author`, reserved in format 2: read only so `loci hook gate` can ask before it changes. Never
+    /// printed and not part of the conformance oracle.
+    #[serde(skip)]
+    pub author: Option<String>,
+    /// `subtype`, lower-cased. `view` marks the opinion of the crystal's submitter, not a fact.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subtype: Option<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -145,6 +152,8 @@ impl Crystal {
             occurred: None,
             mentioned: None,
             superseded_by: None,
+            subtype: None,
+            author: None,
             pinned: false,
             pinned_until: None,
             retired: None,
@@ -165,6 +174,11 @@ impl Crystal {
         self.valid_until
             .as_deref()
             .is_some_and(|v| v.starts_with("date:"))
+    }
+
+    /// A view: the opinion of the crystal's submitter (`subtype: view`), never a correction of a fact.
+    pub fn is_view(&self) -> bool {
+        self.subtype.as_deref() == Some("view")
     }
 
     pub fn is_retired(&self) -> bool {
@@ -197,6 +211,16 @@ impl Crystal {
             "superseded_by" => {
                 if !val.is_empty() {
                     self.superseded_by = Some(val.to_string());
+                }
+            }
+            "author" => {
+                if !val.is_empty() {
+                    self.author = Some(val.to_string());
+                }
+            }
+            "subtype" => {
+                if !val.is_empty() {
+                    self.subtype = Some(val.to_lowercase());
                 }
             }
             "pinned" => {

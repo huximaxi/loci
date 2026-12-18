@@ -1,0 +1,2 @@
+# One proposal, on the third line of the staged file.
+.staged/2026-12-18.md:3

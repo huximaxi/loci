@@ -187,8 +187,10 @@ enum Cmd {
     /// workfolder, event, the host's reason word, transcript size; never transcript text). On
     /// start it says when another session is still open on this workfolder, or when the last
     /// one ended with no handover written during it; before compaction it says the session will survive
-    /// only as a summary. `gate`, before a file tool writes, answers "ask" when the write would
-    /// change the entry file, the local map, an anchor or a ◆ crystal, or raise a tier; it never
+    /// only as a summary (for Claude Code: instructions that steer the summary to list what is worth
+    /// keeping, which the next start asks the agent to stage in `.staged/`). `gate`, before a file
+    /// tool writes, answers "ask" when the write would change the entry file, the local map, an
+    /// anchor or a ◆ crystal, raise a tier, or set a crystal's `author:`; it never
     /// answers "allow". It never writes the workfolder and never closes or retires anything.
     /// Outside a workfolder it is silent; a failure exits 1, never 2.
     Hook {

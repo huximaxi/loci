@@ -10,7 +10,9 @@
 //! - an anchor (`type: anchor` frontmatter, before or after the write);
 //! - a ◆ crystal added, promoted, changed or removed;
 //! - a crystal raised from ◇ to ◈;
-//! - a file the workfolder lists under `gated:` in a root marker's frontmatter (see `gated`).
+//! - a file the workfolder lists under `gated:` in a root marker's frontmatter (see `gated`);
+//! - an `author:` key on a crystal added, changed or removed: whose a line is stays the
+//!   person's to say (`author` is reserved in format 2; the gate reads it, nothing else does).
 //!
 //! It only ever adds "ask". It never answers "allow", so it cannot loosen the host's own
 //! decision, and anything it cannot judge (a payload it cannot parse, a tool it does not know)
@@ -368,31 +370,56 @@ pub(crate) fn classify(rel: &Path, before: Option<&str>, after: &str, linked: bo
         });
     }
     tier_change(&name, &shown, before.unwrap_or(""), after, linked)
+        .or_else(|| author_change(&name, &shown, before.unwrap_or(""), after, linked))
 }
 
-/// A ◆ crystal changed, removed, added or promoted, or a crystal raised from ◇ to ◈. Glyph
-/// lines are read in the files that hold them (a root marker or a room file); a file crystal in
-/// any `.md`. The same readers `loci` uses everywhere, so the gate and `loci crystals` agree.
-fn tier_change(name: &str, shown: &str, before: &str, after: &str, linked: bool) -> Option<Ask> {
-    let lower = name.to_lowercase();
-    if !lower.ends_with(".md") {
-        return None;
+/// An `author:` key added, changed or removed on a crystal, read by the same format-2 readers as
+/// the tiers (glyph lines in containers, struck lines and fences included; file crystals by their
+/// frontmatter), so the gate and `loci crystals` agree on what is a crystal and what is its key.
+/// Compared as a multiset of values, so moving a crystal with its author unchanged is not asked.
+fn author_change(name: &str, shown: &str, before: &str, after: &str, linked: bool) -> Option<Ask> {
+    let authors = |text: &str| -> Vec<String> {
+        let mut v: Vec<String> = read_crystals(name, shown, text, linked)
+            .into_iter()
+            .filter_map(|c| c.author)
+            .collect();
+        v.sort();
+        v
+    };
+    (authors(before) != authors(after)).then(|| Ask {
+        kind: "author",
+        why: format!("this sets, changes or removes who a crystal is attributed to ({shown})"),
+    })
+}
+
+/// The crystals a `.md` holds as `loci crystals` reads them: glyph lines when it is a container (a
+/// root marker, a room file, or a hard-linked `.md`), and a file crystal in any `.md`.
+fn read_crystals(name: &str, shown: &str, text: &str, linked: bool) -> Vec<format2::Crystal> {
+    if !name.to_lowercase().ends_with(".md") {
+        return Vec::new();
     }
     let container = linked
         || palace::MARKERS
             .iter()
             .chain(palace::ROOM_FILES.iter())
             .any(|m| m.eq_ignore_ascii_case(name));
-    let read = |text: &str| -> Vec<format2::Crystal> {
-        let mut out = Vec::new();
-        if container {
-            out.extend(format2::read_lines(text, shown).0);
-        }
-        out.extend(format2::read_file_crystal(text, shown));
-        out
-    };
-    let was = read(before);
-    let now = read(after);
+    let mut out = Vec::new();
+    if container {
+        out.extend(format2::read_lines(text, shown).0);
+    }
+    out.extend(format2::read_file_crystal(text, shown));
+    out
+}
+
+/// A ◆ crystal changed, removed, added or promoted, or a crystal raised from ◇ to ◈. Glyph
+/// lines are read in the files that hold them (a root marker or a room file); a file crystal in
+/// any `.md`. The same readers `loci` uses everywhere, so the gate and `loci crystals` agree.
+fn tier_change(name: &str, shown: &str, before: &str, after: &str, linked: bool) -> Option<Ask> {
+    if !name.to_lowercase().ends_with(".md") {
+        return None;
+    }
+    let was = read_crystals(name, shown, before, linked);
+    let now = read_crystals(name, shown, after, linked);
 
     let confirmed = |cs: &[format2::Crystal]| -> HashMap<String, usize> {
         let mut m = HashMap::new();
@@ -458,7 +485,7 @@ fn key(c: &format2::Crystal) -> String {
 /// Everything that makes a crystal what it is, without where it sits in the file.
 fn signature(c: &format2::Crystal) -> String {
     format!(
-        "{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{}|{:?}|{:?}",
+        "{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{}|{:?}|{:?}",
         c.name,
         c.fact,
         c.tier,
@@ -466,6 +493,7 @@ fn signature(c: &format2::Crystal) -> String {
         c.occurred,
         c.mentioned,
         c.superseded_by,
+        c.subtype,
         c.retired,
         c.pinned,
         c.pinned_until,
@@ -694,6 +722,37 @@ mod tests {
         assert_eq!(kind(f, Some("◆ Owner: Ada\n◇ x: y\n"), "◇ x: y\n◆ Owner: Ada\n"), None);
         // A ◆ in a fence is an example, not a crystal.
         assert_eq!(kind(f, Some(base), &format!("{base}```\n◆ Example: x\n```\n")), None);
+    }
+
+    #[test]
+    fn an_author_key_is_asked_when_it_appears_changes_or_goes() {
+        let f = "rooms/work/CLAUDE.md";
+        let base = "# Work\n\n◇ Lead: maybe Ada\n";
+        let mine = "# Work\n\n◇ Lead: maybe Ada\nauthor: Ada\n";
+        assert_eq!(kind(f, Some(base), mine), Some("author"));
+        assert_eq!(kind(f, Some(mine), "# Work\n\n◇ Lead: maybe Ada\nauthor: Bo\n"), Some("author"));
+        assert_eq!(kind(f, Some(mine), base), Some("author"));
+        // The fact changing under an unchanged author is not this rule's business.
+        assert_eq!(kind(f, Some(mine), "# Work\n\n◇ Lead: Ada\nauthor: Ada\n"), None);
+        // Prose, a key after a blank line, and fenced examples are not key positions.
+        assert_eq!(kind(f, Some(base), &format!("{base}\nauthor: Ada wrote this\n")), None);
+        assert_eq!(kind(f, Some(base), &format!("{base}```\n◇ x: y\nauthor: Z\n```\n")), None);
+        // A file crystal's frontmatter counts.
+        let fc = "---\ntype: crystal\ntier: ◇\n---\nbody\n";
+        assert_eq!(kind("notes/a.md", Some(fc), "---\ntype: crystal\ntier: ◇\nauthor: Ada\n---\nbody\n"), Some("author"));
+        // Read as `loci crystals` reads: a struck line's keys, a `~~~` fence, any spelling of a
+        // frontmatter key, and only a real file crystal's frontmatter.
+        let struck = "~~\u{25c7} Old: x~~\nretired: 2026-01-01\n";
+        assert_eq!(kind(f, Some(struck), &format!("{struck}author: Ada\n")), Some("author"));
+        let tilde = "~~~\n```\n~~~\n\u{25c7} Real: x\n";
+        assert_eq!(kind(f, Some(tilde), &format!("{tilde}author: Ada\n")), Some("author"));
+        assert_eq!(kind(f, Some(base), &format!("{base}~~~\n\u{25c7} x: y\nauthor: Z\n~~~\n")), None);
+        let up = "---\ntype: crystal\nAuthor: Ada\n---\n# C\nfact\n";
+        assert_eq!(kind("notes/c.md", Some(up), &up.replace("Ada", "Bo")), Some("author"));
+        let post = "---\ntitle: T\nauthor: A\n---\nbody\n";
+        assert_eq!(kind("notes/post.md", Some(post), &post.replace("author: A", "author: B")), None);
+        // A ◆ change is still reported as the ◆ change it is.
+        assert_eq!(kind(f, Some(base), "# Work\n\n◆ Lead: Ada\nauthor: Ada\n"), Some("confirmed"));
     }
 
     #[test]

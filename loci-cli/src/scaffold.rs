@@ -19,6 +19,7 @@ pub const STARTER_FILES: &[(&str, &str)] = &[
     ("soul/SOUL.md", SOUL_MD),
     ("soul/handovers/.gitkeep", ""),
     ("rooms/general/AGENTS.md", ROOM_MD),
+    (".staged/README.md", STAGED_README),
     ("skills/session-open.md", SKILL_SESSION_OPEN),
     ("skills/session-close.md", SKILL_SESSION_CLOSE),
     ("skills/palace-maintenance.md", SKILL_PALACE_MAINTENANCE),
@@ -124,6 +125,18 @@ from how you actually work together.]
 - Read the workfolder first; act from context, not from scratch.
 - Precision over eloquence. Name the move before making it.
 - [Add principles as they prove themselves.]
+"#;
+
+/// The staging folder's note. Plain prose only: a line that starts with a tier glyph here would
+/// read as a waiting proposal (`staged.waiting`).
+const STAGED_README: &str = r#"# Staged proposals
+
+After a compaction, `loci hook` asks your agent to append what the session
+found worth keeping here, one file per day. These lines are proposals, not
+memory: `loci recall` does not read this folder and no reader counts them.
+
+For each line, keep it by moving it (with its keys) into a room file, or
+delete it. `loci check` names a file here until it holds no proposals.
 "#;
 
 const ROOM_MD: &str = r#"# General — room context
@@ -244,6 +257,7 @@ mod tests {
         assert!(dir.join("soul/SOUL.md").exists());
         assert!(dir.join("skills/session-close.md").exists());
         assert!(dir.join("skills/skill-eval.md").exists());
+        assert!(dir.join(".staged/README.md").exists());
 
         std::fs::remove_dir_all(&dir).unwrap();
     }

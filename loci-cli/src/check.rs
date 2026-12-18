@@ -164,6 +164,18 @@ pub const RULES: &[Rule] = &[
         check: budget_entry,
     },
     Rule {
+        id: "view.supersedes",
+        severity: Severity::Warn,
+        summary: "a fact marked superseded_by a view (subtype: view, the opinion of its submitter): a view never corrects a fact",
+        check: view_supersedes,
+    },
+    Rule {
+        id: "staged.waiting",
+        severity: Severity::Warn,
+        summary: "a staged proposal in `.staged/` (a format-2 line a compaction summary proposed), waiting for a person to accept it into a room file or delete it",
+        check: staged_waiting,
+    },
+    Rule {
         id: "gated.pattern",
         severity: Severity::Warn,
         summary: "a `gated:` pattern in a root marker's frontmatter that `loci hook gate` cannot read, so it asks about nothing",
@@ -263,6 +275,113 @@ fn gated_pattern(ctx: &Ctx) -> Vec<Hit> {
             }],
         })
         .collect()
+}
+
+/// A crystal that is not a view, marked `superseded_by` a name whose every unretired crystal is a
+/// view. Names resolve as `superseded_by` does: the same room first (or the root group), then the
+/// whole workfolder. A name nothing matches is left alone: that is not this rule's question.
+fn view_supersedes(ctx: &Ctx) -> Vec<Hit> {
+    let live: Vec<&format2::Crystal> = ctx
+        .reading
+        .crystals
+        .iter()
+        .filter(|c| c.retired.is_none())
+        .collect();
+    let named = |target: &str, room: Option<&str>| -> Vec<&format2::Crystal> {
+        let t = norm_name(target);
+        let all: Vec<&format2::Crystal> = live
+            .iter()
+            .copied()
+            .filter(|c| c.name.as_deref().map(norm_name).as_deref() == Some(t.as_str()))
+            .collect();
+        let near: Vec<&format2::Crystal> = all.iter().copied().filter(|c| c.room.as_deref() == room).collect();
+        if near.is_empty() {
+            all
+        } else {
+            near
+        }
+    };
+    let mut hits = Vec::new();
+    for c in &live {
+        let Some(target) = c.superseded_by.as_deref() else {
+            continue;
+        };
+        if c.is_view() {
+            continue;
+        }
+        let by = named(target, c.room.as_deref());
+        if by.is_empty() || !by.iter().all(|v| v.is_view()) {
+            continue;
+        }
+        hits.push(Hit {
+            message: format!(
+                "This fact is marked superseded by \"{}\", which is a view (subtype: view, the \
+                 opinion of its submitter). A view never corrects a fact: supersede it with a \
+                 fact, or drop superseded_by.",
+                brief(target)
+            ),
+            locations: vec![Location {
+                path: c.file.clone(),
+                line: c.line,
+            }],
+        });
+    }
+    hits
+}
+
+/// The staging folder `loci hook start` asks an agent to write after a compaction. Hidden, so
+/// `loci recall` never answers from it; no room file, so no reader counts its lines as crystals.
+pub const STAGED_DIR: &str = ".staged";
+
+/// One finding per file in `.staged/` that holds at least one crystal line, located at the first.
+/// Only regular `.md` files directly inside a real `.staged` folder are read; links are not
+/// followed. The person clears it by moving each line into a room file or deleting it.
+fn staged_waiting(ctx: &Ctx) -> Vec<Hit> {
+    let root = ctx.palace.root.as_path();
+    let dir = root.join(STAGED_DIR);
+    if !std::fs::symlink_metadata(&dir).map(|m| m.is_dir()).unwrap_or(false) {
+        return Vec::new();
+    }
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return Vec::new();
+    };
+    let mut files: Vec<PathBuf> = entries
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+        .map(|e| e.path())
+        .filter(|p| p.extension().and_then(|x| x.to_str()) == Some("md"))
+        .collect();
+    files.sort();
+    let mut hits = Vec::new();
+    for path in files {
+        let Some((text, _)) = format2::read_capped(&path, format2::CONTAINER_CAP) else {
+            continue;
+        };
+        let lines: Vec<usize> = text
+            .lines()
+            .enumerate()
+            .filter(|(_, l)| matches!(l.chars().next(), Some('\u{25c6}' | '\u{25c8}' | '\u{25c7}')))
+            .map(|(i, _)| i + 1)
+            .collect();
+        let Some(&first) = lines.first() else {
+            continue;
+        };
+        let what = match lines.len() {
+            1 => "1 staged proposal waits".to_string(),
+            n => format!("{n} staged proposals wait"),
+        };
+        hits.push(Hit {
+            message: format!(
+                "{what} here, written after a compaction. Move each line you keep (with its keys) \
+                 into a room file, delete the rest, then delete the file."
+            ),
+            locations: vec![Location {
+                path: format2::rel(root, &path),
+                line: first,
+            }],
+        });
+    }
+    hits
 }
 
 fn budget_entry(ctx: &Ctx) -> Vec<Hit> {
@@ -1287,11 +1406,12 @@ impl Gathered {
 
 /// The rules `loci hook start` summarises: what is due for a person's review. `legacy.bullet` is
 /// left out: it is a format note, not something to promote, extend or compost.
-pub const REVIEW_RULES: [&str; 4] = [
+pub const REVIEW_RULES: [&str; 5] = [
     "valid_until.due",
     "anchor.stale",
     "supersession.same-name",
     "budget.entry",
+    "staged.waiting",
 ];
 
 /// Run [`REVIEW_RULES`] in process over an already detected workfolder, as of `as_of`. Room scope,
