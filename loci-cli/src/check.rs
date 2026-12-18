@@ -178,7 +178,7 @@ pub const RULES: &[Rule] = &[
     Rule {
         id: "marker.legacy",
         severity: Severity::Warn,
-        summary: "a workfolder found by a legacy marker (WORKFOLDER.md, CLAUDE.md or AGENTS.md) with no PALACE.md at its root; from 3.0, PALACE.md is the only marker",
+        summary: "a workfolder found by a legacy marker (WORKFOLDER.md, CLAUDE.md or AGENTS.md) with no PALACE.md at its root, or a legacy marker beside PALACE.md still holding crystal lines; from 3.0, PALACE.md is the only marker",
         check: marker_legacy,
     },
     Rule {
@@ -338,10 +338,43 @@ fn view_supersedes(ctx: &Ctx) -> Vec<Hit> {
 /// One finding when the root holds no `PALACE.md`, located at line 1 of the first legacy marker it
 /// does hold. `WORKFOLDER.md` is renamed; `CLAUDE.md` and `AGENTS.md` stay as entry pointers, so
 /// the fix there is to move their contents into a `PALACE.md` beside them.
+///
+/// When `PALACE.md` is there, a legacy marker beside it that still holds crystal lines is a
+/// migration left half done: from 3.0 only `PALACE.md`'s lines are read at the root. One finding
+/// per such file, at its first crystal.
 fn marker_legacy(ctx: &Ctx) -> Vec<Hit> {
     let root = ctx.palace.root.as_path();
     if crate::palace::holds_marker(root) {
-        return Vec::new();
+        let mut hits = Vec::new();
+        for m in &crate::palace::MARKERS[1..] {
+            let mut lines: Vec<usize> = ctx
+                .reading
+                .crystals
+                .iter()
+                .filter(|c| c.file == *m)
+                .map(|c| c.line)
+                .collect();
+            lines.sort_unstable();
+            let Some(&first) = lines.first() else {
+                continue;
+            };
+            let what = match lines.len() {
+                1 => "1 crystal line".to_string(),
+                n => format!("{n} crystal lines"),
+            };
+            hits.push(Hit {
+                message: format!(
+                    "PALACE.md is the marker, and {m} beside it still holds {what}. From 3.0 only \
+                     PALACE.md's lines are read at the root: move them there and keep {m} as a \
+                     pointer (a line in both is read twice)."
+                ),
+                locations: vec![Location {
+                    path: m.to_string(),
+                    line: first,
+                }],
+            });
+        }
+        return hits;
     }
     let Some(found) = crate::palace::MARKERS[1..]
         .iter()
@@ -1802,6 +1835,29 @@ mod tests {
         fs::create_dir_all(root.join("rooms/work")).unwrap();
         fs::write(root.join("PALACE.md"), "# workfolder\n").unwrap();
         fs::write(root.join("rooms/work/CLAUDE.md"), body).unwrap();
+    }
+
+    /// A migration left half done: `PALACE.md` added, crystals still in `CLAUDE.md`. Named once
+    /// per legacy file that holds crystals, at its first one; a pointer-only `AGENTS.md` is quiet.
+    #[test]
+    fn a_legacy_marker_holding_crystals_beside_palace_md_is_named() {
+        let root = scratch("half_migrated");
+        workfolder(&root, "# work\n");
+        fs::write(root.join("CLAUDE.md"), "# old\n\n◆ Owner: Ada\n◈ Focus: launch\n").unwrap();
+        fs::write(root.join("AGENTS.md"), "Read PALACE.md first.\n").unwrap();
+        let p = crate::palace::validate(&root).unwrap();
+        let reading = format2::read_palace(&p);
+        let ctx = Ctx {
+            palace: &p,
+            reading: &reading,
+            scope: Scope::Room,
+            as_of: "2026-12-18",
+        };
+        let hits = marker_legacy(&ctx);
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(hits.len(), 1, "{:?}", hits.iter().map(|h| &h.message).collect::<Vec<_>>());
+        assert_eq!(hits[0].locations[0], at("CLAUDE.md", 3));
+        assert!(hits[0].message.contains("2 crystal lines"), "{}", hits[0].message);
     }
 
     /// A workfolder kept inside another one (a copied kit and its test fixtures) is its own: none

@@ -177,7 +177,9 @@ compaction (see `loci hook`), one finding per file, located at its first glyph l
 followed. `marker.legacy` (`warn`), a workfolder whose root holds no regular file named exactly
 `PALACE.md`, found by a legacy marker instead; located at line 1 of the first of `WORKFOLDER.md`,
 `CLAUDE.md`, `AGENTS.md` it holds. The fix is to rename `WORKFOLDER.md`, or to move the contents of
-`CLAUDE.md` or `AGENTS.md` into a `PALACE.md` beside it, keeping the old file as a pointer. `gated.pattern` (`warn`), a `gated:` pattern in a
+`CLAUDE.md` or `AGENTS.md` into a `PALACE.md` beside it, keeping the old file as a pointer. When
+`PALACE.md` is there, each legacy marker beside it that still holds crystal lines is one finding,
+located at its first crystal: from 3.0 only `PALACE.md`'s lines are read at the root. `gated.pattern` (`warn`), a `gated:` pattern in a
 root marker's frontmatter that `loci hook gate` cannot read and so leaves out, located at its line
 (see `gate` under `loci hook` for what reads). With `--injection`, four more, each `warn` and
 each located at the line: `injection.override`, `injection.role-shift`, `injection.fake-boundary`
