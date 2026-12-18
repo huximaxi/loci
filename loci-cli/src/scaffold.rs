@@ -18,7 +18,8 @@ pub const STARTER_FILES: &[(&str, &str)] = &[
     ("AGENTS.md", AGENTS_MD),
     ("soul/SOUL.md", SOUL_MD),
     ("soul/handovers/.gitkeep", ""),
-    ("rooms/general/AGENTS.md", ROOM_MD),
+    ("rooms/main-hall/AGENTS.md", ROOM_MD),
+    ("garden/README.md", GARDEN_README),
     (".staged/README.md", STAGED_README),
     ("skills/session-open.md", SKILL_SESSION_OPEN),
     ("skills/session-close.md", SKILL_SESSION_CLOSE),
@@ -76,7 +77,8 @@ it.
 ## What is here
 - `soul/SOUL.md`: your AI's character, grown slowly over sessions.
 - `soul/handovers/`: session memory, what happened and what is next.
-- `rooms/<room>/AGENTS.md`: context for one area of work.
+- `rooms/<room>/AGENTS.md`: context for one area of work. You start in `rooms/main-hall/`.
+- `garden/`: ideas you chose to keep growing. It starts empty and stays quiet.
 - `skills/`: repeatable rituals (session open/close, maintenance, eval).
 - `tracker.json`: what is active, what is blocked.
 - `AGENTS.md`: a thin pointer that sends your agent here first.
@@ -139,15 +141,30 @@ For each line, keep it by moving it (with its keys) into a room file, or
 delete it. `loci check` names a file here until it holds no proposals.
 "#;
 
-const ROOM_MD: &str = r#"# General — room context
+const ROOM_MD: &str = r#"# Main hall: room context
 
-> One room = one area of work. This is your starter room; rename it or add more
-> (each room is a folder under `rooms/` with its own `CLAUDE.md`).
+> One room = one area of work. The main hall is where you start, and it can hold
+> everything until a kind of work asks for its own room. Add one as a folder
+> under `rooms/` with its own `AGENTS.md`.
 
 What should your AI know when working in this room? Fill in:
 - What this area is about.
 - Where things live.
 - Any standing rules or preferences for this work.
+"#;
+
+/// The garden's note. Plain prose with no frontmatter, so no reader takes it for a crystal.
+const GARDEN_README: &str = r#"# The garden
+
+A quiet place for ideas worth growing. It starts empty.
+
+A plant is born when you keep something a session found: a question, a pattern,
+a hunch you want to come back to. Give it a file here, one plant per file.
+Nothing waters it on a schedule. You or your companion return to a plant when
+the work brings it up, and add a dated line when it grows.
+
+One companion tends it at first. If you add roles later, they share it: a plant
+belongs to the garden, not to whoever named it.
 "#;
 
 const SKILL_SESSION_OPEN: &str = r#"# Skill: session-open
@@ -253,7 +270,8 @@ mod tests {
         assert!(dir.join("PALACE.md").exists());
         assert!(dir.join("CLAUDE.md").exists());
         assert!(dir.join("AGENTS.md").exists());
-        assert!(dir.join("rooms/general/AGENTS.md").exists());
+        assert!(dir.join("rooms/main-hall/AGENTS.md").exists());
+        assert!(dir.join("garden/README.md").exists());
         assert!(dir.join("soul/SOUL.md").exists());
         assert!(dir.join("skills/session-close.md").exists());
         assert!(dir.join("skills/skill-eval.md").exists());

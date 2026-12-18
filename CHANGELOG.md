@@ -7,6 +7,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- A new workfolder starts solo: one companion, a main hall and a quiet garden. `loci new` writes
+  its first room as `rooms/main-hall/AGENTS.md` (was `rooms/general/`) and adds `garden/README.md`,
+  plain prose, so no reader takes it for a crystal. Roles stay on the shelf in `templates/roles/`,
+  added one at a time when a kind of work asks for one. Workfolders made earlier keep their rooms.
+
 ## [v2.5.0] - 2026-12-18
 
 `PALACE.md` is the one marker a workfolder is nested on, and the kit says workfolder, not palace.
