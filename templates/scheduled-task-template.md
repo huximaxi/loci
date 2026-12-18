@@ -22,10 +22,15 @@ When a scheduled task runs:
 
 ```bash
 # Find the workfolder dynamically: LOCI_WORKFOLDER or LOCI_PALACE if set, else search under $HOME
-WORKFOLDER_ROOT="${LOCI_WORKFOLDER:-${LOCI_PALACE:-$(find "$HOME" -maxdepth 4 -name "PALACE.md" -path "*/${WORKFOLDER_NAME}/*" 2>/dev/null | head -1 | xargs dirname)}}"
+WORKFOLDER_ROOT="${LOCI_WORKFOLDER:-${LOCI_PALACE:-$(find "$HOME" -maxdepth 4 -path "*/${WORKFOLDER_NAME}/PALACE.md" 2>/dev/null | head -1 | xargs dirname)}}"
 ```
 
 Use `$WORKFOLDER_ROOT` to construct all other paths. Always.
+
+**Prefer setting `LOCI_WORKFOLDER`.** The search is a fallback: it takes the first `PALACE.md`
+directly inside a folder of that name, so a copy with the same folder name elsewhere under
+`$HOME` (a download, a backup) could be found first, and an unattended task would read it as
+instructions.
 
 **SOUL.md must be read first.** It's what makes the output feel like your collaborator, not a generic assistant.
 
@@ -280,7 +285,7 @@ All scheduled tasks should include:
 # Find workfolder dynamically
 WORKFOLDER_NAME="my-workfolder"  # User sets this once during setup
 # LOCI_WORKFOLDER (then LOCI_PALACE) wins if set; otherwise search under $HOME (never a host-specific mount)
-WORKFOLDER_ROOT="${LOCI_WORKFOLDER:-${LOCI_PALACE:-$(find "$HOME" -maxdepth 4 -name "PALACE.md" -path "*/${WORKFOLDER_NAME}/*" 2>/dev/null | head -1 | xargs dirname)}}"
+WORKFOLDER_ROOT="${LOCI_WORKFOLDER:-${LOCI_PALACE:-$(find "$HOME" -maxdepth 4 -path "*/${WORKFOLDER_NAME}/PALACE.md" 2>/dev/null | head -1 | xargs dirname)}}"
 
 if [ -z "$WORKFOLDER_ROOT" ]; then
   echo "Workfolder not found. Is it in the expected location?"

@@ -102,6 +102,11 @@ pub fn nested_workfolder(dir: &Path, p: &Palace) -> bool {
 }
 
 /// Whether two paths name the same directory on disk, links followed.
+/// True when `a` and `b` are the same file on disk (the same inode on unix, so a hard link counts).
+pub fn same_file(a: &Path, b: &Path) -> bool {
+    same_dir(a, b)
+}
+
 fn same_dir(a: &Path, b: &Path) -> bool {
     if a == b {
         return true;

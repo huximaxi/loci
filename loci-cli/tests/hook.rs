@@ -19,12 +19,12 @@ fn scratch(name: &str) -> PathBuf {
     p
 }
 
-/// A home with a workfolder in it (a root `CLAUDE.md` marks one) and a big transcript.
+/// A home with a workfolder in it (a root `PALACE.md` marks one) and a big transcript.
 fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf) {
     let home = scratch(name);
     let wf = home.join("wf");
     fs::create_dir_all(wf.join("rooms/work")).unwrap();
-    fs::write(wf.join("CLAUDE.md"), "# workfolder\n").unwrap();
+    fs::write(wf.join("PALACE.md"), "# workfolder\n").unwrap();
     fs::write(wf.join("rooms/work/CLAUDE.md"), "# work\n").unwrap();
     let transcript = home.join("transcript.jsonl");
     fs::write(&transcript, CANARY.repeat(200 * 1024 / CANARY.len() + 1)).unwrap();
@@ -1194,4 +1194,14 @@ fn a_session_resumed_in_the_same_second_it_ended_is_open() {
     );
     let next = hook(&home, &wf, "start", "text", &payload("b", &t, ""));
     assert!(out(&next).contains("Another session"), "{}", out(&next));
+}
+
+/// A workfolder found only by a legacy marker is named in the start nudge, so a person who never
+/// runs `loci check` hears of the 3.0 change before it lands.
+#[test]
+fn a_legacy_marker_is_named_in_the_start_nudge() {
+    let (home, wf, t) = setup("legacy_marker");
+    fs::rename(wf.join("PALACE.md"), wf.join("CLAUDE.md")).unwrap();
+    let o = hook(&home, &wf, "start", "text", &payload("a", &t, ""));
+    assert!(out(&o).contains("1 marker to move to PALACE.md"), "{}", out(&o));
 }
