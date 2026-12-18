@@ -11,6 +11,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `packages/core`, the root `package.json` and `package-lock.json`: TypeScript types for an old
   conversation importer that nothing built or read. The version line is now `loci-cli/Cargo.toml`
   and the `PALACE-METHODOLOGY.md` anchor.
+- `templates/skills/rain.md`, a ritual from one workfolder rather than a portable skill; nothing
+  linked to it. `loci rain` (the garden weather read) is unchanged.
+- `templates/git-log-incident.md`, a byte-for-byte copy of the section in
+  `templates/output-primitive.md`, which stays the one home of that primitive.
 
 ### Changed
 - A new workfolder starts solo: one companion, a main hall and a quiet garden. `loci new` writes
