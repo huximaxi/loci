@@ -22,10 +22,10 @@ When a scheduled task runs:
 
 ```bash
 # Find the workfolder dynamically: LOCI_WORKFOLDER or LOCI_PALACE if set, else search under $HOME
-PALACE_ROOT="${LOCI_WORKFOLDER:-${LOCI_PALACE:-$(find "$HOME" -maxdepth 4 -name "CLAUDE.md" -path "*/${PALACE_NAME}/*" 2>/dev/null | head -1 | xargs dirname)}}"
+WORKFOLDER_ROOT="${LOCI_WORKFOLDER:-${LOCI_PALACE:-$(find "$HOME" -maxdepth 4 -name "CLAUDE.md" -path "*/${WORKFOLDER_NAME}/*" 2>/dev/null | head -1 | xargs dirname)}}"
 ```
 
-Use `$PALACE_ROOT` to construct all other paths. Always.
+Use `$WORKFOLDER_ROOT` to construct all other paths. Always.
 
 **SOUL.md must be read first.** It's what makes the output feel like your collaborator, not a generic assistant.
 
@@ -278,19 +278,19 @@ All scheduled tasks should include:
 #!/bin/bash
 
 # Find workfolder dynamically
-PALACE_NAME="my-workfolder"  # User sets this once during setup
+WORKFOLDER_NAME="my-workfolder"  # User sets this once during setup
 # LOCI_WORKFOLDER (then LOCI_PALACE) wins if set; otherwise search under $HOME (never a host-specific mount)
-PALACE_ROOT="${LOCI_WORKFOLDER:-${LOCI_PALACE:-$(find "$HOME" -maxdepth 4 -name "CLAUDE.md" -path "*/${PALACE_NAME}/*" 2>/dev/null | head -1 | xargs dirname)}}"
+WORKFOLDER_ROOT="${LOCI_WORKFOLDER:-${LOCI_PALACE:-$(find "$HOME" -maxdepth 4 -name "CLAUDE.md" -path "*/${WORKFOLDER_NAME}/*" 2>/dev/null | head -1 | xargs dirname)}}"
 
-if [ -z "$PALACE_ROOT" ]; then
+if [ -z "$WORKFOLDER_ROOT" ]; then
   echo "Workfolder not found. Is it in the expected location?"
   exit 1
 fi
 
-# Now use PALACE_ROOT safely
-SOUL_FILE="$PALACE_ROOT/soul/SOUL.md"
-CLAUDE_FILE="$PALACE_ROOT/CLAUDE.md"
-GARDEN_FILE="$PALACE_ROOT/soul/garden.md"
+# Now use WORKFOLDER_ROOT safely
+SOUL_FILE="$WORKFOLDER_ROOT/soul/SOUL.md"
+CLAUDE_FILE="$WORKFOLDER_ROOT/CLAUDE.md"
+GARDEN_FILE="$WORKFOLDER_ROOT/soul/garden.md"
 
 # Rest of task logic uses these paths
 ```

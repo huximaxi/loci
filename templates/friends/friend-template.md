@@ -7,7 +7,7 @@ relationship: [colleague / collaborator / peer / mentor / other]
 
 # [Friend Name]: Soul File
 
-*Added to [YOUR_PALACE_NAME] on [DATE]. This is a curated read of who they are, drawn from their soul file and your actual working history together.*
+*Added to [YOUR_WORKFOLDER_NAME] on [DATE]. This is a curated read of who they are, drawn from their soul file and your actual working history together.*
 
 ---
 
@@ -61,7 +61,7 @@ relationship: [colleague / collaborator / peer / mentor / other]
 *If this friend also uses Loci, note their AI's name and any key context about their workfolder.*
 
 AI name: [their AI's name, or unknown]
-Palace location: [path or URL, or unknown]
+Workfolder location: [path or URL, or unknown]
 Last synced: [DATE or unknown]
 
 ---

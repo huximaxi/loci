@@ -160,10 +160,10 @@ When you need to search handovers:
 
 ```bash
 # Find all handovers from the last 2 weeks
-find $PALACE_ROOT/soul/handovers -name "*.md" -mtime -14
+find $WORKFOLDER_ROOT/soul/handovers -name "*.md" -mtime -14
 
 # Search for decisions about [topic]
-grep -r "[TOPIC]" $PALACE_ROOT/soul/handovers/
+grep -r "[TOPIC]" $WORKFOLDER_ROOT/soul/handovers/
 ```
 
 Extract:

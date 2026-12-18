@@ -22,7 +22,7 @@ pub const STARTER_FILES: &[(&str, &str)] = &[
     (".staged/README.md", STAGED_README),
     ("skills/session-open.md", SKILL_SESSION_OPEN),
     ("skills/session-close.md", SKILL_SESSION_CLOSE),
-    ("skills/palace-maintenance.md", SKILL_PALACE_MAINTENANCE),
+    ("skills/workfolder-maintenance.md", SKILL_WORKFOLDER_MAINTENANCE),
     ("skills/skill-eval.md", SKILL_SKILL_EVAL),
     ("tracker.json", TRACKER_JSON),
 ];
@@ -52,7 +52,7 @@ pub fn write_files(root: &Path) -> std::io::Result<Vec<PathBuf>> {
 }
 
 const PALACE_MD: &str = r#"# [Your name]'s Workfolder
-> Palace holder: [your name]
+> Holder: [your name]
 > Companion: (to be named)
 > Gate: [name your gate], the review checkpoint for anything that ships, sends, or deletes outside this folder.
 
@@ -185,7 +185,7 @@ const SKILL_SESSION_CLOSE: &str = r#"# Skill: session-close
 the writes. Don't manufacture a handover for a no-op session.
 "#;
 
-const SKILL_PALACE_MAINTENANCE: &str = r#"# Skill: palace-maintenance
+const SKILL_WORKFOLDER_MAINTENANCE: &str = r#"# Skill: workfolder-maintenance
 
 **When:** periodically, or when the workfolder feels stale or cluttered.
 
@@ -286,7 +286,7 @@ mod tests {
     /// to live in `CLAUDE.md`.
     #[test]
     fn palace_md_holds_the_operating_instructions() {
-        assert!(PALACE_MD.contains("Palace holder:"), "PALACE.md needs a holder line");
+        assert!(PALACE_MD.contains("Holder:"), "PALACE.md needs a holder line");
         assert!(PALACE_MD.contains("Companion:"), "PALACE.md needs a companion line");
         assert!(PALACE_MD.contains("Gate:"), "PALACE.md needs a gate line");
         assert!(

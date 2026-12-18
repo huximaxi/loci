@@ -159,7 +159,7 @@ next eval window; demonstrated moves graduate to Growth axes. Template:
 
 ## v1.2 · 2026-05-11
 
-**Workfolder Dashboard overlay.** Local palace-state tracker rendered as a dashboard: rooms grid with state dots, active tracks (persona-tagged), a gate-aware phase roadmap, blockers, and a crystal counter. All state read locally, nothing leaves the machine. Wireframe lives in the app at `desktop/src/palace-dashboard.html`.
+**Workfolder Dashboard overlay.** Local workfolder-state tracker rendered as a dashboard: rooms grid with state dots, active tracks (persona-tagged), a gate-aware phase roadmap, blockers, and a crystal counter. All state read locally, nothing leaves the machine. Wireframe lives in the app at `desktop/src/palace-dashboard.html`.
 
 ---
 

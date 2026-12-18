@@ -473,8 +473,8 @@ fn workfolder_md_marks_a_workfolder_and_reads_like_the_other_two() {
 }
 
 /// 2.0 speaks "workfolder". The old word survives only as a legacy spelling (`--palace`,
-/// `LOCI_PALACE`, `PALACE.md`) and in kept names (the `palace-maintenance` skill, the
-/// `palace-subdir` layout value), so no help text, overview or error may use it as prose.
+/// `LOCI_PALACE`, `PALACE.md`) and in one kept name (the `palace-subdir` layout value), so no
+/// help text, overview or error may use it as prose.
 #[test]
 fn user_facing_text_says_workfolder_not_palace() {
     let w = World::new("words");
@@ -483,7 +483,6 @@ fn user_facing_text_says_workfolder_not_palace() {
             .replace("--palace", "")
             .replace("LOCI_PALACE", "")
             .replace("PALACE.md", "")
-            .replace("palace-maintenance", "")
             .replace("palace-subdir", "")
             .to_lowercase()
     };

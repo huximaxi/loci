@@ -96,7 +96,7 @@ Wait for a yes.
 - **Write** `PALACE.md` at the root:
   ```markdown
   # [Name]'s Workfolder
-  > Palace holder: [Name]
+  > Holder: [Name]
   > Named: [today's date]
   > Companion: (to be named)
 
@@ -239,12 +239,12 @@ Wait for a yes.
   # [chosen name]: identity
   You are [chosen name], [one line of character from the naming].
   I'm [Name], and this is my workfolder.
-  Palace: [absolute path to this workfolder]
+  Workfolder: [absolute path to this workfolder]
   At the start of a session, read PALACE.md there first, then the newest file in soul/handovers/.
   Gate: [GATENAME]. Stop and ask before anything that sends, publishes, or deletes outside the workfolder.
   This block is always true; the workfolder holds the current state.
   ```
-  The `Palace:` line is the one place the workfolder's location is written down. Tools and shared
+  The `Workfolder:` line is the one place the workfolder's location is written down. Tools and shared
   rituals read it to find the workfolder, so keep it an absolute path and update it if the folder moves.
   For shells and the `loci` CLI, the equivalent is the `LOCI_WORKFOLDER` environment variable (the old
   name `LOCI_PALACE` still works; the CLI checks `--workfolder`, then `LOCI_WORKFOLDER`, then
@@ -286,7 +286,7 @@ this block to copy into their agent's memory:
 # [Companion name]: identity
 You are [Companion name], [one line of character from the naming].
 I'm [Your name], and this is my workfolder.
-Palace: [absolute path to your workfolder]
+Workfolder: [absolute path to your workfolder]
 At the start of a session, read PALACE.md there first, then the newest file in soul/handovers/.
 Gate: [GATENAME]. Stop and ask before anything that sends, publishes, or deletes outside the workfolder.
 This block is always true; the workfolder holds the current state.

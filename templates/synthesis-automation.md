@@ -109,7 +109,7 @@ For workfolders that want periodic automatic synthesis passes without manual tri
 Add to your scheduled tasks (using `templates/scheduled-task-template.md`):
 
 ```yaml
-task: palace-synthesis
+task: workfolder-synthesis
 schedule: every 5 sessions
 # or: every 7 days
 # or: every monday
@@ -138,7 +138,7 @@ Add to your workfolder `CLAUDE.md` (or your global identity file):
 
 Then create the output directory:
 ```bash
-mkdir -p PALACE_ROOT/synthesis/
+mkdir -p WORKFOLDER_ROOT/synthesis/
 ```
 
 The agent will propose synthesis reports and save them to this directory. You review, modify, approve. Then the crystal table and garden files update.
