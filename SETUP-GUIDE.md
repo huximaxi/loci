@@ -51,7 +51,7 @@ What the loci CLI recognises:
 
 - **A workfolder** is a folder with `PALACE.md` at its root and at least one room.
 - **A room** is a folder holding an `AGENTS.md` (the room file; a `CLAUDE.md` still counts). A room may hold both: the CLI reads both, and a link from one to the other (`ln -s CLAUDE.md AGENTS.md`) is read once.
-- **`loci new`** writes `PALACE.md`, the `AGENTS.md` pointer, a one-line `CLAUDE.md` (`@AGENTS.md`), a first room (`rooms/main-hall/AGENTS.md`), a quiet `garden/` holding only its README, `soul/`, `skills/`, `tracker.json` and a `.staged/` folder holding only its README. It never overwrites an existing `CLAUDE.md` or `AGENTS.md`.
+- **`loci new`** writes `PALACE.md`, the `AGENTS.md` pointer, a one-line `CLAUDE.md` (`@AGENTS.md`), a first room (`rooms/main-hall/AGENTS.md`), a quiet `garden/` holding only its README, `soul/`, `skills/`, `tracker.json` a `.staged/` folder holding only its README, and `.loci/kit.json`, a stamp of what it wrote (version and a hash per file) so a later update can tell your changes from the kit's. It never overwrites an existing `CLAUDE.md` or `AGENTS.md`.
 - **An older workfolder** marked only by `WORKFOLDER.md`, `CLAUDE.md` or `AGENTS.md` still works through 2.x, and `loci check` says so (`marker.legacy`). Rename `WORKFOLDER.md` to `PALACE.md`; for `CLAUDE.md` or `AGENTS.md`, move the contents into a new `PALACE.md` and leave `CLAUDE.md` as the one line `@PALACE.md` (or `AGENTS.md` as a short pointer). From 3.0, only `PALACE.md` marks a workfolder.
 
 ---
