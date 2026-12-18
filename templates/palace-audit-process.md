@@ -160,7 +160,7 @@ verdict: HEALTHY | NEEDS_ATTENTION | DRIFT_DETECTED
 | Tracker integrity | X/5 | |
 | **Total** | **XX/30** | |
 
-Interop (advisory, not scored): N memory files missing a frontmatter `type` (OKF conformance, see okf-interop.md)
+Interop (advisory, not scored): N memory files missing a frontmatter `type`, so an OKF export would skip them as non-concepts (see okf-interop.md)
 
 ## Findings
 | File | Issue | Severity |
