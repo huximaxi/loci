@@ -98,7 +98,8 @@ List crystals. Argument: `--room <name>`. Exit 2: no workfolder, no such room.
 ### `loci read`
 
 Print one crystal's file. Arguments: `<slug>` (case-insensitive), `--room <name>`. Without
-`--room` it looks in every room and in `garden/` at the root, where `crystals` also reads.
+`--room` it looks in every room, then, when no room has the slug, in `garden/` at the root, where
+`crystals` also reads.
 Exit 2: no workfolder or no such crystal. Exit 3: the slug is in several rooms and no `--room`.
 `--json` keys: `slug`, `path`, `content`.
 
