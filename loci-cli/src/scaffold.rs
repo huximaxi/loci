@@ -31,11 +31,73 @@ pub const STARTER_FILES: &[(&str, &str)] = &[
 /// Entry files `loci new` writes only when they are absent. See [`write_files`].
 pub const KEEP_IF_PRESENT: [&str; 2] = ["CLAUDE.md", "AGENTS.md"];
 
-/// Write the starter workfolder under `root`. Creates parent directories as needed.
-/// Returns the paths written, in declaration order. Callers are responsible for
-/// the overwrite policy (see `main::cmd_new`); this function writes unconditionally.
+/// Where `loci new` records what it wrote: the kit version and a SHA-256 per file. A hidden
+/// folder, so no reader scans it and it is never a crystal. An updater compares against it to
+/// tell a file you changed from one the kit changed.
+pub const STAMP_PATH: &str = ".loci/kit.json";
+
+/// The loci format the starter is written in (as `loci --version` says).
+pub const FORMAT: u32 = 2;
+
+/// Starter files the kit keeps owning after `loci new`: an update may offer to replace them.
+/// Every other starter file is yours from the first minute (`PALACE.md`, the soul, the rooms,
+/// the tracker): an update only tells you what changed in the kit and never offers to replace it.
+pub const KIT_OWNED: &[&str] = &[
+    "CLAUDE.md",
+    "AGENTS.md",
+    "soul/handovers/.gitkeep",
+    "garden/README.md",
+    ".staged/README.md",
+    "skills/session-open.md",
+    "skills/session-close.md",
+    "skills/workfolder-maintenance.md",
+    "skills/skill-eval.md",
+];
+
+/// Who owns a starter file after `loci new`: `"kit"` or `"you"`. See [`KIT_OWNED`].
+pub fn owner(rel: &str) -> &'static str {
+    if KIT_OWNED.contains(&rel) {
+        "kit"
+    } else {
+        "you"
+    }
+}
+
+/// The stamp's text for the files written, as (relative path, contents). Keys sort, so the same
+/// write gives the same bytes.
+pub fn stamp_json(written: &[(&str, &str)]) -> String {
+    let mut files = serde_json::Map::new();
+    let mut sorted: Vec<&(&str, &str)> = written.iter().collect();
+    sorted.sort_by_key(|e| e.0);
+    for (rel, contents) in sorted {
+        files.insert(
+            (*rel).to_string(),
+            serde_json::json!({
+                "sha256": loci_wal::Frame::hash_payload(contents.as_bytes()),
+                "owner": owner(rel),
+            }),
+        );
+    }
+    let stamp = serde_json::json!({
+        "stamp": 1,
+        "kit": env!("CARGO_PKG_VERSION"),
+        "format": FORMAT,
+        "note": "Written by loci new: what it wrote, so an update can tell your changes from the kit's. Do not edit by hand.",
+        "files": files,
+    });
+    let mut out = serde_json::to_string_pretty(&stamp).expect("a stamp always serialises");
+    out.push('\n');
+    out
+}
+
+/// Write the starter workfolder under `root`, then the stamp at [`STAMP_PATH`] naming every
+/// file written (an entry file that was kept is not the kit's, so it is not in the stamp).
+/// Creates parent directories as needed. Returns the paths written, in declaration order, the
+/// stamp last. Callers are responsible for the overwrite policy (see `main::cmd_new`); this
+/// function writes unconditionally.
 pub fn write_files(root: &Path) -> std::io::Result<Vec<PathBuf>> {
-    let mut written = Vec::with_capacity(STARTER_FILES.len());
+    let mut written = Vec::with_capacity(STARTER_FILES.len() + 1);
+    let mut stamped: Vec<(&str, &str)> = Vec::with_capacity(STARTER_FILES.len());
     for (rel, contents) in STARTER_FILES {
         let path = root.join(rel);
         // An entry file that is already there belongs to someone (a repo Codex or Claude Code
@@ -48,7 +110,14 @@ pub fn write_files(root: &Path) -> std::io::Result<Vec<PathBuf>> {
         }
         std::fs::write(&path, contents)?;
         written.push(path);
+        stamped.push((*rel, *contents));
     }
+    let stamp = root.join(STAMP_PATH);
+    if let Some(parent) = stamp.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&stamp, stamp_json(&stamped))?;
+    written.push(stamp);
     Ok(written)
 }
 
@@ -276,8 +345,65 @@ mod tests {
         assert!(dir.join("skills/session-close.md").exists());
         assert!(dir.join("skills/skill-eval.md").exists());
         assert!(dir.join(".staged/README.md").exists());
+        assert!(dir.join(STAMP_PATH).exists());
 
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The stamp names every file written with the SHA-256 of the bytes on disk, the version
+    /// of this binary and the format; an entry file that was kept is left out.
+    #[test]
+    fn the_stamp_matches_what_was_written() {
+        let dir = temp_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("AGENTS.md"), "my project's own instructions\n").unwrap();
+        write_files(&dir).unwrap();
+        let v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join(STAMP_PATH)).unwrap()).unwrap();
+        assert_eq!(v["kit"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(v["format"], FORMAT);
+        let files = v["files"].as_object().unwrap();
+        assert!(!files.contains_key("AGENTS.md"), "a kept entry file is not the kit's");
+        assert_eq!(files.len(), STARTER_FILES.len() - 1);
+        for (rel, entry) in files {
+            let bytes = std::fs::read(dir.join(rel)).unwrap();
+            assert_eq!(entry["sha256"], loci_wal::Frame::hash_payload(&bytes), "{rel}");
+            assert_eq!(entry["owner"], owner(rel), "{rel}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A planted change is caught: a file edited after `new` no longer matches its stamp line.
+    /// Green is not guarded unless the check can go red.
+    #[test]
+    fn an_edited_file_no_longer_matches_its_stamp() {
+        let dir = temp_dir();
+        write_files(&dir).unwrap();
+        std::fs::write(dir.join("skills/session-close.md"), "my own close\n").unwrap();
+        let v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join(STAMP_PATH)).unwrap()).unwrap();
+        let now = loci_wal::Frame::hash_payload(&std::fs::read(dir.join("skills/session-close.md")).unwrap());
+        assert_ne!(v["files"]["skills/session-close.md"]["sha256"], now);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Every kit-owned path is a real starter file, and the files that are yours stay yours.
+    #[test]
+    fn ownership_names_only_starter_files() {
+        let starter: Vec<&str> = STARTER_FILES.iter().map(|(rel, _)| *rel).collect();
+        for rel in KIT_OWNED {
+            assert!(starter.contains(rel), "{rel} is kit-owned but not a starter file");
+        }
+        for rel in ["PALACE.md", "soul/SOUL.md", "rooms/main-hall/AGENTS.md", "tracker.json"] {
+            assert_eq!(owner(rel), "you", "{rel}");
+        }
+    }
+
+    /// The same write gives the same stamp bytes, so a stamp diffs cleanly.
+    #[test]
+    fn the_stamp_is_deterministic() {
+        assert_eq!(stamp_json(STARTER_FILES), stamp_json(STARTER_FILES));
+        assert!(stamp_json(STARTER_FILES).ends_with("}\n"));
     }
 
     /// Every starter file carries real content (the empty `.gitkeep` aside), so

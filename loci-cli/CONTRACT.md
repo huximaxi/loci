@@ -282,7 +282,10 @@ Scaffold a starter workfolder. Arguments: `<path>`, `--force`. Writes files, but
 `CLAUDE.md` or `AGENTS.md`, even with `--force` (the text output names each one it kept); exit 3 when the target is
 not empty, or already looks like a workfolder, and `--force` is absent. On a terminal it then offers
 `init`. The starter includes `.staged/README.md`, the folder `loci hook` stages proposals in, and `garden/README.md`, plain prose
-with no frontmatter, so no reader counts it as a crystal. The first room is `rooms/main-hall/`.
+with no frontmatter, so no reader counts it as a crystal. The first room is `rooms/main-hall/`. Last it writes
+`.loci/kit.json`, the stamp: `stamp` (1), `kit` (this binary's version), `format` (2) and `files`, each written file's
+`sha256` and `owner` (`kit` for files an update may offer to replace, `you` for the rest). A kept entry file is not
+in it. Nothing reads the stamp yet; it is the base an updater compares against.
 `--json` keys: `palace`, `created`.
 
 ### `loci init`

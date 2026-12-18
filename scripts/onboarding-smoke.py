@@ -90,7 +90,7 @@ def onboarding(b: Box, kit: Path):
     code, out, err = b.run(["new", str(wf)])
     step("loci new exits 0", code == 0, err)
     for f in ["PALACE.md", "AGENTS.md", "CLAUDE.md", "soul/SOUL.md", "rooms/main-hall/AGENTS.md",
-              ".staged/README.md", "garden/README.md", "skills/workfolder-maintenance.md", "skills/session-close.md",
+              ".staged/README.md", "garden/README.md", ".loci/kit.json", "skills/workfolder-maintenance.md", "skills/session-close.md",
               "tracker.json"]:
         step(f"new wrote {f}", (wf / f).is_file())
     step("PALACE.md has Holder, Companion, Gate lines",

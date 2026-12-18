@@ -7,6 +7,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- `loci new` writes `.loci/kit.json`, a stamp of what it wrote: the kit version, the format and a
+  SHA-256 per file, each marked `kit` (an update may offer to replace it) or `you` (yours from the
+  first minute: `PALACE.md`, the soul, the rooms, the tracker). Nothing reads it yet; it is the base
+  for an updater. Hidden, so no reader scans it.
+
 ### Removed
 - `packages/core`, the root `package.json` and `package-lock.json`: TypeScript types for an old
   conversation importer that nothing built or read. The version line is now `loci-cli/Cargo.toml`
