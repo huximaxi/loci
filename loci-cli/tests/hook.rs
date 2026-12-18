@@ -326,12 +326,15 @@ fn a_small_session_needs_no_close() {
 }
 
 #[test]
-fn compact_speaks_the_hosts_json_and_the_log_holds_no_transcript_text() {
+fn compact_steers_the_summary_in_plain_text_and_the_log_holds_no_transcript_text() {
     let (home, wf, t) = setup("compact");
     let o = hook(&home, &wf, "compact", "claude-code", &payload("a", &t, r#","trigger":"auto""#));
     assert_eq!(o.status.code(), Some(0));
-    let v: serde_json::Value = serde_json::from_slice(&o.stdout).expect("host JSON");
-    assert!(v["systemMessage"].as_str().unwrap().starts_with("Auto-compaction"));
+    // Claude Code reads a PreCompact hook's plain stdout as instructions for the summary and
+    // drops a `systemMessage`, so this is text, not JSON.
+    let said = String::from_utf8(o.stdout.clone()).unwrap();
+    assert!(serde_json::from_str::<serde_json::Value>(&said).is_err());
+    assert!(said.contains("\"For the workfolder\""), "{said}");
     let start = hook(&home, &wf, "start", "claude-code", &payload("b", &t, ""));
     let v: serde_json::Value = serde_json::from_slice(&start.stdout).expect("host JSON");
     assert_eq!(v["hookSpecificOutput"]["hookEventName"], "SessionStart");
@@ -341,6 +344,20 @@ fn compact_speaks_the_hosts_json_and_the_log_holds_no_transcript_text() {
     let first: serde_json::Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
     assert_eq!(first["detail"], "auto");
     assert!(first["transcript_bytes"].as_u64().unwrap() >= 200 * 1024);
+    // The text host keeps the person-facing nudge.
+    let o = hook(&home, &wf, "compact", "text", &payload("c", &t, r#","trigger":"auto""#));
+    assert!(String::from_utf8_lossy(&o.stdout).starts_with("Auto-compaction"));
+}
+
+#[test]
+fn a_start_after_compaction_asks_to_stage_the_summary_section() {
+    let (home, wf, t) = setup("stage");
+    let o = hook(&home, &wf, "start", "claude-code", &payload("a", &t, r#","source":"compact""#));
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).expect("host JSON");
+    let ctx = v["hookSpecificOutput"]["additionalContext"].as_str().unwrap();
+    assert!(ctx.contains("`.staged/") && ctx.contains("from session a"), "{ctx}");
+    let fresh = hook(&home, &wf, "start", "claude-code", &payload("b", &t, r#","source":"startup""#));
+    assert!(!String::from_utf8_lossy(&fresh.stdout).contains(".staged/"));
 }
 
 #[test]

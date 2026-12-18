@@ -195,6 +195,7 @@ fn every_json_command_emits_one_document_with_the_contract_keys() {
         (
             vec!["recall", "plain labels"],
             vec![
+                "framing",
                 "query",
                 "query_tokens",
                 "unmatched_tokens",

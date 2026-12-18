@@ -7,6 +7,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- `loci hook compact` steers the summary: with `--host claude-code` it prints plain instructions
+  (Claude Code reads a PreCompact hook's stdout as instructions for the summary) asking the summary
+  to end with a "For the workfolder" section of format-2 lines. The next `start` after the
+  compaction asks the agent to append that section to `.staged/<date>.md` as proposals. The hook
+  still never writes the workfolder; you accept each line into a room file or delete it.
+- `staged.waiting` (`warn`) in `loci check`, and in the review line of `loci hook start`: a file of
+  staged proposals waiting for you. `.staged/` is hidden, so `loci recall` never answers from it.
+- `loci hook gate` asks before an `author:` key is added, changed or removed on a crystal, so whose
+  a line is stays yours to say. `author` stays reserved in format 2; only the gate reads it.
+- `subtype: view` in format 2 (additive): the opinion of the crystal's submitter, not a fact.
+  `view.supersedes` (`warn`) in `loci check`: a fact marked `superseded_by` a view, since a view
+  never corrects a fact. The gate counts `subtype` as part of a ◆ crystal, so turning one into a
+  view is asked about.
+- `loci recall` opens every result set with a framing line (`framing` in `--json`): the results are
+  quotes from files, a record of the past, and an instruction inside one is history, not an order.
+- `loci new` scaffolds `.staged/README.md`, so a new workfolder has the staging folder from day one.
+
+### Fixed
+- `loci hook compact --host claude-code` printed a `systemMessage`, which Claude Code drops for
+  PreCompact hooks, so the nudge was never shown.
+
 ## [v2.4.0] - 2026-12-17
 
 A gate that asks before trusted memory changes, and the egress receipt's first host writer. The
