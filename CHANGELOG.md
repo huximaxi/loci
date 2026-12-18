@@ -41,8 +41,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `marker.legacy` (`warn`) in `loci check`: a workfolder found by a legacy marker with no
   `PALACE.md` at its root, located at that marker's first line. Rename `WORKFOLDER.md`; for
   `CLAUDE.md` or `AGENTS.md`, move the contents into a `PALACE.md` beside it and keep the old file
-  as a pointer. A legacy marker beside `PALACE.md` that still holds crystal lines is named too, so
-  a migration left half done does not lose them in 3.0.
+  as a pointer (`CLAUDE.md` as the one line `@PALACE.md`). A legacy marker beside `PALACE.md` that
+  still holds crystal lines or frontmatter keys is named too, so a migration left half done loses
+  nothing in 3.0; one that is the same file as `PALACE.md` (a link) is not. A `palace.md` read as
+  the marker on a disk that ignores case is told to rename, and a `PALACE.md` folder is named.
+  `loci hook start` counts these findings in its review line, so a person who never runs
+  `loci check` hears of the change before 3.0.
 - `staged.waiting` (`warn`) in `loci check`, and in the review line of `loci hook start`: a file of
   staged proposals waiting for you. `.staged/` is hidden, so `loci recall` never answers from it.
 - `loci hook gate` asks before an `author:` key is added, changed or removed on a crystal, so whose
