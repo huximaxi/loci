@@ -7,6 +7,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.4.0] - 2026-12-17
+
+A gate that asks before trusted memory changes, and the egress receipt's first host writer. The
+methodology anchor is unchanged (`2.1-candidate`, stable `2.0`), and so is `loci-wal` (0.2.0).
+
 ### Added
 - `loci hook read` (experimental, opt-in): the egress receipt's first writer. Installed as a Claude
   Code hook (`templates/hooks/claude-code/receipt.json`, two settings entries to add and to delete),
@@ -38,8 +43,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - The README's egress receipt section states what the receipt covers now that a writer ships, and
   what it does not. The old "one frame per outbound call" wording predated the per-file hook.
+- `loci hook start` names every session that ended here without a handover in the last 14 days,
+  not only the newest, and only when its transcript grew by at least 150 KB over the run judged (a
+  new session counts from 0, a resume from the size it was resumed at), so a long session resumed
+  for a short chat needs no close. A handover accounts for one session: nine ends and two
+  handovers name seven. A session is judged once, at its latest end in any workfolder, and
+  measured from where it began. Several are said on one line, with the date for another day. On
+  the first start after upgrading, sessions 2.3 never named may be named once. The decisions line
+  now waits only while an unclosed session ended after the latest handover.
+- `loci hook start` says sessions ending within seconds of each other (an app closing them) as one
+  shutdown, not as that many separate ends.
+- `loci hook start` reads the lifecycle log in one pass, so a start costs the same however many
+  lines it holds: on a 16 MB log, under a second where it took tens of seconds.
 
 ### Fixed
+- A time `loci hook` prints comes only from a log line's `epoch`, never its `ts` text: a crafted
+  `ts` could put text of its own into the start nudge the model reads. A line dated more than an
+  hour ahead is ignored, so it cannot silence a nudge.
+- `loci hook start` no longer calls a session open on a workfolder when it ended inside a nested
+  one, and an end and a resume in the same second no longer read as ended.
 - A workfolder kept inside another one is its own. A folder below the root holding a file named
   exactly `WORKFOLDER.md` or `PALACE.md` and a room (a copied kit and its test fixtures, a seed, a
   workfolder kept for reference) is not a room of the outer one, and no command that walks the outer

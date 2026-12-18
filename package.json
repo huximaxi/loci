@@ -1,7 +1,7 @@
 {
   "name": "loci",
   "private": true,
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Local-first AI memory. Searchable, private, yours.",
   "packageManager": "pnpm@9.0.0",
   "workspaces": [

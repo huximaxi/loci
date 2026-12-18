@@ -1,6 +1,6 @@
 [package]
 name = "loci-cli"
-version = "2.3.0"
+version = "2.4.0"
 edition = "2021"
 description = "Read your local workfolder from the terminal."
 license = "MIT"
