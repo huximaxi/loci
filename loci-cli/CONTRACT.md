@@ -174,12 +174,16 @@ workfolder; a name nothing matches is not this rule's finding. Located at the su
 line. `staged.waiting` (`warn`), a regular `.md` file directly
 in a real `.staged/` folder at the root that holds at least one glyph line: proposals written after a
 compaction (see `loci hook`), one finding per file, located at its first glyph line; links are not
-followed. `marker.legacy` (`warn`), a workfolder whose root holds no regular file named exactly
-`PALACE.md`, found by a legacy marker instead; located at line 1 of the first of `WORKFOLDER.md`,
-`CLAUDE.md`, `AGENTS.md` it holds. The fix is to rename `WORKFOLDER.md`, or to move the contents of
-`CLAUDE.md` or `AGENTS.md` into a `PALACE.md` beside it, keeping the old file as a pointer. When
-`PALACE.md` is there, each legacy marker beside it that still holds crystal lines is one finding,
-located at its first crystal: from 3.0 only `PALACE.md`'s lines are read at the root. `gated.pattern` (`warn`), a `gated:` pattern in a
+followed. `marker.legacy` (`warn`), in this order: a root with no regular file named exactly
+`PALACE.md` whose `PALACE.md` path still opens a file (a disk that ignores case reading
+`palace.md`), located at that file, fixed by a rename; a `PALACE.md` that is not a regular file,
+located at it; a root with no `PALACE.md`, found by a legacy marker, located at line 1 of the first
+of `WORKFOLDER.md`, `CLAUDE.md`, `AGENTS.md` it holds (rename `WORKFOLDER.md`; move the contents of
+`CLAUDE.md` or `AGENTS.md` into a new `PALACE.md`, leaving `CLAUDE.md` as the one line `@PALACE.md`
+or `AGENTS.md` as a short pointer). When `PALACE.md` is there, each legacy marker beside it that
+still holds crystal lines or frontmatter keys is one finding, located at its first crystal (line 1
+for frontmatter only): from 3.0 only `PALACE.md` is read at the root. A legacy marker that is the
+same file as `PALACE.md` (a hard or symbolic link) is not named. `gated.pattern` (`warn`), a `gated:` pattern in a
 root marker's frontmatter that `loci hook gate` cannot read and so leaves out, located at its line
 (see `gate` under `loci hook` for what reads). With `--injection`, four more, each `warn` and
 each located at the line: `injection.override`, `injection.role-shift`, `injection.fake-boundary`
@@ -398,7 +402,7 @@ What it prints, each a nudge and never an action:
   (a fingerprint of the handover's path from the root, `@` its mtime; never the path or any text,
   so rewriting the handover makes it new). Or the
   review rules of `loci check` (`valid_until.due`, `anchor.stale`, `supersession.same-name`,
-  `budget.entry`, `staged.waiting`, room scope, as of today UTC) found something. That line gives counts per rule and
+  `budget.entry`, `staged.waiting`, `marker.legacy`, room scope, as of today UTC) found something. That line gives counts per rule and
   speaks on change: when the set of findings (rule and locations) differs from every set an
   earlier start here printed, or the last start that printed this same set is 7 days old. A start
   line then also carries `review` (a fingerprint of the set) and `review_spoken: true` when it
