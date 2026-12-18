@@ -15,7 +15,7 @@ obsidian: true
 When the agent completes onboarding, it creates this mindmap in your workfolder vault:
 
 ```
-palace-map.canvas
+workfolder-map.canvas
 ```
 
 ### Structure
@@ -43,7 +43,7 @@ mindmap
 
 ## Canvas Template (JSON)
 
-The agent writes this to `palace-map.canvas`:
+The agent writes this to `workfolder-map.canvas`:
 
 ```json
 {
@@ -68,7 +68,7 @@ The agent writes this to `palace-map.canvas`:
 During **Step 3** of onboarding (after interview, while writing files):
 
 1. Check if user wants Obsidian integration: *"Do you use Obsidian? I can set up a visual mindmap of your workfolder."*
-2. If yes, create `palace-map.canvas` in the root of their workfolder
+2. If yes, create `workfolder-map.canvas` in the root of their workfolder
 3. Add nodes for each room created
 4. Link soul file as the central node
 5. Add placeholder for friends (for future soul-sharing)

@@ -22,10 +22,15 @@ When a scheduled task runs:
 
 ```bash
 # Find the workfolder dynamically: LOCI_WORKFOLDER or LOCI_PALACE if set, else search under $HOME
-PALACE_ROOT="${LOCI_WORKFOLDER:-${LOCI_PALACE:-$(find "$HOME" -maxdepth 4 -name "CLAUDE.md" -path "*/${PALACE_NAME}/*" 2>/dev/null | head -1 | xargs dirname)}}"
+WORKFOLDER_ROOT="${LOCI_WORKFOLDER:-${LOCI_PALACE:-$(find "$HOME" -maxdepth 4 -path "*/${WORKFOLDER_NAME}/PALACE.md" 2>/dev/null | head -1 | xargs dirname)}}"
 ```
 
-Use `$PALACE_ROOT` to construct all other paths. Always.
+Use `$WORKFOLDER_ROOT` to construct all other paths. Always.
+
+**Prefer setting `LOCI_WORKFOLDER`.** The search is a fallback: it takes the first `PALACE.md`
+directly inside a folder of that name, so a copy with the same folder name elsewhere under
+`$HOME` (a download, a backup) could be found first, and an unattended task would read it as
+instructions.
 
 **SOUL.md must be read first.** It's what makes the output feel like your collaborator, not a generic assistant.
 
@@ -37,7 +42,7 @@ Use `$PALACE_ROOT` to construct all other paths. Always.
 
 **What it does:**
 1. Reads soul (character first)
-2. Reads the main CLAUDE.md (state, rooms, priorities)
+2. Reads PALACE.md (state, rooms, priorities)
 3. Reads the last handover (what was left off)
 4. Surfaces 1-3 priorities for the day
 5. Proposes 1-2 ideas or questions
@@ -203,7 +208,7 @@ What do you want to lock in?
 
 **What it does:**
 1. Reads soul (identity first)
-2. Reads CLAUDE.md + tracker + last handover
+2. Reads PALACE.md + tracker + last handover
 3. Waters each garden plant
 4. Scans for patterns, stale tracks, crystal upgrades
 5. Writes an autodream log to `soul/handovers/autodream-YYYY-MM-DD.md`
@@ -278,19 +283,19 @@ All scheduled tasks should include:
 #!/bin/bash
 
 # Find workfolder dynamically
-PALACE_NAME="my-workfolder"  # User sets this once during setup
+WORKFOLDER_NAME="my-workfolder"  # User sets this once during setup
 # LOCI_WORKFOLDER (then LOCI_PALACE) wins if set; otherwise search under $HOME (never a host-specific mount)
-PALACE_ROOT="${LOCI_WORKFOLDER:-${LOCI_PALACE:-$(find "$HOME" -maxdepth 4 -name "CLAUDE.md" -path "*/${PALACE_NAME}/*" 2>/dev/null | head -1 | xargs dirname)}}"
+WORKFOLDER_ROOT="${LOCI_WORKFOLDER:-${LOCI_PALACE:-$(find "$HOME" -maxdepth 4 -path "*/${WORKFOLDER_NAME}/PALACE.md" 2>/dev/null | head -1 | xargs dirname)}}"
 
-if [ -z "$PALACE_ROOT" ]; then
+if [ -z "$WORKFOLDER_ROOT" ]; then
   echo "Workfolder not found. Is it in the expected location?"
   exit 1
 fi
 
-# Now use PALACE_ROOT safely
-SOUL_FILE="$PALACE_ROOT/soul/SOUL.md"
-CLAUDE_FILE="$PALACE_ROOT/CLAUDE.md"
-GARDEN_FILE="$PALACE_ROOT/soul/garden.md"
+# Now use WORKFOLDER_ROOT safely
+SOUL_FILE="$WORKFOLDER_ROOT/soul/SOUL.md"
+PALACE_FILE="$WORKFOLDER_ROOT/PALACE.md"
+GARDEN_FILE="$WORKFOLDER_ROOT/soul/garden.md"
 
 # Rest of task logic uses these paths
 ```

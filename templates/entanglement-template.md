@@ -2,7 +2,7 @@
 created: [DATE]
 version: 0.1
 type: entanglement-log
-palace: [YOUR_PALACE_NAME]
+palace: [YOUR_WORKFOLDER_NAME]
 ---
 
 # Entanglement Log

@@ -1,6 +1,6 @@
 ---
 type: palace-context
-palace: [YOUR_PALACE_NAME]
+palace: [YOUR_WORKFOLDER_NAME]
 version: 0.1
 updated: [DATE]
 ---

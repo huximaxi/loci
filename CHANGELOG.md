@@ -14,6 +14,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   made `WORKFOLDER.md` canonical and promised `CLAUDE.md` would stay a marker with no warning. When a
   root holds both, `PALACE.md`'s frontmatter is read first (`entry_budget`), where `WORKFOLDER.md`'s
   was. `loci new` already writes `PALACE.md`, so a workfolder it made needs nothing.
+- Prose across the kit says workfolder, not palace. `loci new` writes a `Holder:` line and
+  `skills/workfolder-maintenance.md`; workfolders made earlier keep theirs. The identity block
+  says `Workfolder:` where it said `Palace:`, and the templates use `$WORKFOLDER_ROOT` and
+  `workfolder-map.canvas`. File names that other tools read by path (`PALACE-METHODOLOGY.md`,
+  `PALACE-UPDATE.md`, `templates/_PALACE_CONTEXT.md`, `templates/palace-audit-process.md`) keep
+  their names until 3.0.
 - `templates/okf-interop.md` speaks OKF v0.3 (spec home moved to
   `open-knowledge-format/open-knowledge-format`). Producer keys travel as `x-loci-<key>`
   (`x-loci-tier`, `x-loci-valid_until`, `x-loci-occurred`, `x-loci-mentioned`); a retired or

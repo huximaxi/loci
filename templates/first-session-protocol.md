@@ -128,9 +128,9 @@ Do not create anything before its answer arrives. Each answer writes a real file
 MOMENT 1. Ask: "What should I call you?"
   Write PALACE.md at the root:
     # [Name]'s Workfolder
-    > Palace holder: [Name]
+    > Holder: [Name]
     > Named: [today's date]
-    > Palace location: [the absolute path of this folder]
+    > Workfolder location: [the absolute path of this folder]
     > Companion: (to be named)
   Write AGENTS.md with exactly: "Read PALACE.md first. Then soul/SOUL.md if it exists. Then the newest
   file in soul/handovers/. Then the room file for the room we are in."
