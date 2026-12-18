@@ -7,6 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.5.0] - 2026-12-18
+
+`PALACE.md` is the one marker a workfolder is nested on, and the kit says workfolder, not palace.
+Compaction can stage proposals for you to accept, the gate also asks before `author:` changes,
+a view is marked as opinion, recall frames its results as quotes, and the kit speaks OKF v0.3.
+The methodology anchor is unchanged (`2.1-candidate`, stable `2.0`), and so is `loci-wal` (0.2.0).
+
 ### Changed
 - `PALACE.md` is the one marker a workfolder is nested on. `WORKFOLDER.md`, `CLAUDE.md` and
   `AGENTS.md` still mark a workfolder through 2.x, read exactly as before, and are dropped as markers
@@ -33,6 +40,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `x-loci-tier`.
 
 ### Added
+- `scripts/onboarding-smoke.py`: every command, run the way SETUP-GUIDE.md says, on a fresh
+  workfolder with an empty home. On macOS it runs under `sandbox-exec` with the network denied and
+  writes kept to its own folder. CI runs it after the tests; `docs/RELEASING.md` runs it on the
+  release assets before and after publishing (`--release-dir`).
 - `loci hook compact` steers the summary: with `--host claude-code` it prints plain instructions
   (Claude Code reads a PreCompact hook's stdout as instructions for the summary) asking the summary
   to end with a "For the workfolder" section of format-2 lines. The next `start` after the

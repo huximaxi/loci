@@ -43,7 +43,7 @@ Three shapes:
 
 - **rooms-inside-`_palace`/**: the original loci layout
 - **rooms-inside-`rooms/`**: the shape the templates kit and the setup guides
-  build (`rooms/<room>/CLAUDE.md`)
+  build (`rooms/<room>/AGENTS.md`; a room's `CLAUDE.md` still counts)
 - **rooms-at-root**: workfolders ported from older organic structures (rooms grew
   at root, never moved into `_palace/`)
 
