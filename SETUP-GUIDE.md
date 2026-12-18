@@ -231,18 +231,15 @@ my-workfolder/
     handovers/
       2026-03-20.md            ← session memories build up here
   rooms/
-    work-room/
-      AGENTS.md                ← work room context (the room file)
-    writing-room/
-      AGENTS.md                ← writing room context
-    ideas-room/
-      AGENTS.md                ← ideas room context
+    main-hall/
+      AGENTS.md                ← where you start (the room file); add a room when a kind of work asks for one
+  garden/                      ← ideas worth growing, one plant per file (quiet until you keep one)
   skills/                      ← session open and close, maintenance (loci new writes these)
   .staged/                     ← proposals waiting for your yes (only its README until a hook asks for one)
   _templates/                  ← the templates folder (keep for reference)
 ```
 
-**If your agent set you up** (via `AGENT-SETUP.md`), you also have `soul/garden.md` (the garden, seeded from the interview), and possibly `souls/` (extra personas), `friends/` (soul files from friends), and `workfolder-map.canvas` (an Obsidian mindmap). Same workfolder, a few more shelves; nothing above changes.
+**If your agent set you up** (via `AGENT-SETUP.md`), the garden already holds what the interview found: a first crystal in `garden/` and a first plant in `garden/plants/`. You start with one companion; roles from `templates/roles/` join one at a time, when you ask. Same workfolder; nothing above changes.
 
 ---
 
