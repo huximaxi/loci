@@ -37,7 +37,7 @@ Use `$WORKFOLDER_ROOT` to construct all other paths. Always.
 
 **What it does:**
 1. Reads soul (character first)
-2. Reads the main CLAUDE.md (state, rooms, priorities)
+2. Reads PALACE.md (state, rooms, priorities)
 3. Reads the last handover (what was left off)
 4. Surfaces 1-3 priorities for the day
 5. Proposes 1-2 ideas or questions
@@ -203,7 +203,7 @@ What do you want to lock in?
 
 **What it does:**
 1. Reads soul (identity first)
-2. Reads CLAUDE.md + tracker + last handover
+2. Reads PALACE.md + tracker + last handover
 3. Waters each garden plant
 4. Scans for patterns, stale tracks, crystal upgrades
 5. Writes an autodream log to `soul/handovers/autodream-YYYY-MM-DD.md`
@@ -289,7 +289,7 @@ fi
 
 # Now use WORKFOLDER_ROOT safely
 SOUL_FILE="$WORKFOLDER_ROOT/soul/SOUL.md"
-CLAUDE_FILE="$WORKFOLDER_ROOT/CLAUDE.md"
+PALACE_FILE="$WORKFOLDER_ROOT/PALACE.md"
 GARDEN_FILE="$WORKFOLDER_ROOT/soul/garden.md"
 
 # Rest of task logic uses these paths
