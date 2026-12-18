@@ -19,6 +19,9 @@ on:
       - "templates/tracker.json"
       - "templates/handover-template.md"
       - "SETUP-GUIDE.md"
+      - "tutorials/**"
+      - "templates/skills/session-close.md"
+      - "templates/hooks/**"
       - "scripts/onboarding-smoke.py"
       - ".github/workflows/build.yml"
   pull_request:
@@ -34,6 +37,9 @@ on:
       - "templates/tracker.json"
       - "templates/handover-template.md"
       - "SETUP-GUIDE.md"
+      - "tutorials/**"
+      - "templates/skills/session-close.md"
+      - "templates/hooks/**"
       - "scripts/onboarding-smoke.py"
       - ".github/workflows/build.yml"
 

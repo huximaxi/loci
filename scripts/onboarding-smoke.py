@@ -10,7 +10,7 @@ folder, and no reads of the real home. That turns "no network" and "touches only
 from claims into checks. Elsewhere it runs unsealed and says so. Exit 0 when every step passes.
 Stdlib only. Writes nothing outside the throwaway folder; prints a table.
 """
-import argparse, json, os, platform, shutil, subprocess, sys, tempfile, zipfile
+import argparse, json, platform, shutil, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 
 RESULTS = []
@@ -256,6 +256,7 @@ def main():
     ap.add_argument("--kit", type=Path)
     ap.add_argument("--release-dir", type=Path)
     a = ap.parse_args()
+    tmp = None
     if a.release_dir:
         tmp = Path(tempfile.mkdtemp(prefix="loci-kit-"))
         binary, kit = from_release(a.release_dir, tmp)
@@ -270,6 +271,8 @@ def main():
     failed = [r for r in RESULTS if not r[1]]
     print(f"\n{len(RESULTS) - len(failed)}/{len(RESULTS)} passed" + ("" if not failed else f", {len(failed)} failed"))
     shutil.rmtree(b.root, ignore_errors=True)
+    if tmp:
+        shutil.rmtree(tmp, ignore_errors=True)
     sys.exit(1 if failed else 0)
 
 
