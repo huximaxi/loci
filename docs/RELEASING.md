@@ -288,6 +288,13 @@ scripts/release-sums.sh verify ./downloads docs/allowed_signers
   lives in the same repo that serves the artifacts, so when the key is published,
   publish its fingerprint in a second place too (the release notes and the site)
   and compare against that.
+- Before you publish, run the onboarding smoke test on the exact assets:
+  `python3 -I scripts/onboarding-smoke.py --release-dir ./dist`. It checks the sums,
+  unpacks the kit, and runs every command the way the setup guide says, on macOS
+  inside a sandbox that denies network and any write outside its own folder. It
+  checks hashes, not the signature: `release-sums.sh verify` does that. After
+  publishing, download the four files into a fresh folder and run it again, so
+  the check covers what people actually get.
 - `scripts/release-sums.sh selftest` builds a throwaway key and proves each failure
   above, including the signature check on its own (a consistently rewritten sums
   file with the old signature). Run it after any edit to the script.
