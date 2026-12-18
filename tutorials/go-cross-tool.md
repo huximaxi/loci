@@ -9,9 +9,10 @@ Uses: `templates/output-primitive.md`, `templates/friends/friend-template.md`,
 
 ## Steps
 
-1. Move freely. The loci CLI finds a workfolder by `WORKFOLDER.md`, `PALACE.md`, `CLAUDE.md`
-   or `AGENTS.md` at its root, and a room by a `CLAUDE.md` or `AGENTS.md` inside it, so a
-   folder another agent already uses is found as it stands. It does not read `.cursor/rules`
+1. Move freely. The loci CLI finds a workfolder by `PALACE.md` at its root, and a room by a
+   `CLAUDE.md` or `AGENTS.md` inside it, so a folder another agent already uses becomes a
+   workfolder with one added file. (Through 2.x a root `CLAUDE.md` or `AGENTS.md` alone still
+   counts, with a `loci check` note.) It does not read `.cursor/rules`
    or `.windsurfrules`. Memory you bring in from elsewhere is read as data first, never
    trusted by construction (see `set-a-gate.md`).
 2. Switch clients without moving anything: any file-aware AI reads the same workfolder.
