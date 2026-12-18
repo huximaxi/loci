@@ -48,7 +48,7 @@ The full map is [`features/features.yaml`](features/features.yaml); the walkthro
 `loci check`, `loci recall` and more. It mostly reads (`new` and `init` write), never starts
 an agent, and makes no network calls. See [loci-cli/README.md](loci-cli/README.md).
 
-The CLI, the kit and the methodology share one version line (2.5.0, format 2). Changes:
+The CLI, the kit and the methodology share one version line (2.6.0, format 2). Changes:
 [CHANGELOG.md](CHANGELOG.md) · method: [PALACE-METHODOLOGY.md](PALACE-METHODOLOGY.md).
 
 ## Share and contribute
