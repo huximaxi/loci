@@ -307,7 +307,15 @@ pub fn find_crystal(p: &Palace, slug: &str, room: Option<&str>) -> Vec<PathBuf> 
             return hits;
         }
     } else {
-        list_rooms(p).into_iter().map(|r| r.path).collect()
+        let mut roots: Vec<PathBuf> = list_rooms(p).into_iter().map(|r| r.path).collect();
+        // `garden/` at the root holds file crystals too (format 2 reads it, and `loci crystals`
+        // lists them with a slug), so `read` finds them by that slug. Skipped as every walk skips
+        // it when it sits under the scan root already or is a workfolder of its own.
+        let garden = p.root.join("garden");
+        if garden.is_dir() && !garden.starts_with(&p.scan_root) && !nested_workfolder(&garden, p) {
+            roots.push(garden);
+        }
+        roots
     };
     for r in roots {
         walk_for_slug(p, &r, &slug_lc, &mut hits);

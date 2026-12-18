@@ -39,6 +39,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `loci new` scaffolds `.staged/README.md`, so a new workfolder has the staging folder from day one.
 
 ### Fixed
+- `loci read <slug>` finds a file crystal in `garden/` at the root. `loci crystals` listed it with
+  that slug, and the first-session ceremony writes there, but `read` looked only in rooms.
 - `loci hook compact --host claude-code` printed a `systemMessage`, which Claude Code drops for
   PreCompact hooks, so the nudge was never shown.
 
