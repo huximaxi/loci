@@ -18,7 +18,9 @@
 **If you're setting up manually**: make sure you've filled in at minimum:
 - ✅ `templates/CLAUDE-master.md` → filled in and saved as `PALACE.md` (the primary file), with a two-line pointer beside it in [your agent's entry file](SETUP-GUIDE.md#your-agents-entry-file) (`CLAUDE.md` or `AGENTS.md`)
 - ✅ `templates/SOUL.md` → saved as `soul/SOUL.md`
-- ✅ At least one room file → `rooms/[room-name]/AGENTS.md`
+- ✅ At least one room file → `rooms/[room-name]/AGENTS.md` (`loci new` starts you in `rooms/main-hall/`)
+
+You start with one companion. When a recurring kind of work wants a different posture, add a role from `templates/roles/`, one at a time.
 
 See `SETUP-GUIDE.md` for the full walkthrough, or `AGENT-SETUP.md` to have your agent do it for you.
 

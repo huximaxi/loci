@@ -281,7 +281,8 @@ are not frozen until the mark is dropped.
 Scaffold a starter workfolder. Arguments: `<path>`, `--force`. Writes files, but never over an existing
 `CLAUDE.md` or `AGENTS.md`, even with `--force` (the text output names each one it kept); exit 3 when the target is
 not empty, or already looks like a workfolder, and `--force` is absent. On a terminal it then offers
-`init`. The starter includes `.staged/README.md`, the folder `loci hook` stages proposals in.
+`init`. The starter includes `.staged/README.md`, the folder `loci hook` stages proposals in, and `garden/README.md`, plain prose
+with no frontmatter, so no reader counts it as a crystal. The first room is `rooms/main-hall/`.
 `--json` keys: `palace`, `created`.
 
 ### `loci init`

@@ -51,7 +51,7 @@ What the loci CLI recognises:
 
 - **A workfolder** is a folder with `PALACE.md` at its root and at least one room.
 - **A room** is a folder holding an `AGENTS.md` (the room file; a `CLAUDE.md` still counts). A room may hold both: the CLI reads both, and a link from one to the other (`ln -s CLAUDE.md AGENTS.md`) is read once.
-- **`loci new`** writes `PALACE.md`, the `AGENTS.md` pointer, a one-line `CLAUDE.md` (`@AGENTS.md`), a first room (`rooms/general/AGENTS.md`), `soul/`, `skills/`, `tracker.json` and a `.staged/` folder holding only its README. It never overwrites an existing `CLAUDE.md` or `AGENTS.md`.
+- **`loci new`** writes `PALACE.md`, the `AGENTS.md` pointer, a one-line `CLAUDE.md` (`@AGENTS.md`), a first room (`rooms/main-hall/AGENTS.md`), a quiet `garden/` holding only its README, `soul/`, `skills/`, `tracker.json` and a `.staged/` folder holding only its README. It never overwrites an existing `CLAUDE.md` or `AGENTS.md`.
 - **An older workfolder** marked only by `WORKFOLDER.md`, `CLAUDE.md` or `AGENTS.md` still works through 2.x, and `loci check` says so (`marker.legacy`). Rename `WORKFOLDER.md` to `PALACE.md`; for `CLAUDE.md` or `AGENTS.md`, move the contents into a new `PALACE.md` and leave `CLAUDE.md` as the one line `@PALACE.md` (or `AGENTS.md` as a short pointer). From 3.0, only `PALACE.md` marks a workfolder.
 
 ---
@@ -231,18 +231,15 @@ my-workfolder/
     handovers/
       2026-03-20.md            ← session memories build up here
   rooms/
-    work-room/
-      AGENTS.md                ← work room context (the room file)
-    writing-room/
-      AGENTS.md                ← writing room context
-    ideas-room/
-      AGENTS.md                ← ideas room context
+    main-hall/
+      AGENTS.md                ← where you start (the room file); add a room when a kind of work asks for one
+  garden/                      ← ideas worth growing, one plant per file (quiet until you keep one)
   skills/                      ← session open and close, maintenance (loci new writes these)
   .staged/                     ← proposals waiting for your yes (only its README until a hook asks for one)
   _templates/                  ← the templates folder (keep for reference)
 ```
 
-**If your agent set you up** (via `AGENT-SETUP.md`), you also have `soul/garden.md` (the garden, seeded from the interview), and possibly `souls/` (extra personas), `friends/` (soul files from friends), and `workfolder-map.canvas` (an Obsidian mindmap). Same workfolder, a few more shelves; nothing above changes.
+**If your agent set you up** (via `AGENT-SETUP.md`), the garden already holds what the interview found: a first crystal in `garden/` and a first plant in `garden/plants/`. You start with one companion; roles from `templates/roles/` join one at a time, when you ask. Same workfolder; nothing above changes.
 
 ---
 

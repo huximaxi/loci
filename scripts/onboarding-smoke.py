@@ -78,7 +78,7 @@ def write(p: Path, text: str):
 
 def onboarding(b: Box, kit: Path):
     wf = b.root / "my-workfolder"
-    room = wf / "rooms/general"
+    room = wf / "rooms/main-hall"
 
     # 1. The binary runs and says its version.
     code, out, err = b.run(["--version"])
@@ -89,8 +89,8 @@ def onboarding(b: Box, kit: Path):
     # 2. loci new, the guide's Step 1.
     code, out, err = b.run(["new", str(wf)])
     step("loci new exits 0", code == 0, err)
-    for f in ["PALACE.md", "AGENTS.md", "CLAUDE.md", "soul/SOUL.md", "rooms/general/AGENTS.md",
-              ".staged/README.md", "skills/workfolder-maintenance.md", "skills/session-close.md",
+    for f in ["PALACE.md", "AGENTS.md", "CLAUDE.md", "soul/SOUL.md", "rooms/main-hall/AGENTS.md",
+              ".staged/README.md", "garden/README.md", "skills/workfolder-maintenance.md", "skills/session-close.md",
               "tracker.json"]:
         step(f"new wrote {f}", (wf / f).is_file())
     step("PALACE.md has Holder, Companion, Gate lines",
@@ -134,9 +134,9 @@ def onboarding(b: Box, kit: Path):
     step("recall finds the word, with a framing line", code == 0 and hits and "framing" in r, str(r)[:300])
     good = b.root / "answer-good.txt"
     bad = b.root / "answer-bad.txt"
-    write(good, 'The codename is set: rooms/general/AGENTS.md:%d "Zebracorn: the launch codename"\n'
+    write(good, 'The codename is set: rooms/main-hall/AGENTS.md:%d "Zebracorn: the launch codename"\n'
           % next(i for i, l in enumerate((room / "AGENTS.md").read_text().splitlines(), 1) if "Zebracorn" in l))
-    write(bad, 'Made up: rooms/general/AGENTS.md:1 "the moon is cheese"\n')
+    write(bad, 'Made up: rooms/main-hall/AGENTS.md:1 "the moon is cheese"\n')
     code, out, err = b.run(["verify-cite", str(good)], cwd=room)
     step("verify-cite accepts a real quote", code == 0, out[:200] + err[:200])
     code, out, err = b.run(["verify-cite", str(bad)], cwd=room)
