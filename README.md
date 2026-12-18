@@ -11,84 +11,49 @@
 ◇  ◈  ◆  ◈  ◇  ◈  ◆  ◈  ◇  ◈  ◆  ◈  ◇
 ```
 
-** A flexible, private & local AI topology schema, in one folder on your machine.**
+**A flexible, private & local AI topology schema, in one folder on your machine.**
 
-loci is a local AI topology: one nested workfolder on your machine, with fixed places your
-AI reads and writes like a small local database. It ships as a kit of plain-text templates
-any file-aware AI can run. What you settle once stays settled, in files you can read, move
-or delete. Local-first. No cloud, no accounts, no lock-in.
+loci is a kit of plain-text templates any file-aware AI can run. Your AI reads them at the
+start of every session, so what you settle once stays settled, in files you can read, move
+or delete. No cloud, no accounts, no lock-in.
 
-The CLI in this repo (v2.5.0) is an optional door into the workfolder. You do not need it
-to start.
+## Start
 
-## Start in plain markdown (the door)
+1. Make a workfolder: copy [`templates/`](templates/) into a folder of your own, or run
+   `loci new ~/my-workfolder` if you have the [CLI](loci-cli/).
+2. Point your AI at the workfolder's `PALACE.md`.
+3. Follow [FIRST-SESSION.md](FIRST-SESSION.md).
 
-loci is plain text first. No build.
+You start with one companion, a main hall and a quiet garden. Rooms and roles come later,
+when the work asks for them. Full walkthrough: [SETUP-GUIDE.md](SETUP-GUIDE.md). Letting an
+agent set you up: [AGENT-SETUP.md](AGENT-SETUP.md).
 
-```bash
-git clone https://github.com/huximaxi/loci
-```
+## What is in the folder
 
-Copy the [`templates/`](templates/) kit into a folder of your own, open
-[FIRST-SESSION.md](FIRST-SESSION.md), and point any file-aware AI at your workfolder's
-`PALACE.md`. That is the setup. (Beside it, a two-line `AGENTS.md` says to read `PALACE.md`
-first; Claude Code reaches it through a one-line `CLAUDE.md`.) Not sure where to begin? Run the
-[feature helper](templates/feature-helper.md) and it points you. The full walkthrough is in
-[SETUP-GUIDE.md](SETUP-GUIDE.md); if an agent is doing the setup for you, see
-[AGENT-SETUP.md](AGENT-SETUP.md).
+- **Crystals:** what you know, in tiers (◇ ◈ ◆) you promote, expire and prune.
+- **Rooms:** one area of work each, loaded when you enter it.
+- **Soul and handovers:** who your companion is, and where the last session left off.
+- **Garden:** ideas worth growing, one per file.
+- **A gate:** nothing ships, sends or deletes outside the folder without your yes.
 
-## What it gives you
+loci itself sends nothing anywhere. Your AI sees what it reads, so pick a local model when
+nothing may leave.
 
-Seven feature sets, all shipped as plain-text templates.
+The full map is [`features/features.yaml`](features/features.yaml); the walkthroughs are in
+[`tutorials/`](tutorials/).
 
-- **Persistent Memory.** Your AI remembers, on your terms. Tiered crystals (◇ ◈ ◆) you can promote, expire, pin, and compost.
-- **Context Architecture.** The right context loads at the right time. Rooms, an L0-L3 retrieval hierarchy, a local map.
-- **Identity & Personas.** A companion that is someone, who knows who you are. A soul file, a peer card, named personas.
-- **The Garden.** Ideas cultivated, not just stored. One file per idea, a health pass, seed-to-crystal graduation.
-- **Continuity & Synthesis.** No session starts cold. Handovers, a synthesis pass that proposes, scheduled housekeeping.
-- **Trust & Governance.** Two jobs, kept apart: a gate decides what may change or go out; checks decide whether it is right. The gate is a named review rule, with foreign-process quarantine at the door. The checks are confirm-against-disk and a read-only structural audit, plus `loci check` and `loci verify-cite` (experimental) if you run the CLI. Passing the gate never counts as passing the checks. The gate is a rule your AI reads, not a lock. loci itself sends nothing anywhere; the AI you run sees what it reads, so pick a local model when nothing may leave.
-- **Interop & Evolution.** Works across every tool, federates to no one. Reads memory left by other tools as data behind a gate, exports typed artifacts.
+## The CLI (optional)
 
-The full map, with the templates behind each set, lives in
-[`features/features.yaml`](features/features.yaml).
+[`loci-cli/`](loci-cli/) is a small Rust binary that reads your workfolder: `loci status`,
+`loci check`, `loci recall` and more. It mostly reads (`new` and `init` write), never starts
+an agent, and makes no network calls. See [loci-cli/README.md](loci-cli/README.md).
 
-## Who it's for
+The CLI, the kit and the methodology share one version line (2.5.0, format 2). Changes:
+[CHANGELOG.md](CHANGELOG.md) · method: [PALACE-METHODOLOGY.md](PALACE-METHODOLOGY.md).
 
-One cognitive substrate, six shapes. Each use-case lights up a different subset, and none of it is wasted.
+## Share and contribute
 
-| | Memory | Context | Identity | Garden | Continuity | Trust | Interop |
-|---|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
-| The Researcher | ● | ● | ○ | ● | ● | ○ | ○ |
-| The Builder | ● | ● | ○ |  | ○ | ○ | ● |
-| The Companion-keeper | ● | ○ | ● | ○ | ● | ○ | ○ |
-| The Vault-keeper | ○ | ○ |  |  | ○ | ● | ● |
-| The Team | ○ | ● | ○ | ○ | ● | ● | ● |
-| The Nomad | ○ | ○ |  |  |  | ○ | ● |
-
-● primary · ○ supporting. Pick your row, then walk the matching flow in [`tutorials/`](tutorials/).
-
-## How to run it
-
-Two ways, and the door is the first. The workfolder is the same underneath both.
-
-| Run mode | What it is |
-|---|---|
-| **Plain markdown** | The door. Clone `templates/`, point any file-aware AI at `PALACE.md`. No build. |
-| **CLI** | [`loci-cli/`](loci-cli/) (v2.5.0, optional). A small Rust binary that reads your workfolder from the terminal: `loci status`, `loci crystals`, `loci read`, `loci handover`, `loci check`, `loci tokens`, `loci rain`, `loci recall` (experimental), `loci verify-cite` (experimental), `loci init`. Mostly reads (`new` and `init` write); it never starts an agent. No network. No inference. See [loci-cli/README.md](loci-cli/README.md). |
-
-One version line: the CLI, the templates kit and the methodology share the major version 2 (this release is `2.5.0`; `loci --version` also prints the format it reads, loci format 2). The methodology version and full changelog: [PALACE-METHODOLOGY.md](PALACE-METHODOLOGY.md).
-
-## Discoveries
-
-What did your workfolder become? The [`discoveries/`](discoveries/) folder is where loci users
-share workfolder portraits: the shape of their setup, what they changed, what the framework
-turned into in their hands. Submit via pull request or email themapisnory@tuta.io. To
-contribute to the cognitive substrate itself, see [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## License
+Show what your workfolder became in [`discoveries/`](discoveries/). To change loci itself,
+see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 MIT · © 2026 themapisnory OÜ · [loci.garden](https://loci.garden)
-
----
-
-*loci is built with a collaborating intelligence. Naming yours is up to you.*
