@@ -13,6 +13,16 @@ on:
       - "templates/format-2.md"
       - "templates/skills/quarantine.md"
       - "templates/quarantine-fixtures.md"
+      - "templates/CLAUDE-master.md"
+      - "templates/SOUL.md"
+      - "templates/room-template.md"
+      - "templates/tracker.json"
+      - "templates/handover-template.md"
+      - "SETUP-GUIDE.md"
+      - "tutorials/**"
+      - "templates/skills/session-close.md"
+      - "templates/hooks/**"
+      - "scripts/onboarding-smoke.py"
       - ".github/workflows/build.yml"
   pull_request:
     paths:
@@ -21,6 +31,16 @@ on:
       - "templates/format-2.md"
       - "templates/skills/quarantine.md"
       - "templates/quarantine-fixtures.md"
+      - "templates/CLAUDE-master.md"
+      - "templates/SOUL.md"
+      - "templates/room-template.md"
+      - "templates/tracker.json"
+      - "templates/handover-template.md"
+      - "SETUP-GUIDE.md"
+      - "tutorials/**"
+      - "templates/skills/session-close.md"
+      - "templates/hooks/**"
+      - "scripts/onboarding-smoke.py"
       - ".github/workflows/build.yml"
 
 # Read-only token: nothing here writes to the repo.
@@ -47,4 +67,7 @@ jobs:
         working-directory: loci-cli
       - run: cargo test --locked
         working-directory: loci-cli
+      # The onboarding a new person follows, every command, on the binary just built. Unsealed
+      # here (no sandbox-exec on Linux); on macOS the same script also denies network and writes.
+      - run: python3 -I scripts/onboarding-smoke.py --bin loci-cli/target/debug/loci --kit .
 
