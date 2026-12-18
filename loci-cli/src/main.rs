@@ -41,9 +41,10 @@ mod wal_record;
                   only read; `new` and `init` write. It never starts an agent.\n\
                   No network, no inference, no daemons. The templates kit is the other\n\
                   door; the CLI is the terminal-native one. --workfolder and\n\
-                  $LOCI_WORKFOLDER point at the workfolder, and WORKFOLDER.md,\n\
-                  CLAUDE.md or AGENTS.md at its root marks it. The older spellings (--palace,\n\
-                  $LOCI_PALACE, PALACE.md) keep working, with no warning."
+                  $LOCI_WORKFOLDER point at the workfolder, and PALACE.md at its root\n\
+                  marks it. Through 2.x, WORKFOLDER.md, CLAUDE.md or AGENTS.md still mark\n\
+                  one, and `loci check` names them (marker.legacy). --palace and\n\
+                  $LOCI_PALACE keep working, with no warning."
 )]
 struct Cli {
     /// Workfolder path (alias --palace). Overrides $LOCI_WORKFOLDER, $LOCI_PALACE and cwd auto-detect.

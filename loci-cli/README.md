@@ -47,9 +47,10 @@ Three shapes:
 - **rooms-at-root**: workfolders ported from older organic structures (rooms grew
   at root, never moved into `_palace/`)
 
-Any of the three works. The root must hold a `WORKFOLDER.md`, `PALACE.md` or `CLAUDE.md`, and the
-three are read the same way. `PALACE.md` and `CLAUDE.md` stay readable until 3.0 at least; neither prints a warning. Migrate by renaming,
-not copying: a crystal line in two marker files is read twice.
+Any of the three works. The root holds `PALACE.md`, the one marker. Through 2.x a `WORKFOLDER.md`,
+`CLAUDE.md` or `AGENTS.md` still marks a workfolder, read the same way, and `loci check` names it
+(`marker.legacy`); from 3.0 only `PALACE.md` does. Migrate by moving, not copying: a crystal line in
+two marker files is read twice.
 
 ## Workfolder resolution
 

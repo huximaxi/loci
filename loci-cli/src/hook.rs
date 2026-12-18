@@ -698,6 +698,7 @@ fn review_summary(found: &[check::Finding]) -> Option<(String, String)> {
         ("supersession.same-name", "name clash", "name clashes"),
         ("budget.entry", "entry file over budget", "entry files over budget"),
         ("staged.waiting", "file of staged proposals", "files of staged proposals"),
+        ("marker.legacy", "marker to move to PALACE.md", "markers to move to PALACE.md"),
     ] {
         match n(id) {
             0 => {}

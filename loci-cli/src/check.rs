@@ -176,6 +176,12 @@ pub const RULES: &[Rule] = &[
         check: staged_waiting,
     },
     Rule {
+        id: "marker.legacy",
+        severity: Severity::Warn,
+        summary: "a workfolder found by a legacy marker (WORKFOLDER.md, CLAUDE.md or AGENTS.md) or by a PALACE.md that is not exactly that file, or a legacy marker beside PALACE.md still holding crystal lines or frontmatter; from 3.0, PALACE.md is the only marker",
+        check: marker_legacy,
+    },
+    Rule {
         id: "gated.pattern",
         severity: Severity::Warn,
         summary: "a `gated:` pattern in a root marker's frontmatter that `loci hook gate` cannot read, so it asks about nothing",
@@ -327,6 +333,144 @@ fn view_supersedes(ctx: &Ctx) -> Vec<Hit> {
         });
     }
     hits
+}
+
+/// What `marker.legacy` finds, in this order:
+///
+/// - No regular file named exactly `PALACE.md`, but the path opens one (a disk that ignores case
+///   reads `palace.md` as it): rename it, since 3.0 matches the name exactly.
+/// - `PALACE.md` is there but is not a regular file (a folder): it marks nothing in 3.0.
+/// - No `PALACE.md`: one finding at line 1 of the first legacy marker that found the workfolder.
+/// - `PALACE.md` is there: one finding per legacy marker beside it that still holds crystal lines
+///   or frontmatter keys (a migration left half done: from 3.0 only `PALACE.md` is read at the
+///   root). A legacy marker that is the same file as `PALACE.md` (a hard or symbolic link) is
+///   skipped: moving its contents would empty `PALACE.md`.
+fn marker_legacy(ctx: &Ctx) -> Vec<Hit> {
+    use crate::palace::{holds_marker, same_file, MARKER, MARKERS};
+    let root = ctx.palace.root.as_path();
+    let marker = root.join(MARKER);
+    let at = |path: &str, line: usize| vec![Location { path: path.to_string(), line }];
+    if !holds_marker(root) {
+        if marker.is_file() {
+            let shown = std::fs::read_dir(root)
+                .ok()
+                .and_then(|es| {
+                    es.filter_map(|e| e.ok())
+                        .map(|e| e.file_name().to_string_lossy().into_owned())
+                        .find(|n| n.eq_ignore_ascii_case(MARKER) && n != MARKER)
+                })
+                .unwrap_or_else(|| MARKER.to_string());
+            return vec![Hit {
+                message: format!(
+                    "The marker is read here from {shown}, because this disk ignores case. From \
+                     3.0 the name must be exactly PALACE.md: rename {shown} to PALACE.md."
+                ),
+                locations: at(&shown, 1),
+            }];
+        }
+        if marker.exists() {
+            return vec![Hit {
+                message: "PALACE.md here is not a regular file (a folder, say), so from 3.0 it \
+                          marks nothing. Make PALACE.md a file holding the workfolder's primary \
+                          text."
+                    .to_string(),
+                locations: at(MARKER, 1),
+            }];
+        }
+        let Some(found) = MARKERS[1..].iter().find(|m| root.join(m).is_file()) else {
+            return Vec::new();
+        };
+        return vec![Hit {
+            message: format!(
+                "No PALACE.md at the root: this workfolder is found by its {found}. From 3.0, \
+                 PALACE.md is the only marker. {}",
+                move_to_palace(found, true)
+            ),
+            locations: at(found, 1),
+        }];
+    }
+    let mut hits = Vec::new();
+    for m in &MARKERS[1..] {
+        let path = root.join(m);
+        if !path.is_file() || same_file(&path, &marker) {
+            continue;
+        }
+        let mut lines: Vec<usize> = ctx
+            .reading
+            .crystals
+            .iter()
+            .filter(|c| c.file == *m)
+            .map(|c| c.line)
+            .collect();
+        lines.sort_unstable();
+        let keys = frontmatter_keys(&path);
+        let mut held = Vec::new();
+        match lines.len() {
+            0 => {}
+            1 => held.push("1 crystal line".to_string()),
+            n => held.push(format!("{n} crystal lines")),
+        }
+        if !keys.is_empty() {
+            held.push(format!("frontmatter ({})", keys.join(", ")));
+        }
+        if held.is_empty() {
+            continue;
+        }
+        hits.push(Hit {
+            message: format!(
+                "PALACE.md is the marker, and {m} beside it still holds {}. From 3.0 only \
+                 PALACE.md is read at the root. {}",
+                held.join(" and "),
+                move_to_palace(m, false)
+            ),
+            locations: at(m, lines.first().copied().unwrap_or(1)),
+        });
+    }
+    hits
+}
+
+/// The fix for one legacy marker. `create` is true when no `PALACE.md` exists yet.
+fn move_to_palace(m: &str, create: bool) -> String {
+    let target = if create { "a new PALACE.md" } else { "PALACE.md" };
+    match m {
+        "WORKFOLDER.md" if create => "Rename it to PALACE.md.".to_string(),
+        "WORKFOLDER.md" => format!("Move what it holds into {target}, then delete it."),
+        "CLAUDE.md" => format!(
+            "Move what it holds into {target} and leave CLAUDE.md as the one line @PALACE.md, \
+             which Claude Code reads in (a line in both is read twice)."
+        ),
+        _ => format!(
+            "Move what it holds into {target} and leave {m} as a short pointer to PALACE.md (a \
+             line in both is read twice)."
+        ),
+    }
+}
+
+/// The key names in a file's leading `---` frontmatter, in order. Empty when there is none.
+fn frontmatter_keys(path: &std::path::Path) -> Vec<String> {
+    let Some((text, _)) = format2::read_capped(path, format2::CONTAINER_CAP) else {
+        return Vec::new();
+    };
+    let mut lines = text.lines();
+    if lines.next().map(str::trim_end) != Some("---") {
+        return Vec::new();
+    }
+    let mut keys = Vec::new();
+    for line in lines {
+        if line.trim_end() == "---" {
+            return keys;
+        }
+        if line.starts_with(char::is_whitespace) || line.trim_start().starts_with(['-', '#']) {
+            continue;
+        }
+        if let Some((k, _)) = line.split_once(':') {
+            let k = k.trim();
+            if !k.is_empty() && !keys.iter().any(|x| x == k) {
+                keys.push(k.to_string());
+            }
+        }
+    }
+    Vec::new() // never closed: not frontmatter
 }
 
 /// The staging folder `loci hook start` asks an agent to write after a compaction. Hidden, so
@@ -1406,12 +1550,13 @@ impl Gathered {
 
 /// The rules `loci hook start` summarises: what is due for a person's review. `legacy.bullet` is
 /// left out: it is a format note, not something to promote, extend or compost.
-pub const REVIEW_RULES: [&str; 5] = [
+pub const REVIEW_RULES: [&str; 6] = [
     "valid_until.due",
     "anchor.stale",
     "supersession.same-name",
     "budget.entry",
     "staged.waiting",
+    "marker.legacy",
 ];
 
 /// Run [`REVIEW_RULES`] in process over an already detected workfolder, as of `as_of`. Room scope,
@@ -1763,8 +1908,98 @@ mod tests {
     /// A tiny workfolder: a marker and one room holding `body` as its CLAUDE.md.
     fn workfolder(root: &Path, body: &str) {
         fs::create_dir_all(root.join("rooms/work")).unwrap();
-        fs::write(root.join("WORKFOLDER.md"), "# workfolder\n").unwrap();
+        fs::write(root.join("PALACE.md"), "# workfolder\n").unwrap();
         fs::write(root.join("rooms/work/CLAUDE.md"), body).unwrap();
+    }
+
+    /// A migration left half done: `PALACE.md` added, crystals still in `CLAUDE.md`. Named once
+    /// per legacy file that holds crystals, at its first one; a pointer-only `AGENTS.md` is quiet.
+    #[test]
+    fn a_legacy_marker_holding_crystals_beside_palace_md_is_named() {
+        let root = scratch("half_migrated");
+        workfolder(&root, "# work\n");
+        fs::write(root.join("CLAUDE.md"), "# old\n\n◆ Owner: Ada\n◈ Focus: launch\n").unwrap();
+        fs::write(root.join("AGENTS.md"), "Read PALACE.md first.\n").unwrap();
+        let hits = legacy_hits(&root);
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(hits.len(), 1, "{:?}", hits.iter().map(|h| &h.message).collect::<Vec<_>>());
+        assert_eq!(hits[0].locations[0], at("CLAUDE.md", 3));
+        assert!(hits[0].message.contains("2 crystal lines"), "{}", hits[0].message);
+    }
+
+    fn legacy_hits(root: &Path) -> Vec<Hit> {
+        let p = crate::palace::validate(root).unwrap();
+        let reading = format2::read_palace(&p);
+        let ctx = Ctx {
+            palace: &p,
+            reading: &reading,
+            scope: Scope::Room,
+            as_of: "2026-12-18",
+        };
+        marker_legacy(&ctx)
+    }
+
+    /// `CLAUDE.md` hard-linked to `PALACE.md` is the same file: advising to empty it would empty
+    /// the marker, so it is not named.
+    #[cfg(unix)]
+    #[test]
+    fn a_legacy_marker_that_is_palace_md_itself_is_not_named() {
+        let root = scratch("hardlinked");
+        workfolder(&root, "# work\n");
+        fs::write(root.join("PALACE.md"), "# p\n\n◆ Owner: Ada\n").unwrap();
+        fs::hard_link(root.join("PALACE.md"), root.join("CLAUDE.md")).unwrap();
+        let hits = legacy_hits(&root);
+        let _ = fs::remove_dir_all(&root);
+        assert!(hits.is_empty(), "{:?}", hits.iter().map(|h| &h.message).collect::<Vec<_>>());
+    }
+
+    /// Settings left in `WORKFOLDER.md`'s frontmatter beside `PALACE.md` would fall back to the
+    /// defaults in 3.0, so they are named, keys listed.
+    #[test]
+    fn frontmatter_left_in_a_legacy_marker_is_named() {
+        let root = scratch("fm_left");
+        workfolder(&root, "# work\n");
+        fs::write(root.join("WORKFOLDER.md"), "---\nentry_budget: 40\ngated:\n  - people/*.md\n---\n# w\n").unwrap();
+        let hits = legacy_hits(&root);
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].locations[0], at("WORKFOLDER.md", 1));
+        assert!(hits[0].message.contains("frontmatter (entry_budget, gated)"), "{}", hits[0].message);
+        assert!(hits[0].message.contains("then delete it"), "{}", hits[0].message);
+    }
+
+    /// A folder named `PALACE.md` marks nothing in 3.0, legacy marker or not.
+    #[test]
+    fn a_palace_md_folder_is_named() {
+        let root = scratch("palace_folder");
+        fs::create_dir_all(root.join("rooms/work")).unwrap();
+        fs::write(root.join("rooms/work/CLAUDE.md"), "# work\n").unwrap();
+        fs::create_dir_all(root.join("PALACE.md")).unwrap();
+        let hits = legacy_hits(&root);
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].locations[0], at("PALACE.md", 1));
+        assert!(hits[0].message.contains("not a regular file"), "{}", hits[0].message);
+    }
+
+    /// On a disk that ignores case, `palace.md` opens as the marker: the fix is a rename, never
+    /// "add a PALACE.md beside it", which would open the same file. Runs only where case is ignored.
+    #[test]
+    fn a_case_variant_marker_is_told_to_rename() {
+        let root = scratch("case_variant");
+        workfolder(&root, "# work\n");
+        fs::remove_file(root.join("PALACE.md")).unwrap();
+        fs::write(root.join("palace.md"), "# p\n").unwrap();
+        fs::write(root.join("CLAUDE.md"), "# c\n").unwrap();
+        if !root.join("PALACE.md").is_file() {
+            let _ = fs::remove_dir_all(&root);
+            return; // a case-sensitive disk: palace.md is a note, and CLAUDE.md is named instead
+        }
+        let hits = legacy_hits(&root);
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].locations[0], at("palace.md", 1));
+        assert!(hits[0].message.contains("rename palace.md to PALACE.md"), "{}", hits[0].message);
     }
 
     /// A workfolder kept inside another one (a copied kit and its test fixtures) is its own: none

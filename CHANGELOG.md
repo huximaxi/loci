@@ -8,6 +8,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Changed
+- `PALACE.md` is the one marker a workfolder is nested on. `WORKFOLDER.md`, `CLAUDE.md` and
+  `AGENTS.md` still mark a workfolder through 2.x, read exactly as before, and are dropped as markers
+  in 3.0; `CLAUDE.md` and `AGENTS.md` stay entry pointers and room files. This reverses 2.0, which
+  made `WORKFOLDER.md` canonical and promised `CLAUDE.md` would stay a marker with no warning. When a
+  root holds both, `PALACE.md`'s frontmatter is read first (`entry_budget`), where `WORKFOLDER.md`'s
+  was. `loci new` already writes `PALACE.md`, so a workfolder it made needs nothing.
 - `templates/okf-interop.md` speaks OKF v0.3 (spec home moved to
   `open-knowledge-format/open-knowledge-format`). Producer keys travel as `x-loci-<key>`
   (`x-loci-tier`, `x-loci-valid_until`, `x-loci-occurred`, `x-loci-mentioned`); a retired or
@@ -26,6 +32,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   to end with a "For the workfolder" section of format-2 lines. The next `start` after the
   compaction asks the agent to append that section to `.staged/<date>.md` as proposals. The hook
   still never writes the workfolder; you accept each line into a room file or delete it.
+- `marker.legacy` (`warn`) in `loci check`: a workfolder found by a legacy marker with no
+  `PALACE.md` at its root, located at that marker's first line. Rename `WORKFOLDER.md`; for
+  `CLAUDE.md` or `AGENTS.md`, move the contents into a `PALACE.md` beside it and keep the old file
+  as a pointer (`CLAUDE.md` as the one line `@PALACE.md`). A legacy marker beside `PALACE.md` that
+  still holds crystal lines or frontmatter keys is named too, so a migration left half done loses
+  nothing in 3.0; one that is the same file as `PALACE.md` (a link) is not. A `palace.md` read as
+  the marker on a disk that ignores case is told to rename, and a `PALACE.md` folder is named.
+  `loci hook start` counts these findings in its review line, so a person who never runs
+  `loci check` hears of the change before 3.0.
 - `staged.waiting` (`warn`) in `loci check`, and in the review line of `loci hook start`: a file of
   staged proposals waiting for you. `.staged/` is hidden, so `loci recall` never answers from it.
 - `loci hook gate` asks before an `author:` key is added, changed or removed on a crystal, so whose

@@ -357,8 +357,9 @@ fn a_valid_until_date_that_has_come_is_a_warn_at_the_crystal() {
         text.contains("warn  valid_until.due  Contract is due: valid until 2026-12-31"),
         "{text}"
     );
-    // The third is `rooms-dir`'s legacy bullet, which another rule reports.
-    assert!(text.contains("3 findings (0 fail)"), "{text}");
+    // The third is `rooms-dir`'s legacy bullet, the fourth its root `CLAUDE.md` standing in for
+    // `PALACE.md` (`marker.legacy`); other rules report both.
+    assert!(text.contains("4 findings (0 fail)"), "{text}");
 }
 
 /// `rooms-dir` keeps one 1.x bullet (`- **Gardening** = ...`, line 41 of the root `CLAUDE.md`):
@@ -573,7 +574,12 @@ fn a_stale_anchor_clears_only_on_a_dated_line_that_says_something() {
         pointed_at(&v, "anchor.stale"),
         ["focus.md:1", "rooms/work/state.md:1"]
     );
-    for f in v["findings"].as_array().unwrap() {
+    for f in v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["rule"] == "anchor.stale")
+    {
         let m = f["message"].as_str().unwrap();
         assert!(m.contains("no handover has a date in its file name"), "{m}");
     }

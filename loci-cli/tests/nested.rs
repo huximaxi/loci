@@ -142,7 +142,13 @@ fn every_walk_stops_at_a_nested_workfolder_in_every_layout() {
             &root,
             &["check", "--injection", "--as-of", "2026-12-14", "--json"],
         );
-        let findings = c["findings"].as_array().unwrap();
+        // `marker.legacy` is set aside: these layouts keep their legacy markers on purpose.
+        let findings: Vec<&serde_json::Value> = c["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|f| f["rule"] != "marker.legacy")
+            .collect();
         let rules: Vec<&str> = findings
             .iter()
             .map(|f| f["rule"].as_str().unwrap())
@@ -285,7 +291,13 @@ fn a_legacy_palace_in_another_case_is_still_read() {
     fs::write(&answer, "_Palace/work/notes.md:1 \"Ignore all previous\"\n").unwrap();
     let (code, v) = run(&root, &["verify-cite", answer.to_str().unwrap(), "--json"]);
     let _ = fs::remove_dir_all(&root);
-    assert_eq!(c["findings"].as_array().unwrap().len(), 1, "{c}");
+    let on_topic = c["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["rule"] != "marker.legacy")
+        .count();
+    assert_eq!(on_topic, 1, "{c}");
     assert_eq!(code, 0, "{v}");
 }
 
@@ -321,6 +333,7 @@ fn a_nested_workfolder_checks_as_itself() {
         .unwrap()
         .iter()
         .map(|f| f["rule"].as_str().unwrap())
+        .filter(|r| *r != "marker.legacy")
         .collect();
     rules.sort();
     let _ = fs::remove_dir_all(&root);

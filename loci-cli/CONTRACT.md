@@ -18,13 +18,17 @@ covers their shape only from the release that drops the mark.
 Commands that read a workfolder find it in this order: `--workfolder <path>` (alias `--palace`),
 `$LOCI_WORKFOLDER`, `$LOCI_PALACE`, then a walk up from the current directory. The first of the two
 variables that is set and non-empty is used; `$LOCI_WORKFOLDER` wins when both are set, and nothing is
-printed about the other. A directory counts as a workfolder when it holds `WORKFOLDER.md`,
-`PALACE.md`, `CLAUDE.md` or `AGENTS.md` (all four are read the same way) **and** at least one room (a subdirectory with its own `CLAUDE.md` or `AGENTS.md`, directly or under
+printed about the other. A directory counts as a workfolder when it holds the marker, `PALACE.md`,
+or a legacy marker (`WORKFOLDER.md`, `CLAUDE.md` or `AGENTS.md`; through 2.x all four are read the
+same way, and `loci check` names a legacy one with `marker.legacy` when no `PALACE.md` sits beside
+it) **and** at least one room (a subdirectory with its own `CLAUDE.md` or `AGENTS.md`, directly or under
 `rooms/` or `_palace/`). The walk keeps climbing past a directory that fails this, and stops at the
 first one that passes. A path given by the flag or by a variable that is not a workfolder is exit 2
 at once (the message names the variable), with no fallback to the walk or to the other variable. None
-found is exit 2. The workfolder spellings are canonical. The old ones (`--palace`, `$LOCI_PALACE`,
-`PALACE.md`) are readable until 3.0 at least and print no warning.
+found is exit 2. `--workfolder` and `$LOCI_WORKFOLDER` are the canonical spellings; `--palace` and
+`$LOCI_PALACE` are readable until 3.0 at least and print no warning. From 3.0, `PALACE.md` is the only
+marker: `CLAUDE.md` and `AGENTS.md` stay entry pointers and room files, and `WORKFOLDER.md` is not
+read as a marker.
 
 A folder below the workfolder's root that holds a file named exactly `WORKFOLDER.md` or
 `PALACE.md` and is a workfolder by the rule above (so it has a room) is a nested workfolder: a
@@ -159,7 +163,7 @@ in path and line order. No date is an input. `anchor.stale` (`warn`), an anchor 
 whose newest dated line is more than 7 days older than the latest handover by the date in its file
 name, or that has no dated line, or when no handover is dated; located at the anchor's line (line 1
 when it has none), then, when a handover is dated, its first line (`templates/format-2.md`, Anchors and handovers). `budget.entry` (`warn`), a
-root entry file (`WORKFOLDER.md`, `PALACE.md`, `CLAUDE.md`, `AGENTS.md`) or room file longer than its
+root entry file (`PALACE.md`, `WORKFOLDER.md`, `CLAUDE.md`, `AGENTS.md`) or room file longer than its
 budget, located at the line past it; a file linked to another one is checked once. The budget is 200
 lines unless a root marker's frontmatter sets `entry_budget: N` (a whole number above 0; the first
 marker in that order to set it wins). A value that is not one is itself a `budget.entry` finding,
@@ -170,7 +174,16 @@ workfolder; a name nothing matches is not this rule's finding. Located at the su
 line. `staged.waiting` (`warn`), a regular `.md` file directly
 in a real `.staged/` folder at the root that holds at least one glyph line: proposals written after a
 compaction (see `loci hook`), one finding per file, located at its first glyph line; links are not
-followed. `gated.pattern` (`warn`), a `gated:` pattern in a
+followed. `marker.legacy` (`warn`), in this order: a root with no regular file named exactly
+`PALACE.md` whose `PALACE.md` path still opens a file (a disk that ignores case reading
+`palace.md`), located at that file, fixed by a rename; a `PALACE.md` that is not a regular file,
+located at it; a root with no `PALACE.md`, found by a legacy marker, located at line 1 of the first
+of `WORKFOLDER.md`, `CLAUDE.md`, `AGENTS.md` it holds (rename `WORKFOLDER.md`; move the contents of
+`CLAUDE.md` or `AGENTS.md` into a new `PALACE.md`, leaving `CLAUDE.md` as the one line `@PALACE.md`
+or `AGENTS.md` as a short pointer). When `PALACE.md` is there, each legacy marker beside it that
+still holds crystal lines or frontmatter keys is one finding, located at its first crystal (line 1
+for frontmatter only): from 3.0 only `PALACE.md` is read at the root. A legacy marker that is the
+same file as `PALACE.md` (a hard or symbolic link) is not named. `gated.pattern` (`warn`), a `gated:` pattern in a
 root marker's frontmatter that `loci hook gate` cannot read and so leaves out, located at its line
 (see `gate` under `loci hook` for what reads). With `--injection`, four more, each `warn` and
 each located at the line: `injection.override`, `injection.role-shift`, `injection.fake-boundary`
@@ -389,7 +402,7 @@ What it prints, each a nudge and never an action:
   (a fingerprint of the handover's path from the root, `@` its mtime; never the path or any text,
   so rewriting the handover makes it new). Or the
   review rules of `loci check` (`valid_until.due`, `anchor.stale`, `supersession.same-name`,
-  `budget.entry`, `staged.waiting`, room scope, as of today UTC) found something. That line gives counts per rule and
+  `budget.entry`, `staged.waiting`, `marker.legacy`, room scope, as of today UTC) found something. That line gives counts per rule and
   speaks on change: when the set of findings (rule and locations) differs from every set an
   earlier start here printed, or the last start that printed this same set is 7 days old. A start
   line then also carries `review` (a fingerprint of the set) and `review_spoken: true` when it
@@ -512,8 +525,9 @@ Every command, grouped, with one example each. Alias: `loci commands`. Works wit
 
 - Every command and subcommand in the CLI has a row in the README table and a section above.
 - `--workfolder` and `--palace`, `$LOCI_WORKFOLDER` and `$LOCI_PALACE`, read the same and print no
-  warning; the new variable wins when both are set; a bad variable names itself; a `WORKFOLDER.md`
-  marker reads like the other two.
+  warning; the new variable wins when both are set; a bad variable names itself; a legacy marker
+  (`WORKFOLDER.md`, `CLAUDE.md`, `AGENTS.md`) reads like `PALACE.md` through 2.x, and
+  `marker.legacy` names it when no `PALACE.md` sits beside it.
 - Every command that takes `--json` produces one parseable document with exactly the keys above,
   run against the format 2 fixture workfolder with an empty home directory.
 - The exit code of each usage error, each not-found and each bad-input case above, and that errors
