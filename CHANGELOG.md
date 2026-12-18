@@ -7,6 +7,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- `templates/okf-interop.md` speaks OKF v0.3 (spec home moved to
+  `open-knowledge-format/open-knowledge-format`). Producer keys travel as `x-loci-<key>`
+  (`x-loci-tier`, `x-loci-valid_until`, `x-loci-occurred`, `x-loci-mentioned`); a retired or
+  superseded crystal exports as `status: deprecated`, with OKF's path-valued `superseded_by` only
+  when the replacement is in the bundle; `author` and `subtype: view` map to `x-loci-author`
+  (actor form) and `x-loci-subtype`. The export writes `okf_version: "0.3"`, a title, a
+  description and the license you name into the root `index.md`. A file without `type` is no
+  longer a conformance failure, only not a concept; hidden folders (`.staged/`) are outside a
+  bundle by the spec. Reading notes cover current-only trust, unknown `status`, unparseable
+  `stale_after`, and v0.2 root-relative paths. Exports made under v0.2 carry `tier:`, read as
+  `x-loci-tier`.
+
 ### Added
 - `loci hook compact` steers the summary: with `--host claude-code` it prints plain instructions
   (Claude Code reads a PreCompact hook's stdout as instructions for the summary) asking the summary
