@@ -1,0 +1,2 @@
+# No PALACE.md at the root, so the 2.0 marker is named.
+WORKFOLDER.md:1

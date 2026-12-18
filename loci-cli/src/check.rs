@@ -176,6 +176,12 @@ pub const RULES: &[Rule] = &[
         check: staged_waiting,
     },
     Rule {
+        id: "marker.legacy",
+        severity: Severity::Warn,
+        summary: "a workfolder found by a legacy marker (WORKFOLDER.md, CLAUDE.md or AGENTS.md) with no PALACE.md at its root; from 3.0, PALACE.md is the only marker",
+        check: marker_legacy,
+    },
+    Rule {
         id: "gated.pattern",
         severity: Severity::Warn,
         summary: "a `gated:` pattern in a root marker's frontmatter that `loci hook gate` cannot read, so it asks about nothing",
@@ -327,6 +333,37 @@ fn view_supersedes(ctx: &Ctx) -> Vec<Hit> {
         });
     }
     hits
+}
+
+/// One finding when the root holds no `PALACE.md`, located at line 1 of the first legacy marker it
+/// does hold. `WORKFOLDER.md` is renamed; `CLAUDE.md` and `AGENTS.md` stay as entry pointers, so
+/// the fix there is to move their contents into a `PALACE.md` beside them.
+fn marker_legacy(ctx: &Ctx) -> Vec<Hit> {
+    let root = ctx.palace.root.as_path();
+    if crate::palace::holds_marker(root) {
+        return Vec::new();
+    }
+    let Some(found) = crate::palace::MARKERS[1..]
+        .iter()
+        .find(|m| root.join(m).is_file())
+    else {
+        return Vec::new();
+    };
+    let fix = if *found == "WORKFOLDER.md" {
+        "Rename it to PALACE.md."
+    } else {
+        "Move its contents into a PALACE.md beside it and keep this file as a short pointer to PALACE.md (a crystal line in both is read twice)."
+    };
+    vec![Hit {
+        message: format!(
+            "No PALACE.md at the root: this workfolder is found by its {found}. From 3.0, \
+             PALACE.md is the only marker. {fix}"
+        ),
+        locations: vec![Location {
+            path: found.to_string(),
+            line: 1,
+        }],
+    }]
 }
 
 /// The staging folder `loci hook start` asks an agent to write after a compaction. Hidden, so
@@ -1763,7 +1800,7 @@ mod tests {
     /// A tiny workfolder: a marker and one room holding `body` as its CLAUDE.md.
     fn workfolder(root: &Path, body: &str) {
         fs::create_dir_all(root.join("rooms/work")).unwrap();
-        fs::write(root.join("WORKFOLDER.md"), "# workfolder\n").unwrap();
+        fs::write(root.join("PALACE.md"), "# workfolder\n").unwrap();
         fs::write(root.join("rooms/work/CLAUDE.md"), body).unwrap();
     }
 

@@ -6,7 +6,9 @@
 //!                    (the shape the templates kit and the setup guides build).
 //!   * rooms-at-root: marker at root + sibling dirs each holding a room file.
 //!
-//! A marker is `WORKFOLDER.md`, `PALACE.md`, `CLAUDE.md` or `AGENTS.md` (see `MARKERS`).
+//! The marker is `PALACE.md`. `WORKFOLDER.md`, `CLAUDE.md` and `AGENTS.md` are still read as
+//! markers through 2.x, with a `marker.legacy` warning from `loci check`; 3.0 reads `PALACE.md`
+//! only (see `MARKERS`).
 //! A room is a directory holding `CLAUDE.md` or `AGENTS.md` (see `ROOM_FILES`).
 //!
 //! `rooms/` is checked before rooms-at-root because an explicit rooms directory
@@ -37,10 +39,25 @@ pub struct Room {
     pub crystal_count: usize,
 }
 
-/// The root marker files, canonical spelling first. `WORKFOLDER.md` is the 2.0 name; `PALACE.md`
-/// and `CLAUDE.md` stay valid for good, with no warning. `AGENTS.md` is the entry file most other
-/// agents read (Codex, opencode, Goose). All four are read the same way.
-pub const MARKERS: [&str; 4] = ["WORKFOLDER.md", "PALACE.md", "CLAUDE.md", "AGENTS.md"];
+/// The root marker files, canonical spelling first. `PALACE.md` is the one marker a workfolder
+/// is nested on. The other three are legacy markers: still read the same way through 2.x, each
+/// named by `marker.legacy` when no `PALACE.md` sits beside it, and dropped in 3.0. `CLAUDE.md`
+/// and `AGENTS.md` stay what they also are: entry pointers and room files.
+pub const MARKERS: [&str; 4] = ["PALACE.md", "WORKFOLDER.md", "CLAUDE.md", "AGENTS.md"];
+
+/// The one marker from 3.0 on.
+pub const MARKER: &str = "PALACE.md";
+
+/// True when `root` holds a regular file named exactly `PALACE.md`. The name is read from the
+/// directory, so on a case-insensitive disk a note called `palace.md` does not count.
+pub fn holds_marker(root: &Path) -> bool {
+    let Ok(entries) = fs::read_dir(root) else {
+        return false;
+    };
+    entries
+        .filter_map(|e| e.ok())
+        .any(|e| e.file_name() == MARKER && e.path().is_file())
+}
 
 /// The files that make a directory a room. Either one is enough; a room may hold both.
 pub const ROOM_FILES: [&str; 2] = ["CLAUDE.md", "AGENTS.md"];
@@ -51,7 +68,7 @@ pub fn is_marker(file_name: &str) -> bool {
 
 /// The markers that only ever sit at a workfolder's root. `CLAUDE.md` and `AGENTS.md` are left out
 /// on purpose: they are room files too, and a room may hold rooms.
-pub(crate) const ROOT_ONLY_MARKERS: [&str; 2] = ["WORKFOLDER.md", "PALACE.md"];
+pub(crate) const ROOT_ONLY_MARKERS: [&str; 2] = ["PALACE.md", "WORKFOLDER.md"];
 
 /// True when `dir` holds a file named exactly `WORKFOLDER.md` or `PALACE.md`. The names are read
 /// from the directory, not looked up, so on a case-insensitive disk a note called `palace.md` is
