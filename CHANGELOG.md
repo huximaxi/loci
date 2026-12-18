@@ -7,6 +7,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Removed
+- `packages/core`, the root `package.json` and `package-lock.json`: TypeScript types for an old
+  conversation importer that nothing built or read. The version line is now `loci-cli/Cargo.toml`
+  and the `PALACE-METHODOLOGY.md` anchor.
+
 ### Changed
 - A new workfolder starts solo: one companion, a main hall and a quiet garden. `loci new` writes
   its first room as `rooms/main-hall/AGENTS.md` (was `rooms/general/`) and adds `garden/README.md`,
