@@ -7,6 +7,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- `templates/workflow-shapes.md`: the geometry of a run, chosen before the agents. Ten shapes
+  (solo first, then parallel proposals with a single lander, paired critique, axis readers, gate
+  chain, scan-judge-shadow, reconcile sources, parallel-session notes, sensor then judge, close) and
+  the rules they share, including the fan-out window guard and one bad example.
+- `templates/skills/attune.md` (draft): a read of how a person and their AI work together over a
+  window of their own notes. Five axes, each returned as quoted evidence, a headline in words, what
+  would move it, and one proposal. A read, not a rank: no numbers, scores, trends or rollups, and
+  consent is to an explicit file list.
+- `templates/skills/prompt-check.md` (draft): check a prompt against its parts before it runs.
+  Returns gaps ranked by cost, three to five exact fixes and the improved prompt in one block, and
+  never runs it. Logs gap types only; a type seen in two or more runs becomes a candidate check a
+  person promotes.
+- `templates/skills/handoff.md` (draft): clobber-safe notes between parallel sessions.
+  Timestamp-named notes that never overwrite, a touched-surfaces scan across open notes, and a
+  person names the owner of any surface two sessions share.
+
 ## [v2.6.0] - 2026-12-19
 
 A new workfolder starts solo: one companion, a main hall and a quiet garden, and `loci new`
