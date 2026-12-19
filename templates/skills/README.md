@@ -16,6 +16,9 @@ place.
 | **Monitor** (candidate) | Adversary | `monitor.md` |
 | **Session close** | Orchestrator | `session-close.md` |
 | **Insight consolidation** | Orchestrator | `insight-consolidation.md` |
+| **Attune** (draft) | Orchestrator | `attune.md` |
+| **Prompt check** (draft) | Orchestrator | `prompt-check.md` |
+| **Handoff** (draft) | Orchestrator | `handoff.md` |
 
 ## How to use a skill template
 
