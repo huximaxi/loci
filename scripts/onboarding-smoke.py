@@ -83,6 +83,7 @@ def onboarding(b: Box, kit: Path):
     # 1. The binary runs and says its version.
     code, out, err = b.run(["--version"])
     step("version prints", code == 0 and out.startswith("loci "), out + err)
+    version = out.split()[1] if code == 0 and len(out.split()) > 1 else ""
     code, out, err = b.run(["overview"])
     step("overview prints", code == 0 and "new" in out, err)
 
@@ -96,6 +97,9 @@ def onboarding(b: Box, kit: Path):
     step("PALACE.md has Holder, Companion, Gate lines",
          all(k in (wf / "PALACE.md").read_text() for k in ("Holder:", "Companion:", "Gate:")))
     step("CLAUDE.md is the one line @AGENTS.md", (wf / "CLAUDE.md").read_text().strip() == "@AGENTS.md")
+    stamp = json.loads((wf / ".loci/kit.json").read_text()) if (wf / ".loci/kit.json").is_file() else {}
+    step("the stamp carries this binary's version", stamp.get("kit") == version and version != "",
+         f"stamp {stamp.get('kit')!r}, binary {version!r}")
     code, out, err = b.run(["new", str(wf)])
     step("loci new refuses a non-empty folder", code != 0, f"exit {code}")
     step("nothing written to HOME by new", not any(b.home.rglob("*")))

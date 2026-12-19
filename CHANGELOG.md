@@ -7,6 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.6.0] - 2026-12-19
+
+A new workfolder starts solo: one companion, a main hall and a quiet garden, and `loci new`
+records what it wrote, the base a later update compares against. The README is shorter, and the
+unused TypeScript package and two templates are gone. The methodology anchor is unchanged
+(`2.1-candidate`, stable `2.0`), and so is `loci-wal` (0.2.0).
+
 ### Added
 - `loci new` writes `.loci/kit.json`, a stamp of what it wrote: the kit version, the format and a
   SHA-256 per file, each marked `kit` (an update may offer to replace it) or `you` (yours from the
