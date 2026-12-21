@@ -26,7 +26,7 @@ The work is simple: every actor onto their own self-sovereign network stack, so 
 Open a pull request. That is the entire entry ritual.
 
 - Pick a name you like. Pseudonyms are fully welcome; real-world identity is never asked for.
-- Generate a key (PGP, SSH, or Nostr `npub` all work). Sign your commits with it.
+- Generate a PGP or SSH key and sign your commits with it. A Nostr `npub` can stand beside your name as a handle, but git cannot sign with it.
 - Your name plus your key is your standing in the zoku. Trust accrues by tending.
 
 There is no application form, no membership tier, no class system. A track record of merged work brings reviewer status by emergence rather than by grant.
