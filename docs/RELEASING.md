@@ -132,7 +132,7 @@ The methodology line of loci is versioned in `PALACE-METHODOLOGY.md` through a
 parseable anchor near the top of the file:
 
 ```
-> loci-core version: X.Y-candidate
+> loci-core version: X.Y.Z
 > stable: X.(Y-1)
 > status: candidate
 > updated: YYYY-MM-DD
@@ -146,8 +146,8 @@ fields, not YAML front matter, and the parser depends on the exact field names
 
 | Change | Anchor move |
 |---|---|
-| A new or revised methodology concept, process, template, or operating rule | New dated section under the latest `vX.Y-candidate` heading; `status: candidate`. Bump the *candidate* number if this opens a new line of work; otherwise extend the current candidate section. |
-| A bug fix, typo, or wording pass that does not change the methodology surface | No anchor move. Note it in CHANGELOG if a contributor would notice it. |
+| A new or revised methodology concept, process, template, or operating rule | New dated section in the methodology; `status: candidate`. |
+| A bug fix, typo, or wording pass that does not change the methodology surface | `stable` and `status` stay. Note it in CHANGELOG if a contributor would notice it. |
 | A candidate has held up in real use and is ready to be relied on | **Graduate:** set `stable: X.Y`, set `status: stable`, and the `loci-core version` line names the now-stable version. Open the next `-candidate` only when the next change lands. |
 
 **Candidate vs stable, the discipline:** a version graduates from candidate to
@@ -157,9 +157,11 @@ methodology: it says "this is the current line, and it has not yet earned the
 weight of stable." Do not graduate a candidate in the same change that introduces
 it.
 
-From 2.0 the anchor and the CLI share one major version (a test checks it). The minor may differ:
-a CLI-only release does not open a methodology section, and a methodology-only candidate bump does
-not move the CLI.
+The `loci-core version` value is the release version: the same number as `loci --version`, the
+`.loci/kit.json` stamp and `loci-cli/Cargo.toml`. The version PR of every release moves it, patch
+and rc releases included; a contract test fails while the anchor and `Cargo.toml` differ (the
+stamp and `--version` come from `Cargo.toml`). The table above moves `stable` and `status` only:
+ratification lives there, not in the number.
 
 Always set `updated:` to the release date when the anchor moves.
 

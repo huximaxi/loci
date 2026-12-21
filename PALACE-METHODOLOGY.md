@@ -11,14 +11,14 @@ Workfolder methodology version tracker. The structural and intellectual core of 
 
 > This document tracks the *methodology* line of loci-core: the plain-text templates, on one version line with the CLI from 2.0.
 
-> loci-core version: 2.1-candidate
+> loci-core version: 2.6.0
 > stable: 2.0
 > status: candidate
-> updated: 2026-12-12
+> updated: 2026-12-21
 
 ---
 
-## v2.1-candidate · 2026-12-12
+## 2.1 candidate line · 2026-12-12 (now carried by the release number)
 
 **Any agent, same memory.** `AGENTS.md` is the pointer and the room file; `CLAUDE.md` is a one-line
 `@AGENTS.md` hand-off for Claude Code, and the CLI reads both. The kit ships roles (orchestrator,
@@ -45,7 +45,9 @@ number. The methodology spent 1.0 to 1.6 on its own; the frozen crystal format
 changed in this section: the number moved, the text did not. 2.0 is `stable`: it graduated
 on 2026-12-12, after use against a real workfolder with nothing walked back.
 The anchor field is still named `loci-core version`: it names this methodology
-line, and the update checker parses it.
+line, and the update checker parses it. From 2.7 its value is the release version
+(the same number as `loci --version` and the kit stamp); `stable` and `status` carry
+the ratification state.
 
 ---
 
