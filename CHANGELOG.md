@@ -24,6 +24,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Timestamp-named notes that never overwrite, a touched-surfaces scan across open notes, and a
   person names the owner of any surface two sessions share.
 
+### Changed
+- The CLI is now a library plus a thin binary: `loci-cli/src/main.rs` moved to `src/lib.rs`
+  unchanged, and the new `src/bin/loci.rs` only calls `loci::main()`. Every command, output and exit code
+  is the same. `gate`, `palace`, `format2` and `hook` are public modules so a host binary can build
+  on core; that API is unstable and not part of CONTRACT.md, which freezes the command line.
+
 ## [v2.6.0] - 2026-12-19
 
 A new workfolder starts solo: one companion, a main hall and a quiet garden, and `loci new`

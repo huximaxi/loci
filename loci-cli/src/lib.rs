@@ -7,6 +7,11 @@
 //! Honest about what it is: a CLI that knows the workfolder layout and prints what's there.
 //! It never starts an agent runtime: `loci rain` shows the weather, and the person
 //! starts the round in their own agent.
+//!
+//! The `loci` binary is a thin shell over this library (`src/bin/loci.rs`). The library API
+//! (`gate`, `palace`, `format2`, `hook`) is **unstable**: it exists so a host binary can
+//! build on core, and it is not part of CONTRACT.md (the frozen surface is the command
+//! line, not this crate).
 
 use clap::{CommandFactory, Parser, Subcommand};
 use serde::Serialize;
@@ -17,11 +22,11 @@ use loci_wal::{ChainError, EgressClass, Frame, ProofBundle, Wal};
 use std::process::ExitCode;
 
 mod check;
-mod format2;
+pub mod format2;
 mod gated;
-mod gate;
-mod hook;
-mod palace;
+pub mod gate;
+pub mod hook;
+pub mod palace;
 mod reads;
 mod recall;
 mod scaffold;
@@ -259,7 +264,8 @@ fn usage_code(e: &clap::Error) -> u8 {
     }
 }
 
-fn main() -> ExitCode {
+/// The `loci` command line: parse, run, print the error, map the exit code.
+pub fn main() -> ExitCode {
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(e) => {
@@ -279,7 +285,7 @@ fn main() -> ExitCode {
 /// something that fails the run in the files it read (exit 4, nothing on stderr: the
 /// findings are its output). It is not an error: 1 stays "could not run".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Outcome {
+pub enum Outcome {
     /// It ran to the end and nothing failed it. `loci check` also returns this when it only printed
     /// `warn` findings.
     Clean,
@@ -1756,20 +1762,20 @@ fn require_palace(arg: Option<PathBuf>) -> Result<palace::Palace, Error> {
 // ── Error ────────────────────────────────────────────────────────────────
 
 #[derive(Debug)]
-struct Error {
+pub struct Error {
     msg: String,
     kind: ErrKind,
 }
 
 #[derive(Debug, Clone, Copy)]
-enum ErrKind {
+pub enum ErrKind {
     NotFound,
     BadInput,
     Io,
 }
 
 impl Error {
-    fn kind(&self) -> ErrKind {
+    pub fn kind(&self) -> ErrKind {
         self.kind
     }
     fn not_found(msg: String) -> Self {

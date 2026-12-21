@@ -1,7 +1,7 @@
 # loci CLI contract
 
 What a script may rely on. This page and the tests beside it (`tests/contract.rs`, and the
-`contract_tests` module in `src/main.rs`) are the contract; the README teaches, this page promises.
+`contract_tests` module in `src/lib.rs`) are the contract; the README teaches, this page promises.
 If the two disagree, this page wins and the README is the bug.
 
 `palace` is the frozen `--json` key for the workfolder path; the key keeps its 1.x name, as do

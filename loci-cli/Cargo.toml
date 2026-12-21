@@ -6,9 +6,13 @@ description = "Read your local workfolder from the terminal."
 license = "MIT"
 repository = "https://github.com/huximaxi/loci"
 
+[lib]
+name = "loci"
+path = "src/lib.rs"
+
 [[bin]]
 name = "loci"
-path = "src/main.rs"
+path = "src/bin/loci.rs"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
