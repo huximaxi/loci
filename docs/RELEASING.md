@@ -132,7 +132,7 @@ The methodology line of loci is versioned in `PALACE-METHODOLOGY.md` through a
 parseable anchor near the top of the file:
 
 ```
-> loci-core version: X.Y-candidate
+> loci-core version: X.Y.Z
 > stable: X.(Y-1)
 > status: candidate
 > updated: YYYY-MM-DD
@@ -157,9 +157,9 @@ methodology: it says "this is the current line, and it has not yet earned the
 weight of stable." Do not graduate a candidate in the same change that introduces
 it.
 
-From 2.0 the anchor and the CLI share one major version (a test checks it). The minor may differ:
-a CLI-only release does not open a methodology section, and a methodology-only candidate bump does
-not move the CLI.
+The `loci-core version` value is the release version: the same number as `loci --version`, the
+`.loci/kit.json` stamp and `loci-cli/Cargo.toml` (a test checks all of them). Move it with every
+release. Ratification lives in `stable` and `status`, not in the number.
 
 Always set `updated:` to the release date when the anchor moves.
 

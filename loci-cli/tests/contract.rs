@@ -559,9 +559,8 @@ fn user_facing_text_says_workfolder_not_palace() {
     }
 }
 
-/// One version line: `--version` names the format it reads, and the methodology anchor carries the
-/// same major as the CLI, so the two cannot drift apart unseen. (The minor may differ: a CLI-only
-/// release does not have to open a methodology section.)
+/// One version number: `--version`, the Cargo version and the methodology anchor's value are the
+/// same release version, and `loci new` stamps that same number into `.loci/kit.json`.
 #[test]
 fn version_names_the_format_and_matches_the_methodology_anchor() {
     let w = World::new("version");
@@ -590,14 +589,7 @@ fn version_names_the_format_and_matches_the_methodology_anchor() {
         .lines()
         .find_map(|l| l.strip_prefix("> loci-core version:"))
         .expect("anchor line");
-    let major = |v: &str| {
-        v.trim()
-            .split(|c: char| c == '.' || c == '-')
-            .next()
-            .unwrap()
-            .to_string()
-    };
-    assert_eq!(major(line), major(pkg), "anchor {line} vs CLI {pkg}");
+    assert_eq!(line.trim(), pkg, "anchor {line} vs CLI {pkg}");
 }
 
 /// The exit-code table in CONTRACT.md names every code the binary can return (0 to 4), so a
