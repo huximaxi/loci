@@ -549,3 +549,12 @@ Every command, grouped, with one example each. Alias: `loci commands`. Works wit
 - `wal verify` is run on a bundle that cannot verify, and must exit 3 with `result` `fail` on stdout.
   The passing path needs a signed bundle (the `loci-wal` tests cover minting and verifying), so the
   fixture test does not run it; `init` is interactive and is not run either.
+- The longevity contract, in the same file. L3: no read verb changes a file in the workfolder or
+  the home, with or without `--json`; the verbs that write today are one named list, each marked as
+  staying (`new`, `hook gate`) or leaving core at 3.0, and every verb is on a list. L4: core source
+  names no socket type and no HTTP client crate (no network-denied run in CI). L5: only two named files name a vendor's private
+  path, each at a fixed line count, and both leave at 3.0. L9: no file but the README names the
+  suite, and the README at most once.
+- L2 is counted by `scripts/census.py` in CI (no CHANGELOG, lockfiles or fixtures). Both counts are
+  over their bars today and CI reports, not fails. The bars (kit 60 files / 7,500 lines, checker
+  85 / 24,000) are enforced from 3.0, when CI adds `--enforce`.
