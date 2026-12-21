@@ -805,9 +805,6 @@ fn same_name(ctx: &Ctx) -> Vec<Hit> {
     hits
 }
 
-/// Which of a same-name group looks newest, from `occurred` (else `mentioned`) when it is a real
-/// date: a dated crystal beats an undated one and the later date wins. A tie, or no dates, says
-/// so. Advisory only: it is never part of whether the rule fires.
 /// Who settles a same-name group, and what kind of disagreement it looks like (rulings 8 and 9,
 /// and C1 of the supersession design). Never a winner by date: when tiers differ the highest
 /// stands, since a lower tier never replaces it; at one tier the room owner decides. Every member
@@ -817,21 +814,26 @@ fn owner_hint(members: &[&format2::Crystal]) -> String {
     let high: Vec<&&format2::Crystal> = members.iter().filter(|c| tier_rank(c.tier) == top).collect();
     let who = match high.as_slice() {
         [one] if high.len() < members.len() => format!(
-            "Tiers differ: the {} at {}:{} ranks highest, and a lower tier never replaces it.",
+            "Tiers differ: the {} at {}:{} ranks highest, and a lower tier never replaces it; the \
+             room owner settles the rest.",
             one.tier.glyph(),
             one.file,
             one.line
         ),
+        [one, ..] if high.len() < members.len() => format!(
+            "Tiers differ: the room owner decides between the {} ones, and a lower tier never \
+             replaces them.",
+            one.tier.glyph()
+        ),
         _ => "The room owner decides; no date picks the winner.".to_string(),
     };
     let kind = if members.iter().all(|c| c.occurred.is_some()) {
-        "All carry occurred, so it may be a change over time: if so, mark the earlier superseded_by \
-         the later."
+        "All carry occurred, so it may be a change over time (a new host, a new owner) rather than \
+         a conflict."
     } else {
-        "It may be a conflict, two claims about one thing: settle it with superseded_by on one, \
-         distinct names, or retired on one."
+        "It may be a conflict, two claims about one thing."
     };
-    format!("{who} {kind}")
+    format!("{who} {kind} Settle it with superseded_by on one, distinct names, or retired on one.")
 }
 
 /// How many days an anchor's newest dated line may be older than the latest handover before
@@ -3023,10 +3025,17 @@ mod tests {
         let same = hint("◈ V: a\noccurred: 2026-11-01\n◈ V: b\noccurred: 2026-12-01\n");
         assert!(same.starts_with("The room owner decides") && same.contains("change over time"), "{same}");
         let mixed = hint("◆ V: a\n◈ V: b\noccurred: 2026-12-01\n");
-        assert!(mixed.starts_with("Tiers differ: the ◆ at CLAUDE.md:1") && mixed.contains("conflict"), "{mixed}");
+        assert!(mixed.starts_with("Tiers differ: the ◆ at CLAUDE.md:1") && mixed.contains("It may be a conflict"), "{mixed}");
         let two_top = hint("◆ V: a\n◆ V: b\n◈ V: c\n");
-        assert!(two_top.starts_with("The room owner decides"), "{two_top}");
-        for h in [same, mixed, two_top] {
+        assert!(two_top.contains("decides between the ◆ ones"), "{two_top}");
+        // A dated ◇ never reads as replacing a dated ◆: no direction, no date order.
+        let floor = hint("◆ V: a\noccurred: 2026-10-01\n◇ V: b\noccurred: 2026-12-01\n");
+        assert!(floor.contains("ranks highest") && floor.contains("change over time"), "{floor}");
+        // `mentioned` re-confirms; only `occurred` dates the thing itself.
+        let seen = hint("◈ V: a\nmentioned: 2026-11-01\n◈ V: b\nmentioned: 2026-12-01\n");
+        assert!(seen.contains("It may be a conflict"), "{seen}");
+        for h in [same, mixed, two_top, floor, seen] {
+            assert!(!h.contains("earlier") && !h.contains("later"), "{h}");
             assert!(!h.to_lowercase().contains("newest"), "{h}");
         }
     }
