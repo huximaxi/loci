@@ -61,10 +61,14 @@ pub enum Host {
     ClaudeCode,
 }
 
+/// What `loci hook` was called with.
 pub struct Args {
     pub event: Event,
     pub host: Host,
     pub workfolder: Option<PathBuf>,
+    /// The lifecycle log for `start`, `compact`, `end` and `gate`; `None` means
+    /// `~/.loci/sessions/lifecycle.jsonl`. `read` ignores it and appends to the egress
+    /// log `loci audit` reads (`~/.loci/wal/egress.jsonl`).
     pub log: Option<PathBuf>,
 }
 
@@ -155,6 +159,9 @@ const REVIEW_REPEAT_DAYS: u64 = 7;
 /// `synthesis-automation.md` suggests. `LOCI_HOOK_SYNTHESIS_EVERY` tunes it.
 const DEFAULT_SYNTHESIS_EVERY: usize = 5;
 
+/// Run one hook event: reads the host's JSON from stdin and appends one line to a log
+/// outside the workfolder (see [`Args::log`]). The CLI maps every error from here to exit 1,
+/// so a hook never reads as "block"; another caller must do the same.
 pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
     if args.event == Event::Gate {
         return crate::gate::run(args);
