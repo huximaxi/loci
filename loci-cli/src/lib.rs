@@ -22,6 +22,7 @@ use loci_wal::{ChainError, EgressClass, Frame, ProofBundle, Wal};
 use std::process::ExitCode;
 
 mod check;
+mod clock;
 pub mod format2;
 mod gated;
 pub mod gate;
@@ -1109,9 +1110,9 @@ fn normalize_since(s: &str) -> Result<String, Error> {
         && field(17..19, 60)
         && full.get(5..7) != Some("00")
         && full.get(8..10) != Some("00");
-    tokens::parse_rfc3339(&full)
+    clock::parse_rfc3339(&full)
         .filter(|_| shaped)
-        .map(tokens::epoch_to_iso)
+        .map(clock::epoch_to_iso)
         .ok_or_else(|| {
             Error::bad_input(
                 "--since must be a date (2026-01-01) or an RFC 3339 time (2026-01-01T09:00:00Z)"

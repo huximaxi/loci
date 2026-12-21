@@ -30,6 +30,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   same. Public so another binary can build on core: the modules `gate`, `palace`, `format2` and
   `hook`, the types `Error`, `ErrKind` and `Outcome`, `loci::main` and `loci::exit_code`. That API is unstable and
   not part of CONTRACT.md, which freezes the command line.
+- The clock helpers (`epoch_now`, `parse_rfc3339`, `days_from_civil`, `epoch_to_iso`) moved from
+  `tokens.rs` to `clock.rs`, unchanged. `check`, `recall`, `hook gate` and the lifecycle line keep
+  them when the transcript scanner leaves core at 3.0.
 
 ## [v2.6.0] - 2026-12-19
 
