@@ -430,7 +430,7 @@ fn rewrite(path: &Path, from: &str, to: &str) {
 
 /// Spec 7.2 on `rooms-dir`: unmodified it has no two unresolved crystals sharing a name
 /// (`Framing` carries `superseded_by`). A dated `Vendor` with another fact in the same room is one
-/// finding at both places, naming the dated one as likely newest; bumping dates or the `--as-of`
+/// finding at both places, naming the room owner and never a winner; bumping dates or the `--as-of`
 /// leaves it; striking, retiring, superseding or equalising the facts clears it.
 #[test]
 fn two_unresolved_crystals_with_one_name_and_two_facts_are_one_warn() {
@@ -462,7 +462,9 @@ fn two_unresolved_crystals_with_one_name_and_two_facts_are_one_warn() {
     let m = f["message"].as_str().unwrap();
     assert!(
         m.starts_with("2 unresolved crystals named \"Vendor\" have different facts.")
-            && m.ends_with("Likely newest: rooms/work/vendor-change.md:1 (2026-11-20)."),
+            && m.contains("The room owner decides. No date picks the winner.")
+            && m.contains("may be a conflict")
+            && !m.contains("newest"),
         "{m}"
     );
 

@@ -43,6 +43,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   JSON line to diff. CI runs it in report mode; `--enforce` fails over a bar and switches on at 3.0.
 
 ### Changed
+- The `supersession.same-name` hint no longer names "the likely newest", which nudged toward
+  newest-wins. It names the highest tier when tiers differ (a lower tier never replaces it), else
+  the room owner as the one who decides (the owners together when rooms differ), and, at one tier,
+  whether the pair looks like a change over time (every crystal carries `occurred`) or a conflict.
+  It no longer says to mark the older. Locations and when it fires are unchanged.
 - `view.supersedes` no longer counts the crystal itself when it resolves a name: a fact marked
   `superseded_by` its own name, with only views of that name elsewhere, is now a finding.
 - One version number: the `loci-core version` anchor in `PALACE-METHODOLOGY.md` now carries the
