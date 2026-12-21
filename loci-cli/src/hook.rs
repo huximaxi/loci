@@ -1,12 +1,13 @@
 //! `loci hook`: an agent host's session hooks (experimental).
 //!
 //! This file is the part core keeps: the event and host names, the arguments, the lifecycle
-//! log line and the one append that writes it. `loci hook gate` (`gate.rs`) builds its ask line
-//! here. The `start`, `compact` and `end` runner and its nudges are in `hook/lifecycle.rs`; the
-//! read receipt is `receipt.rs`.
+//! log line and the one append that writes it. `loci hook gate` decides its ask in `gate.rs` and
+//! logs it through [`gate_line`] and [`append`]. The `start`, `compact` and `end` runner and its
+//! nudges are in `hook/lifecycle.rs`; the read receipt is `receipt.rs`.
 //!
-//! A hook must not get in the host's way, so outside a workfolder it exits 0 silently, and
-//! any failure exits 1 (never 2, which some hosts read as "block").
+//! A hook must not get in the host's way: any failure exits 1 (never 2, which some hosts read
+//! as "block"). Outside a workfolder, `start`, `compact` and `end` exit 0 and record nothing;
+//! `gate` and `read` say in their own files what they do there.
 
 use crate::{clock, Error, Outcome};
 use serde::{Deserialize, Serialize};
@@ -112,9 +113,10 @@ pub(crate) fn gate_line(
     }
 }
 
-/// Run one hook event: reads the host's JSON from stdin and appends one line to a log
-/// outside the workfolder (see [`Args::log`]). The CLI maps every error from here to exit 1,
-/// so a hook never reads as "block"; another caller must do the same.
+/// Run one hook event, read from the host's JSON on stdin: `gate` goes to `gate.rs`, `read` to
+/// `receipt.rs`, and `start`, `compact` and `end` to the lifecycle runner. Each writes to a log
+/// outside the workfolder (see [`Args::log`]). The CLI maps every error from here to exit 1, so
+/// a hook never reads as "block"; another caller must do the same.
 pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
     if args.event == Event::Gate {
         return crate::gate::run(args);
@@ -167,4 +169,57 @@ pub(crate) fn append(path: &Path, line: &Line) -> Result<(), Error> {
 
 fn shown(path: &Path) -> String {
     path.display().to_string().escape_debug().to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("loci-hook-core-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
+    #[test]
+    fn session_ids_hold_to_their_charset() {
+        assert!(valid_session("0b7c-4f_9A"));
+        assert!(!valid_session("a b") && !valid_session("") && !valid_session(&"x".repeat(65)));
+        assert!(!valid_session("../x") && !valid_session("a.b") && !valid_session("\u{1b}[2J"));
+    }
+
+    #[test]
+    fn append_writes_one_line_owner_only() {
+        let dir = scratch("modes");
+        let log = dir.join("sessions").join("lifecycle.jsonl");
+        let line = gate_line(1, Some("s1".into()), "/wf".into(), "entry", Some("PALACE.md".into()));
+        append(&log, &line).unwrap();
+        append(&log, &line).unwrap();
+        let text = std::fs::read_to_string(&log).unwrap();
+        assert_eq!(text.lines().count(), 2);
+        assert!(text.lines().all(|l| serde_json::from_str::<Line>(l).is_ok()));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode(&log), 0o600);
+            assert_eq!(mode(log.parent().unwrap()), 0o700);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn append_refuses_a_link_at_the_log() {
+        let dir = scratch("link");
+        std::fs::create_dir_all(&dir).unwrap();
+        let target = dir.join("target.txt");
+        std::fs::write(&target, "untouched\n").unwrap();
+        let log = dir.join("lifecycle.jsonl");
+        std::os::unix::fs::symlink(&target, &log).unwrap();
+        let line = gate_line(1, None, "/wf".into(), "entry", None);
+        assert!(append(&log, &line).is_err());
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "untouched\n");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

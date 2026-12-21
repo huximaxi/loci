@@ -26,7 +26,7 @@
 //! composts anything: those stay the person's call. It never reads a transcript; it records
 //! only the session id, the workfolder path, the event, the host's reason word and the
 //! transcript's byte size.
-//!
+
 use super::{append, default_log_path, shown, valid_session, Args, Event, Host, Line};
 use crate::{check, clock, palace, Error, Outcome};
 use serde::Deserialize;
