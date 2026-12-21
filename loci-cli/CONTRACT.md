@@ -162,7 +162,7 @@ flagged), located at the crystal's first line. `legacy.bullet` (`warn`), a glyph
 unresolved crystals (no `retired`, not struck, no `superseded_by`) sharing a name and differing in
 fact, both compared lower-cased with whitespace folded and in Unicode NFC, grouped per room under `--scope room` and
 across rooms under `--scope workfolder`; one finding per group, located at each member's first line
-in path and line order. No date is an input. `anchor.stale` (`warn`), an anchor (`type: anchor`)
+in path and line order. No date is an input, and the message never names a winner by date. `anchor.stale` (`warn`), an anchor (`type: anchor`)
 whose newest dated line is more than 7 days older than the latest handover by the date in its file
 name, or that has no dated line, or when no handover is dated; located at the anchor's line (line 1
 when it has none), then, when a handover is dated, its first line (`templates/format-2.md`, Anchors and handovers). `budget.entry` (`warn`), a

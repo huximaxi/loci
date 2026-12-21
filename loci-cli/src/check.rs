@@ -749,9 +749,11 @@ fn legacy_bullet(ctx: &Ctx) -> Vec<Hit> {
 /// says so. Grouped per room by default (crystals outside any room are one group);
 /// `--scope workfolder` groups across rooms. The predicate reads name, fact, `retired` and
 /// `superseded_by` only, so no date bump can clear it: it clears when the older one is marked
-/// superseded, retired, renamed, deleted or moved, or the facts are made equal. Dates only feed the
-/// hint naming the likely newest. Nameless crystals are not grouped. A `warn`: two rooms of one
-/// workfolder may mean two things by one name.
+/// superseded, retired, renamed, deleted or moved, or the facts are made equal. The hint never
+/// names a winner: it names the higher tier when tiers differ, else the room owner as the one who
+/// decides, and says whether the pair looks like a change over time or a conflict ([`owner_hint`]).
+/// Nameless crystals are not grouped. A `warn`: two rooms of one workfolder may mean two things by
+/// one name.
 fn same_name(ctx: &Ctx) -> Vec<Hit> {
     use std::collections::BTreeMap;
     let mut groups: BTreeMap<(Option<&str>, String), Vec<&format2::Crystal>> = BTreeMap::new();
@@ -786,11 +788,10 @@ fn same_name(ctx: &Ctx) -> Vec<Hit> {
             .join(" ");
         hits.push(Hit {
             message: format!(
-                "{} unresolved crystals named \"{}\" have different facts. Mark the older with \
-                 superseded_by, give them distinct names, or retire one. {}",
+                "{} unresolved crystals named \"{}\" have different facts. {}",
                 members.len(),
                 brief(&name),
-                newest_hint(&members)
+                owner_hint(&members)
             ),
             locations: members
                 .iter()
@@ -807,25 +808,30 @@ fn same_name(ctx: &Ctx) -> Vec<Hit> {
 /// Which of a same-name group looks newest, from `occurred` (else `mentioned`) when it is a real
 /// date: a dated crystal beats an undated one and the later date wins. A tie, or no dates, says
 /// so. Advisory only: it is never part of whether the rule fires.
-fn newest_hint(members: &[&format2::Crystal]) -> String {
-    let dated: Vec<(&str, &format2::Crystal)> = members
-        .iter()
-        .filter_map(|c| {
-            [c.occurred.as_deref(), c.mentioned.as_deref()]
-                .into_iter()
-                .flatten()
-                .find(|d| format2::real_date(d))
-                .map(|d| (d, *c))
-        })
-        .collect();
-    let Some(latest) = dated.iter().map(|(d, _)| *d).max() else {
-        return "No date tells them apart.".to_string();
+/// Who settles a same-name group, and what kind of disagreement it looks like (rulings 8 and 9,
+/// and C1 of the supersession design). Never a winner by date: when tiers differ the highest
+/// stands, since a lower tier never replaces it; at one tier the room owner decides. Every member
+/// carrying `occurred` suggests a change over time; otherwise, two claims about one thing.
+fn owner_hint(members: &[&format2::Crystal]) -> String {
+    let top = members.iter().map(|c| tier_rank(c.tier)).max().unwrap_or(0);
+    let high: Vec<&&format2::Crystal> = members.iter().filter(|c| tier_rank(c.tier) == top).collect();
+    let who = match high.as_slice() {
+        [one] if high.len() < members.len() => format!(
+            "Tiers differ: the {} at {}:{} ranks highest, and a lower tier never replaces it.",
+            one.tier.glyph(),
+            one.file,
+            one.line
+        ),
+        _ => "The room owner decides; no date picks the winner.".to_string(),
     };
-    let mut at_latest = dated.iter().filter(|(d, _)| *d == latest);
-    match (at_latest.next(), at_latest.next()) {
-        (Some((d, c)), None) => format!("Likely newest: {}:{} ({d}).", c.file, c.line),
-        _ => format!("No date tells them apart: more than one is dated {latest}."),
-    }
+    let kind = if members.iter().all(|c| c.occurred.is_some()) {
+        "All carry occurred, so it may be a change over time: if so, mark the earlier superseded_by \
+         the later."
+    } else {
+        "It may be a conflict, two claims about one thing: settle it with superseded_by on one, \
+         distinct names, or retired on one."
+    };
+    format!("{who} {kind}")
 }
 
 /// How many days an anchor's newest dated line may be older than the latest handover before
@@ -3006,32 +3012,23 @@ mod tests {
         assert!(chain_lines("◈ A: x\nsuperseded_by: B\n~~◈ B: y~~\nretired: 2026-12-01\n◈ B: z\n", Step::EndsRetired).is_empty());
     }
 
-    /// The hint in a same-name finding: `occurred` before `mentioned`, a real date only, the later
-    /// date wins, and a tie or no date says so rather than guessing.
+    /// The same-name hint (rulings 8 and 9, C1): a lone highest tier stands; otherwise the room
+    /// owner decides; never "newest". All dated by `occurred` reads as a change over time.
     #[test]
-    fn the_likely_newest_is_the_one_with_the_latest_real_date() {
-        let text = "◈ A: one\noccurred: 2026-11-01\n◈ A: two\noccurred: 2026-11-20\nmentioned: 2026-01-01\n\
-                    ◈ A: three\nmentioned: 2026-11-10\n◈ A: four\noccurred: 2026-13-40\n";
-        let (c, _) = format2::read_lines(text, "CLAUDE.md");
-        let all: Vec<&format2::Crystal> = c.iter().collect();
-        assert_eq!(
-            newest_hint(&all),
-            "Likely newest: CLAUDE.md:3 (2026-11-20)."
-        );
-        // Without the 2026-11-20 one, a mentioned date can win; an unreal date never does.
-        assert_eq!(
-            newest_hint(&[all[0], all[2], all[3]]),
-            "Likely newest: CLAUDE.md:6 (2026-11-10)."
-        );
-        assert_eq!(newest_hint(&[all[3]]), "No date tells them apart.");
-        let (tie, _) = format2::read_lines(
-            "◈ B: x\noccurred: 2026-11-20\n◈ B: y\nmentioned: 2026-11-20\n",
-            "CLAUDE.md",
-        );
-        assert_eq!(
-            newest_hint(&tie.iter().collect::<Vec<_>>()),
-            "No date tells them apart: more than one is dated 2026-11-20."
-        );
+    fn the_same_name_hint_names_the_owner_or_the_higher_tier_never_the_newest() {
+        let hint = |t: &str| {
+            let (c, _) = format2::read_lines(t, "CLAUDE.md");
+            owner_hint(&c.iter().collect::<Vec<_>>())
+        };
+        let same = hint("◈ V: a\noccurred: 2026-11-01\n◈ V: b\noccurred: 2026-12-01\n");
+        assert!(same.starts_with("The room owner decides") && same.contains("change over time"), "{same}");
+        let mixed = hint("◆ V: a\n◈ V: b\noccurred: 2026-12-01\n");
+        assert!(mixed.starts_with("Tiers differ: the ◆ at CLAUDE.md:1") && mixed.contains("conflict"), "{mixed}");
+        let two_top = hint("◆ V: a\n◆ V: b\n◈ V: c\n");
+        assert!(two_top.starts_with("The room owner decides"), "{two_top}");
+        for h in [same, mixed, two_top] {
+            assert!(!h.to_lowercase().contains("newest"), "{h}");
+        }
     }
 
     /// A crystal with no name is quoted by its fact, and a fact can be a whole paragraph on one
