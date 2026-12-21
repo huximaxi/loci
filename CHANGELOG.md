@@ -8,6 +8,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- Four `loci check` warns that read each live crystal's `superseded_by`, one step at a time:
+  `supersession.dangling` (the name matches no other crystal, so readers see it replaced by
+  nothing), `supersession.tier-down` (replaced only by a lower tier: a crystal is replaced by one
+  of its tier or higher), `supersession.ends-retired` (every crystal of that name is retired) and
+  `supersession.backwards` (every replacement occurred earlier, by real dates; it may be a
+  correction, so it only flags). A loop of pointers is not reported yet. One resolver now names
+  the successor for `recall`, `view.supersedes` and these rules, so they cannot disagree.
 - `templates/workflow-shapes.md`: the geometry of a run, chosen before the agents. Ten shapes
   (solo first, then parallel proposals with a single lander, paired critique, axis readers, gate
   chain, scan-judge-shadow, reconcile sources, parallel-session notes, sensor then judge, close) and

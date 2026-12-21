@@ -1,0 +1,2 @@
+# A pointer to a name no crystal has: the finding points at the superseded crystal.
+rooms/work/CLAUDE.md:3

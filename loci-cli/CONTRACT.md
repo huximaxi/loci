@@ -174,7 +174,13 @@ located at its line, and the budget stays 200. `view.supersedes` (`warn`), an un
 not a view and is marked `superseded_by` a name whose every unretired crystal is a view
 (`subtype: view`): a view never corrects a fact. The name resolves in the same room first, then the
 workfolder; a name nothing matches is not this rule's finding. Located at the superseded crystal's
-line. `staged.waiting` (`warn`), a regular `.md` file directly
+line. Four more read the same pointer from every crystal that is not retired, resolved the same
+way (the crystal itself never counts), each `warn` and located at that crystal's line:
+`supersession.dangling`, no other crystal has the name; `supersession.ends-retired`, every crystal
+it resolves to is retired; `supersession.tier-down`, every live one it resolves to is of a lower
+tier (◆ above ◈ above ◇); `supersession.backwards`, every live one it resolves to carries a real
+`occurred` date earlier than this crystal's real `occurred` (a missing or unreal date on either
+side is silent). A loop of pointers is none of these. `staged.waiting` (`warn`), a regular `.md` file directly
 in a real `.staged/` folder at the root that holds at least one glyph line: proposals written after a
 compaction (see `loci hook`), one finding per file, located at its first glyph line; links are not
 followed. `marker.legacy` (`warn`), in this order: a root with no regular file named exactly

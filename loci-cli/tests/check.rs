@@ -358,8 +358,9 @@ fn a_valid_until_date_that_has_come_is_a_warn_at_the_crystal() {
         "{text}"
     );
     // The third is `rooms-dir`'s legacy bullet, the fourth its root `CLAUDE.md` standing in for
-    // `PALACE.md` (`marker.legacy`); other rules report both.
-    assert!(text.contains("4 findings (0 fail)"), "{text}");
+    // `PALACE.md` (`marker.legacy`), the fifth `decision.md`'s pointer to "Hosting choice", a name
+    // no crystal has (`supersession.dangling`); other rules report those three.
+    assert!(text.contains("5 findings (0 fail)"), "{text}");
 }
 
 /// `rooms-dir` keeps one 1.x bullet (`- **Gardening** = ...`, line 41 of the root `CLAUDE.md`):
