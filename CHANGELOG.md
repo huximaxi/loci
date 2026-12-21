@@ -31,7 +31,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Timestamp-named notes that never overwrite, a touched-surfaces scan across open notes, and a
   person names the owner of any surface two sessions share.
 - Longevity contract tests in `loci-cli/tests/contract.rs`. Read verbs leave every file as it was
-  (L3), core opens no socket (L4), reads no vendor's private path outside two named files (L5) and
+  (L3), core source names no socket type or HTTP client (L4), names a vendor's private path in two files only (L5) and
   names the suite on one README line at most (L9). The verbs that write today and the two vendor
   readers are named lists, each marked as staying or leaving core at 3.0.
 - `scripts/census.py`: files and lines of the kit and the checker against the L2 bars, plus one

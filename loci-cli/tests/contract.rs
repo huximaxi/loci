@@ -69,7 +69,10 @@ impl World {
             .env("HOME", &self.home)
             .env_remove("LOCI_PALACE")
             .env_remove("LOCI_WORKFOLDER")
-            .env_remove("CLAUDE_CONFIG_DIR");
+            .env_remove("CLAUDE_CONFIG_DIR")
+            .env_remove("XDG_CONFIG_HOME")
+            .env_remove("XDG_DATA_HOME")
+            .env("TMPDIR", &self.cwd);
         for (k, v) in env {
             c.env(k, v);
         }
@@ -622,34 +625,17 @@ fn the_contract_names_every_exit_code() {
 
 // The longevity contract, L3, L4, L5 and L9: each a fixed list that tightens at 3.0.
 
-/// L3: the verbs that write today, by design, and where each goes at 3.0. Every other verb reads.
-const WRITERS: &[(&str, &str)] = &[
-    ("new", "stays: named writer, the folder it creates"),
-    ("hook gate", "stays: named writer, its one ask line"),
-    ("hook start", "leaves core at 3.0"),
-    ("hook compact", "leaves core at 3.0"),
-    ("hook end", "leaves core at 3.0"),
-    ("hook read", "leaves core at 3.0"),
-    ("wal record", "leaves core at 3.0"),
-    ("init", "leaves core at 3.0"),
-];
+/// L3: the verbs that write today, by design. Every other verb reads. The first two stay at 3.0.
+const STAYS: &[&str] = &["new", "hook gate"];
+const LEAVES: &[&str] = &["hook start", "hook compact", "hook end", "hook read", "wal record", "init"];
 
 /// L3: every read verb, run against a workfolder and a home that both hold files.
+#[rustfmt::skip]
 const READERS: &[&[&str]] = &[
-    &["status"],
-    &["crystals"],
-    &["read", "decision"],
-    &["handover"],
-    &["check"],
-    &["check", "--scope", "workfolder", "--injection"],
-    &["recall", "plain labels"],
-    &["verify-cite", ANSWER],
-    &["tokens"],
-    &["reads"],
-    &["rain"],
-    &["audit"],
-    &["wal", "verify", "bundle.json"],
-    &["overview"],
+    &["status"], &["crystals"], &["read", "decision"], &["handover"], &["check"],
+    &["check", "--scope", "workfolder", "--injection"], &["recall", "plain labels"],
+    &["verify-cite", ANSWER], &["tokens"], &["reads"], &["rain"], &["audit"],
+    &["wal", "verify", "bundle.json"], &["overview"],
 ];
 
 /// Every file and folder under `dir`, with each file's bytes.
@@ -687,11 +673,8 @@ fn l3_read_verbs_leave_every_file_as_it_was() {
             let mut full: Vec<&str> = if json { vec!["--json"] } else { vec![] };
             full.extend_from_slice(args);
             let o = w.with_palace(&full);
-            assert!(
-                code(&o) == 0 || args[0] == "wal",
-                "{full:?}: exit {}",
-                code(&o)
-            );
+            let want = if args[0] == "wal" { 1 } else { 0 };
+            assert_eq!(code(&o), want, "{full:?}: exit");
             let mut after = Default::default();
             snapshot(base, &mut after);
             assert!(before == after, "{full:?} wrote a file (L3)");
@@ -710,7 +693,7 @@ fn l3_read_verbs_leave_every_file_as_it_was() {
     let named: BTreeSet<String> = READERS
         .iter()
         .map(|a| a[0])
-        .chain(WRITERS.iter().map(|(v, _)| v.split(' ').next().unwrap()))
+        .chain(STAYS.iter().chain(LEAVES).map(|v| v.split(' ').next().unwrap()))
         .map(String::from)
         .collect();
     assert_eq!(
@@ -736,14 +719,15 @@ fn tracked(dirs: &[&str]) -> Vec<String> {
         .collect()
 }
 
-/// How many lines of each file contain any of `pats`, for files with at least one.
-fn grep(files: &[String], pats: &[&str]) -> BTreeMap<String, usize> {
+/// How many lines of each file contain any of `pats` (space-separated), for files with at least one.
+fn grep(files: &[String], pats: &str) -> BTreeMap<String, usize> {
+    assert!(!files.is_empty(), "no files to search");
     let mut hits = BTreeMap::new();
     for f in files {
         let text = String::from_utf8_lossy(&fs::read(f).unwrap_or_default()).into_owned();
         let n = text
             .lines()
-            .filter(|l| pats.iter().any(|p| l.contains(p)))
+            .filter(|l| pats.split(' ').any(|p| l.contains(p)))
             .count();
         if n > 0 {
             hits.insert(f.rsplit("/../").next().unwrap().to_string(), n);
@@ -756,16 +740,12 @@ const CORE_SRC: &[&str] = &["loci-cli/src", "loci-wal/src"];
 
 #[test]
 fn l4_core_source_opens_no_socket_and_links_no_http_client() {
-    let pats = [
-        "TcpListener",
-        "TcpStream",
-        "UdpSocket",
-        "reqwest",
-        "hyper",
-        "ureq",
-    ];
-    let hits = grep(&tracked(CORE_SRC), &pats);
+    let pats = "TcpListener TcpStream UdpSocket reqwest hyper ureq libc::socket Command::new(\"curl";
+    let hits = grep(&tracked(CORE_SRC), pats);
     assert!(hits.is_empty(), "network in core (L4): {hits:?}");
+    // The lockfile too: a dependency that does the networking names none of the above in src.
+    let lock = grep(&tracked(&["loci-cli/Cargo.lock"]), "\"h2\" \"openssl\" \"rustls\" \"socket2\" \"curl\" \"isahc\" \"minreq\" \"attohttpc\" \"native-tls\"");
+    assert!(lock.is_empty(), "network crate locked (L4): {lock:?}");
 }
 
 /// L5: core files that read one vendor's private files today, by design, with their line counts.
@@ -776,15 +756,7 @@ const VENDOR_READERS: &[(&str, usize, &str)] = &[
 
 #[test]
 fn l5_core_reads_no_vendor_private_path_beyond_the_named_files() {
-    let pats = [
-        ".claude/",
-        "claude/projects",
-        "CLAUDE_CONFIG_DIR",
-        ".codex/",
-        ".gemini/",
-        ".cursor/",
-    ];
-    let hits = grep(&tracked(CORE_SRC), &pats);
+    let hits = grep(&tracked(CORE_SRC), ".claude/ \".claude claude/projects CLAUDE_CONFIG_DIR .codex/ \".codex .gemini/ \".gemini .cursor/ \".cursor \".aider");
     let allowed = VENDOR_READERS
         .iter()
         .map(|(f, n, _)| (f.to_string(), *n))
@@ -794,12 +766,8 @@ fn l5_core_reads_no_vendor_private_path_beyond_the_named_files() {
 
 #[test]
 fn l9_core_names_the_suite_on_one_readme_line_at_most() {
-    let files: Vec<String> = tracked(&[])
-        .into_iter()
-        .filter(|f| !f.ends_with("/CHANGELOG.md") && !f.ends_with("Cargo.lock"))
-        .filter(|f| !f.contains("/tests/fixtures/"))
-        .collect();
-    let hits = grep(&files, &[concat!("loci", "-suite"), concat!("suite", "/")]);
+    let files = tracked(&[".", ":!**/CHANGELOG.md", ":!**/Cargo.lock", ":!**/tests/fixtures/**"]);
+    let hits = grep(&files, concat!("loci", "-suite suite", "/"));
     let lines: usize = hits.values().sum();
     assert!(lines <= 1, "core names the suite (L9): {hits:?}");
     assert!(
