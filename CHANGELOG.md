@@ -34,6 +34,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `parse_rfc3339`, `days_from_civil`, `epoch_to_iso`) moved from `tokens.rs` to a private
   `clock.rs`, so the commands that tell time no longer depend on the transcript scanner that leaves
   core at 3.0.
+- Internal, no change to commands or the library API: `loci-cli/src/hook.rs` keeps the event and
+  host names, the arguments, the lifecycle log line and its append, which `hook gate` uses. The
+  `start`, `compact` and `end` runner and its nudges moved, unchanged, to a private child module
+  `src/hook/lifecycle.rs`. `hook::run` sends those three events there.
 
 ## [v2.6.0] - 2026-12-19
 
