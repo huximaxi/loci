@@ -6,6 +6,8 @@ description = "Read your local workfolder from the terminal."
 license = "MIT"
 repository = "https://github.com/huximaxi/loci"
 
+# The library keeps the bare name on purpose, so another binary writes `use loci::gate`.
+# Its API is unstable and outside CONTRACT.md (src/lib.rs).
 [lib]
 name = "loci"
 path = "src/lib.rs"
