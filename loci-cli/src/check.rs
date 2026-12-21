@@ -2970,6 +2970,62 @@ mod tests {
             .collect()
     }
 
+    /// Crystals from several files, each file in the room given beside it.
+    fn rooms(files: &[(&str, &str, &str)]) -> Vec<format2::Crystal> {
+        let mut all = Vec::new();
+        for (file, room, text) in files {
+            let (mut c, _) = format2::read_lines(text, file);
+            for x in &mut c {
+                x.room = Some(room.to_string());
+            }
+            all.extend(c);
+        }
+        all
+    }
+
+    /// A name resolves in the same room first, across its files, not in the same file first. A ◇
+    /// beside the pointer and a ◆ in another file of the room are both its successors, so the ◆
+    /// keeps the tier floor. A retired namesake in another file of the room outranks a live one in
+    /// another room, so the line ends retired.
+    #[test]
+    fn a_name_resolves_across_the_files_of_its_room_before_the_workfolder() {
+        let floor = rooms(&[
+            ("rooms/work/CLAUDE.md", "work", "◆ Office: 3F\nsuperseded_by: Office v2\n◇ Office v2: 4F maybe\n"),
+            ("rooms/work/office.md", "work", "◆ Office v2: 4F\n"),
+        ]);
+        assert!(chain(&floor, Step::TierDown).is_empty());
+        let ends = rooms(&[
+            ("rooms/work/CLAUDE.md", "work", "◈ Desk: 4F\nsuperseded_by: Desk v2\n"),
+            ("rooms/work/desk.md", "work", "~~◈ Desk v2: 5F~~\nretired: 2026-12-01\n"),
+            ("rooms/other/CLAUDE.md", "other", "◈ Desk v2: 6F\n"),
+        ]);
+        assert_eq!(chain(&ends, Step::EndsRetired).len(), 1);
+    }
+
+    /// Every supersession message and `view.supersedes` quote the pointer through `brief`: a
+    /// crystal file can carry a name of any length, and none reaches the output whole.
+    #[test]
+    fn supersession_messages_quote_a_long_name_briefly() {
+        let long = "N".repeat(300);
+        let cases = [
+            (format!("◈ A: x\nsuperseded_by: {long}\n"), Some(Step::Dangling)),
+            (format!("◈ A: x\nsuperseded_by: {long}\n~~◈ {long}: y~~\nretired: 2026-12-01\n"), Some(Step::EndsRetired)),
+            (format!("◆ A: x\nsuperseded_by: {long}\n◇ {long}: y\n"), Some(Step::TierDown)),
+            (format!("◈ A: x\noccurred: 2026-12-10\nsuperseded_by: {long}\n◈ {long}: y\noccurred: 2026-12-01\n"), Some(Step::Backwards)),
+            (format!("◈ A: x\nsuperseded_by: {long}\n◇ {long}: y\nsubtype: view\n"), None),
+        ];
+        for (text, step) in cases {
+            let (c, _) = format2::read_lines(&text, "CLAUDE.md");
+            let hits = match step {
+                Some(s) => chain(&c, s),
+                None => views_superseding(&c),
+            };
+            assert_eq!(hits.len(), 1, "{step:?}");
+            let m = &hits[0].message;
+            assert!(!m.contains(&long) && m.contains(&format!("{}…", "N".repeat(QUOTE_CHARS))), "{step:?}: {m}");
+        }
+    }
+
     /// One pointer, one resolution: `view.supersedes` resolves over every crystal, as the
     /// `supersession.*` rules and `recall` do, and only then sets the retired aside. A retired
     /// namesake in the room wins over a view elsewhere, so the pointer ends retired and is no view's.
