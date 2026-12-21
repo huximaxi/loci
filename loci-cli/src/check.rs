@@ -805,35 +805,42 @@ fn same_name(ctx: &Ctx) -> Vec<Hit> {
     hits
 }
 
-/// Who settles a same-name group, and what kind of disagreement it looks like (rulings 8 and 9,
-/// and C1 of the supersession design). Never a winner by date: when tiers differ the highest
-/// stands, since a lower tier never replaces it; at one tier the room owner decides. Every member
-/// carrying `occurred` suggests a change over time; otherwise, two claims about one thing.
+/// Who settles a same-name group. Never a winner by date. When tiers differ the highest stands (a
+/// lower tier never replaces it; a wrong one is retired with a reason) and nothing reads as a change
+/// over time. At one tier the owner decides, and all `occurred` suggests a change over time.
 fn owner_hint(members: &[&format2::Crystal]) -> String {
     let top = members.iter().map(|c| tier_rank(c.tier)).max().unwrap_or(0);
     let high: Vec<&&format2::Crystal> = members.iter().filter(|c| tier_rank(c.tier) == top).collect();
-    let who = match high.as_slice() {
+    let owner = if members.iter().any(|c| c.room != members[0].room) {
+        "The owners of the rooms involved decide together."
+    } else {
+        "The room owner decides."
+    };
+    let floor = "If a higher one is wrong, retire it with a reason, or give them distinct names.";
+    match high.as_slice() {
         [one] if high.len() < members.len() => format!(
-            "Tiers differ: the {} at {}:{} ranks highest, and a lower tier never replaces it; the \
-             room owner settles the rest.",
+            "Tiers differ: the {} at {}:{} ranks highest, and a lower tier never replaces it. {owner} {floor}",
             one.tier.glyph(),
             one.file,
             one.line
         ),
         [one, ..] if high.len() < members.len() => format!(
-            "Tiers differ: the room owner decides between the {} ones, and a lower tier never \
-             replaces them.",
+            "Tiers differ: a lower tier never replaces the {} ones. {owner} {floor}",
             one.tier.glyph()
         ),
-        _ => "The room owner decides; no date picks the winner.".to_string(),
-    };
-    let kind = if members.iter().all(|c| c.occurred.is_some()) {
-        "All carry occurred, so it may be a change over time (a new host, a new owner) rather than \
-         a conflict."
-    } else {
-        "It may be a conflict, two claims about one thing."
-    };
-    format!("{who} {kind} Settle it with superseded_by on one, distinct names, or retired on one.")
+        _ => {
+            let kind = if members.iter().all(|c| c.occurred.is_some()) {
+                "All carry occurred, so it may be a change over time (a new host, a new owner) \
+                 rather than a conflict."
+            } else {
+                "It may be a conflict, two claims about one thing."
+            };
+            format!(
+                "{owner} No date picks the winner. {kind} Settle it with superseded_by on one, \
+                 distinct names, or retired on one."
+            )
+        }
+    }
 }
 
 /// How many days an anchor's newest dated line may be older than the latest handover before
@@ -2997,8 +3004,9 @@ mod tests {
         assert!(back("◈ A: x\noccurred: 2026-12-01\nsuperseded_by: B\n◈ B: y\noccurred: 2026-11-01\n◈ B: z\noccurred: 2026-12-10\n").is_empty());
     }
 
-    /// The tier floor (ruling 8): ◆ only by ◆, ◈ by ◈ or ◆, ◇ by anything. A wrong ◆ retired with
-    /// a reason, its ◇ standing alone, is clean: a retired crystal's pointer is history.
+    /// The tier floor (a lower tier never replaces a higher): ◆ only by ◆, ◈ by ◈ or ◆, ◇ by
+    /// anything. A wrong ◆ retired with a reason, its ◇ standing alone, is clean: a retired
+    /// crystal's pointer is history.
     #[test]
     fn the_tier_floor_is_same_tier_or_higher_and_skips_a_retired_crystal() {
         let down = |t| chain_lines(t, Step::TierDown);
@@ -3014,8 +3022,9 @@ mod tests {
         assert!(chain_lines("◈ A: x\nsuperseded_by: B\n~~◈ B: y~~\nretired: 2026-12-01\n◈ B: z\n", Step::EndsRetired).is_empty());
     }
 
-    /// The same-name hint (rulings 8 and 9, C1): a lone highest tier stands; otherwise the room
-    /// owner decides; never "newest". All dated by `occurred` reads as a change over time.
+    /// The same-name hint: a lone highest tier stands and a wrong one is retired, never pointed
+    /// down; otherwise the owner decides; never "newest". All dated by `occurred` at one tier
+    /// reads as a change over time; across tiers it never does.
     #[test]
     fn the_same_name_hint_names_the_owner_or_the_higher_tier_never_the_newest() {
         let hint = |t: &str| {
@@ -3023,18 +3032,23 @@ mod tests {
             owner_hint(&c.iter().collect::<Vec<_>>())
         };
         let same = hint("◈ V: a\noccurred: 2026-11-01\n◈ V: b\noccurred: 2026-12-01\n");
-        assert!(same.starts_with("The room owner decides") && same.contains("change over time"), "{same}");
+        assert!(same.starts_with("The room owner decides") && same.contains("change over time") && same.ends_with("distinct names, or retired on one."), "{same}");
         let mixed = hint("◆ V: a\n◈ V: b\noccurred: 2026-12-01\n");
-        assert!(mixed.starts_with("Tiers differ: the ◆ at CLAUDE.md:1") && mixed.contains("It may be a conflict"), "{mixed}");
+        assert!(mixed.starts_with("Tiers differ: the ◆ at CLAUDE.md:1") && mixed.contains("a lower tier never replaces it."), "{mixed}");
         let two_top = hint("◆ V: a\n◆ V: b\n◈ V: c\n");
-        assert!(two_top.contains("decides between the ◆ ones"), "{two_top}");
-        // A dated ◇ never reads as replacing a dated ◆: no direction, no date order.
+        assert!(two_top.contains("a lower tier never replaces the ◆ ones."), "{two_top}");
+        // A dated ◇ never reads as replacing a dated ◆: no change over time, no pointer down.
         let floor = hint("◆ V: a\noccurred: 2026-10-01\n◇ V: b\noccurred: 2026-12-01\n");
-        assert!(floor.contains("ranks highest") && floor.contains("change over time"), "{floor}");
+        assert!(floor.contains("retire it with a reason") && !floor.contains("change over time") && !floor.contains("superseded_by"), "{floor}");
         // `mentioned` re-confirms; only `occurred` dates the thing itself.
         let seen = hint("◈ V: a\nmentioned: 2026-11-01\n◈ V: b\nmentioned: 2026-12-01\n");
         assert!(seen.contains("It may be a conflict"), "{seen}");
-        for h in [same, mixed, two_top, floor, seen] {
+        // Two rooms have two owners.
+        let (mut rooms, _) = format2::read_lines("◈ V: a\n◈ V: b\n", "CLAUDE.md");
+        rooms[1].room = Some("other".into());
+        let across = owner_hint(&rooms.iter().collect::<Vec<_>>());
+        assert!(across.starts_with("The owners of the rooms involved decide together."), "{across}");
+        for h in [same, mixed, two_top, floor, seen, across] {
             assert!(!h.contains("earlier") && !h.contains("later"), "{h}");
             assert!(!h.to_lowercase().contains("newest"), "{h}");
         }

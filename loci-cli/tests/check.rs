@@ -462,7 +462,7 @@ fn two_unresolved_crystals_with_one_name_and_two_facts_are_one_warn() {
     let m = f["message"].as_str().unwrap();
     assert!(
         m.starts_with("2 unresolved crystals named \"Vendor\" have different facts.")
-            && m.contains("The room owner decides; no date picks the winner.")
+            && m.contains("The room owner decides. No date picks the winner.")
             && m.contains("may be a conflict")
             && !m.contains("newest"),
         "{m}"
