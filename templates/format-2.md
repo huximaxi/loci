@@ -50,6 +50,10 @@ On a crystal line the glyph carries the tier. In frontmatter, `tier` is the glyp
 | `pinned` | `true` | Protects the crystal from agent-initiated cleanup. |
 | `pinned_until` | a date | Protects it up to and including that day. Enough on its own, with no `pinned: true`. Normal review resumes the next day. |
 | `retired` | a date, then optionally a space and a reason | Marks a composted crystal. The date is the first word. |
+| `source` | a path or a URL | Where outside content came from. Add it when you accept a foreign item. Added in 2.7, optional. |
+| `sensitivity` | a short label such as `public`, `personal` or `sensitive` | How much sharing the crystal can bear. Free text: no tool reads it, a person or an export step may. Added in 2.7, optional. |
+
+`source` and `sensitivity` are additive: a reader that does not know them ignores them, and `loci check` does not read them.
 
 A date is a real calendar day written `YYYY-MM-DD`. A value that is not a date (`2026-02-30` included) is not a date: for `valid_until` it reads as a label, for every other date key it is ignored. Never an error. `retired` is the exception: its date is the first word and the rest is a reason.
 
