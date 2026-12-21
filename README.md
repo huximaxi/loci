@@ -34,7 +34,8 @@ agent set you up: [AGENT-SETUP.md](AGENT-SETUP.md).
 - **Rooms:** one area of work each, loaded when you enter it.
 - **Soul and handovers:** who your companion is, and where the last session left off.
 - **Garden:** ideas worth growing, one per file.
-- **A gate:** nothing ships, sends or deletes outside the folder without your yes.
+- **A gate:** a rule in `PALACE.md`: your agent asks before anything ships, sends or deletes
+  outside the folder. The optional `loci hook gate` adds a check for some file writes.
 
 loci itself sends nothing anywhere. Your AI sees what it reads, so pick a local model when
 nothing may leave.
