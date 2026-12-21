@@ -406,13 +406,14 @@ fn chain(crystals: &[format2::Crystal], want: Step) -> Vec<Hit> {
                 )
             }
             Step::Backwards => {
-                let Some(mine) = c.occurred.as_deref().filter(|d| format2::real_date(d)) else {
+                let Some(mine) = c.occurred.as_deref() else {
                     continue;
                 };
-                // Every live successor must carry a real date: a missing date never flags.
+                // Every live successor must carry a date (the reader keeps only real ones): a
+                // missing date never flags.
                 let dates: Option<Vec<&str>> = live
                     .iter()
-                    .map(|n| n.occurred.as_deref().filter(|d| format2::real_date(d)))
+                    .map(|n| n.occurred.as_deref())
                     .collect();
                 let Some(latest) = dates.and_then(|d| d.into_iter().max()) else {
                     continue;
@@ -2976,7 +2977,7 @@ mod tests {
         assert!(back("◈ A: x\nsuperseded_by: B\n◈ B: y\noccurred: 2026-11-01\n").is_empty());
         assert!(back("◈ A: x\noccurred: 2026-12-01\nsuperseded_by: B\n◈ B: y\n").is_empty());
         assert!(back(
-            "◈ A: x\noccurred: 2026-12-01\nsuperseded_by: B\n◈ B: y\noccurred: 2026-13-40\n"
+            "◈ A: x\noccurred: 2026-12-01\nsuperseded_by: B\n◈ B: y\noccurred: 2026-02-30\n"
         )
         .is_empty());
         assert!(back(
@@ -2984,6 +2985,8 @@ mod tests {
         )
         .is_empty());
         assert!(back("◈ A: x\noccurred: 2026-12-01\nsuperseded_by: B\n◈ B: y\noccurred: 2026-11-01\n◈ B: z\n").is_empty());
+        assert!(back("◈ A: x\noccurred: 2026-13-40\nsuperseded_by: B\n◈ B: y\noccurred: 2026-11-01\n").is_empty());
+        assert!(back("◈ A: x\noccurred: 2026-12-01\nsuperseded_by: B\n◈ B: y\noccurred: 2026-11-01\n◈ B: z\noccurred: 2026-12-10\n").is_empty());
     }
 
     /// The tier floor (ruling 8): ◆ only by ◆, ◈ by ◈ or ◆, ◇ by anything. A wrong ◆ retired with
@@ -2999,6 +3002,8 @@ mod tests {
         assert!(down("~~◆ A: x~~\nretired: 2026-12-01\nsuperseded_by: B\n◇ B: y\n").is_empty());
         // One successor at the floor is enough when the name resolves to several.
         assert!(down("◆ A: x\nsuperseded_by: B\n◇ B: y\n◆ B: z\n").is_empty());
+        // One live successor is enough: a retired twin never ends the line.
+        assert!(chain_lines("◈ A: x\nsuperseded_by: B\n~~◈ B: y~~\nretired: 2026-12-01\n◈ B: z\n", Step::EndsRetired).is_empty());
     }
 
     /// The hint in a same-name finding: `occurred` before `mentioned`, a real date only, the later
