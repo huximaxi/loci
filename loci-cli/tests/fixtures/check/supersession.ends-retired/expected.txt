@@ -1,0 +1,2 @@
+# The line of replacements ends in a retired crystal: the finding points at the last live one.
+rooms/work/CLAUDE.md:3

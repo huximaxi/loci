@@ -1,0 +1,2 @@
+# Replaced by a crystal that happened earlier: a flag, maybe a correction. The finding points at the replaced crystal.
+rooms/work/CLAUDE.md:3

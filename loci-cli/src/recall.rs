@@ -874,6 +874,33 @@ pub(crate) fn is_due(c: &Crystal, as_of: &str) -> bool {
     state_of(c, as_of) == State::Due
 }
 
+/// The crystals a `superseded_by` on `me` names, taken from `pool`: those in the same room (or, for
+/// a crystal in no room, the root group) when there are any, else every match in the workfolder.
+/// Names compare as [`norm_name`] does; `me` is never its own successor. Empty when no other
+/// crystal in `pool` has the name. The one resolver behind `recall`'s `superseded_by_found` and
+/// every `supersession.*` and `view.supersedes` rule in `loci check`, so they cannot disagree on
+/// whether a name resolves.
+pub(crate) fn supersessors<'a>(pool: &[&'a Crystal], me: &Crystal) -> Vec<&'a Crystal> {
+    let Some(target) = me.superseded_by.as_deref() else {
+        return Vec::new();
+    };
+    let want = norm_name(target);
+    let all: Vec<&Crystal> = pool
+        .iter()
+        .copied()
+        .filter(|c| {
+            !std::ptr::eq(*c, me)
+                && c.name.as_deref().map(norm_name).as_deref() == Some(want.as_str())
+        })
+        .collect();
+    let near: Vec<&Crystal> = all.iter().copied().filter(|c| c.room == me.room).collect();
+    if near.is_empty() {
+        all
+    } else {
+        near
+    }
+}
+
 /// A name as two crystals are compared by it: lower case, whitespace runs folded to one space,
 /// trimmed, in Unicode NFC. `loci check`'s same-name rule groups by it too.
 ///
@@ -1039,25 +1066,10 @@ fn search(corpus: &Corpus, qtokens: &[String], args: &Args, as_of: &str, tag: &s
             let file = &corpus.files[s.chunk.file];
             let crystal = s.chunk.crystal.map(|ix| &corpus.crystals[ix]);
             let superseded_by = crystal.and_then(|c| c.superseded_by.clone());
-            let found = crystal.zip(superseded_by.as_deref()).map(|(me, target)| {
-                let want = norm_name(target);
-                let hit = |other: &&Crystal| {
-                    !std::ptr::eq(*other, me)
-                        && other.name.as_deref().map(norm_name).as_deref() == Some(want.as_str())
-                };
-                // The same file, then the same room, then the workfolder.
-                corpus
-                    .crystals
-                    .iter()
-                    .filter(hit)
-                    .any(|o| o.file == me.file)
-                    || (me.room.is_some()
-                        && corpus
-                            .crystals
-                            .iter()
-                            .filter(hit)
-                            .any(|o| o.room == me.room))
-                    || corpus.crystals.iter().any(|o| hit(&o))
+            // Found when any other crystal has the name, wherever it is: the resolver's nearest
+            // group is never empty while the workfolder holds one.
+            let found = crystal.filter(|c| c.superseded_by.is_some()).map(|me| {
+                !supersessors(&corpus.crystals.iter().collect::<Vec<_>>(), me).is_empty()
             });
             let (name, text) = match crystal {
                 Some(c) if s.chunk.kind == Kind::Crystal && s.chunk.line == c.line => (

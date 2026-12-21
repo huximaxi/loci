@@ -1,0 +1,2 @@
+# A confirmed crystal replaced by an exploratory one: the finding points at the replaced crystal.
+rooms/work/CLAUDE.md:3

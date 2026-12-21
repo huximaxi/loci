@@ -24,7 +24,7 @@
 use crate::clock;
 use crate::format2::{self, Reading};
 use crate::palace::Palace;
-use crate::recall::{is_due, norm_name, plain};
+use crate::recall::{is_due, norm_name, plain, supersessors};
 use crate::{Error, Outcome};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -170,6 +170,30 @@ pub const RULES: &[Rule] = &[
         check: view_supersedes,
     },
     Rule {
+        id: "supersession.dangling",
+        severity: Severity::Warn,
+        summary: "a live crystal marked superseded_by a name no other crystal has: it leaves the current set with nothing in its place",
+        check: |ctx| chain(&ctx.reading.crystals, Step::Dangling),
+    },
+    Rule {
+        id: "supersession.tier-down",
+        severity: Severity::Warn,
+        summary: "a live crystal marked superseded_by live crystals all of a lower tier (◆ above ◈ above ◇): the tier floor",
+        check: |ctx| chain(&ctx.reading.crystals, Step::TierDown),
+    },
+    Rule {
+        id: "supersession.ends-retired",
+        severity: Severity::Warn,
+        summary: "a live crystal marked superseded_by a name whose every crystal is retired: the line of replacements ends in nothing",
+        check: |ctx| chain(&ctx.reading.crystals, Step::EndsRetired),
+    },
+    Rule {
+        id: "supersession.backwards",
+        severity: Severity::Warn,
+        summary: "a live crystal marked superseded_by live crystals that all occurred earlier, by real dates: a flag, maybe a correction; dates never decide",
+        check: |ctx| chain(&ctx.reading.crystals, Step::Backwards),
+    },
+    Rule {
         id: "staged.waiting",
         severity: Severity::Warn,
         summary: "a staged proposal in `.staged/` (a format-2 line a compaction summary proposed), waiting for a person to accept it into a room file or delete it",
@@ -284,8 +308,8 @@ fn gated_pattern(ctx: &Ctx) -> Vec<Hit> {
 }
 
 /// A crystal that is not a view, marked `superseded_by` a name whose every unretired crystal is a
-/// view. Names resolve as `superseded_by` does: the same room first (or the root group), then the
-/// whole workfolder. A name nothing matches is left alone: that is not this rule's question.
+/// view. Names resolve as `superseded_by` does ([`supersessors`]): the same room first (or the root
+/// group), then the whole workfolder. A name nothing matches is `supersession.dangling`'s question.
 fn view_supersedes(ctx: &Ctx) -> Vec<Hit> {
     let live: Vec<&format2::Crystal> = ctx
         .reading
@@ -293,20 +317,6 @@ fn view_supersedes(ctx: &Ctx) -> Vec<Hit> {
         .iter()
         .filter(|c| c.retired.is_none())
         .collect();
-    let named = |target: &str, room: Option<&str>| -> Vec<&format2::Crystal> {
-        let t = norm_name(target);
-        let all: Vec<&format2::Crystal> = live
-            .iter()
-            .copied()
-            .filter(|c| c.name.as_deref().map(norm_name).as_deref() == Some(t.as_str()))
-            .collect();
-        let near: Vec<&format2::Crystal> = all.iter().copied().filter(|c| c.room.as_deref() == room).collect();
-        if near.is_empty() {
-            all
-        } else {
-            near
-        }
-    };
     let mut hits = Vec::new();
     for c in &live {
         let Some(target) = c.superseded_by.as_deref() else {
@@ -315,7 +325,7 @@ fn view_supersedes(ctx: &Ctx) -> Vec<Hit> {
         if c.is_view() {
             continue;
         }
-        let by = named(target, c.room.as_deref());
+        let by = supersessors(&live, c);
         if by.is_empty() || !by.iter().all(|v| v.is_view()) {
             continue;
         }
@@ -326,6 +336,101 @@ fn view_supersedes(ctx: &Ctx) -> Vec<Hit> {
                  fact, or drop superseded_by.",
                 brief(target)
             ),
+            locations: vec![Location {
+                path: c.file.clone(),
+                line: c.line,
+            }],
+        });
+    }
+    hits
+}
+
+/// What one `superseded_by` step can get wrong. Each is its own rule id; one walker reads them all.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Step {
+    Dangling,
+    TierDown,
+    EndsRetired,
+    Backwards,
+}
+
+
+/// ◆ above ◈ above ◇.
+fn tier_rank(t: format2::Tier) -> u8 {
+    match t {
+        format2::Tier::Confirmed => 3,
+        format2::Tier::Contextual => 2,
+        format2::Tier::Exploratory => 1,
+    }
+}
+
+/// The supersession walker: one step along each live crystal's `superseded_by`, resolved by
+/// [`supersessors`], checked for the one problem `want` names. One step, never a walk, so a loop
+/// of pointers cannot hang it; a loop is not reported here (it becomes `supersession.cycle`, a
+/// fail, at 3.0). A retired crystal's pointer is history and is skipped. Every finding is located
+/// at the superseded crystal's line. All four are warns: they say what to look at, and a person
+/// decides.
+fn chain(crystals: &[format2::Crystal], want: Step) -> Vec<Hit> {
+    let pool: Vec<&format2::Crystal> = crystals.iter().collect();
+    let mut hits = Vec::new();
+    for c in crystals.iter().filter(|c| c.retired.is_none()) {
+        let Some(target) = c.superseded_by.as_deref() else {
+            continue;
+        };
+        let next = supersessors(&pool, c);
+        let live: Vec<&format2::Crystal> = next
+            .iter()
+            .copied()
+            .filter(|n| n.retired.is_none())
+            .collect();
+        let to = brief(target);
+        let message = match want {
+            Step::Dangling if next.is_empty() => format!(
+                "This crystal is marked superseded by \"{to}\", and no other crystal has that name. \
+                 Readers treat it as replaced by nothing: name the crystal that replaces it, or drop \
+                 superseded_by."
+            ),
+            Step::EndsRetired if !next.is_empty() && live.is_empty() => format!(
+                "This crystal is marked superseded by \"{to}\", which is retired. The line of \
+                 replacements ends in nothing: point at the crystal that stands now, or retire this \
+                 one too."
+            ),
+            Step::TierDown
+                if !live.is_empty() && live.iter().all(|n| tier_rank(n.tier) < tier_rank(c.tier)) =>
+            {
+                format!(
+                    "This {} crystal is marked superseded by \"{to}\", which is of a lower tier. A \
+                     crystal is replaced by one of its tier or higher: raise the new one, or retire \
+                     this one with a reason.",
+                    c.tier.glyph()
+                )
+            }
+            Step::Backwards => {
+                let Some(mine) = c.occurred.as_deref() else {
+                    continue;
+                };
+                // Every live successor must carry a date (the reader keeps only real ones): a
+                // missing date never flags.
+                let dates: Option<Vec<&str>> = live
+                    .iter()
+                    .map(|n| n.occurred.as_deref())
+                    .collect();
+                let Some(latest) = dates.and_then(|d| d.into_iter().max()) else {
+                    continue;
+                };
+                if latest >= mine {
+                    continue;
+                }
+                format!(
+                    "This crystal (occurred {mine}) is marked superseded by \"{to}\", which occurred \
+                     earlier ({latest}). It may be a correction, and then nothing is wrong; if not, \
+                     check which one stands. Dates flag here, they never decide."
+                )
+            }
+            _ => continue,
+        };
+        hits.push(Hit {
+            message,
             locations: vec![Location {
                 path: c.file.clone(),
                 line: c.line,
@@ -2834,6 +2939,71 @@ mod tests {
         assert!(format2::real_date(&g.as_of), "{}", g.as_of);
         assert!(g.as_of.as_str() >= "2026-11-26", "{}", g.as_of);
         let _ = fs::remove_dir_all(&base);
+    }
+
+    /// Read `text` as one container file and run the supersession walker for `want`: the lines it
+    /// points at.
+    fn chain_lines(text: &str, want: Step) -> Vec<usize> {
+        let (c, _) = format2::read_lines(text, "CLAUDE.md");
+        chain(&c, want)
+            .iter()
+            .map(|h| h.locations[0].line)
+            .collect()
+    }
+
+    /// Loops of two and three pointers end (one step per crystal, never a walk) and none of the
+    /// four rules reports them: a loop is `supersession.cycle`'s, at 3.0.
+    #[test]
+    fn a_loop_of_pointers_ends_and_is_not_reported_before_3_0() {
+        for text in [
+            "◈ A: one\nsuperseded_by: B\n◈ B: two\nsuperseded_by: A\n",
+            "◈ A: one\nsuperseded_by: B\n◈ B: two\nsuperseded_by: C\n◈ C: three\nsuperseded_by: A\n",
+        ] {
+            for want in [Step::Dangling, Step::TierDown, Step::EndsRetired, Step::Backwards] {
+                assert!(chain_lines(text, want).is_empty(), "{want:?} on {text:?}");
+            }
+        }
+    }
+
+    /// Dates flag, never decide: a missing or unreal date on either side is silent, an equal date
+    /// is silent, and one undated successor keeps the whole step silent.
+    #[test]
+    fn backwards_needs_a_real_date_on_both_sides_and_on_every_successor() {
+        let back = |t| chain_lines(t, Step::Backwards);
+        assert_eq!(
+            back("◈ A: x\noccurred: 2026-12-01\nsuperseded_by: B\n◈ B: y\noccurred: 2026-11-01\n"),
+            vec![1]
+        );
+        assert!(back("◈ A: x\nsuperseded_by: B\n◈ B: y\noccurred: 2026-11-01\n").is_empty());
+        assert!(back("◈ A: x\noccurred: 2026-12-01\nsuperseded_by: B\n◈ B: y\n").is_empty());
+        assert!(back(
+            "◈ A: x\noccurred: 2026-12-01\nsuperseded_by: B\n◈ B: y\noccurred: 2026-02-30\n"
+        )
+        .is_empty());
+        assert!(back(
+            "◈ A: x\noccurred: 2026-12-01\nsuperseded_by: B\n◈ B: y\noccurred: 2026-12-01\n"
+        )
+        .is_empty());
+        assert!(back("◈ A: x\noccurred: 2026-12-01\nsuperseded_by: B\n◈ B: y\noccurred: 2026-11-01\n◈ B: z\n").is_empty());
+        assert!(back("◈ A: x\noccurred: 2026-13-40\nsuperseded_by: B\n◈ B: y\noccurred: 2026-11-01\n").is_empty());
+        assert!(back("◈ A: x\noccurred: 2026-12-01\nsuperseded_by: B\n◈ B: y\noccurred: 2026-11-01\n◈ B: z\noccurred: 2026-12-10\n").is_empty());
+    }
+
+    /// The tier floor (ruling 8): ◆ only by ◆, ◈ by ◈ or ◆, ◇ by anything. A wrong ◆ retired with
+    /// a reason, its ◇ standing alone, is clean: a retired crystal's pointer is history.
+    #[test]
+    fn the_tier_floor_is_same_tier_or_higher_and_skips_a_retired_crystal() {
+        let down = |t| chain_lines(t, Step::TierDown);
+        assert_eq!(down("◆ A: x\nsuperseded_by: B\n◈ B: y\n"), vec![1]);
+        assert_eq!(down("◈ A: x\nsuperseded_by: B\n◇ B: y\n"), vec![1]);
+        assert!(down("◆ A: x\nsuperseded_by: B\n◆ B: y\n").is_empty());
+        assert!(down("◇ A: x\nsuperseded_by: B\n◇ B: y\n").is_empty());
+        assert!(down("◈ A: x\nsuperseded_by: B\n◆ B: y\n").is_empty());
+        assert!(down("~~◆ A: x~~\nretired: 2026-12-01\nsuperseded_by: B\n◇ B: y\n").is_empty());
+        // One successor at the floor is enough when the name resolves to several.
+        assert!(down("◆ A: x\nsuperseded_by: B\n◇ B: y\n◆ B: z\n").is_empty());
+        // One live successor is enough: a retired twin never ends the line.
+        assert!(chain_lines("◈ A: x\nsuperseded_by: B\n~~◈ B: y~~\nretired: 2026-12-01\n◈ B: z\n", Step::EndsRetired).is_empty());
     }
 
     /// The hint in a same-name finding: `occurred` before `mentioned`, a real date only, the later
