@@ -560,7 +560,7 @@ fn user_facing_text_says_workfolder_not_palace() {
 }
 
 /// One version number: `--version`, the Cargo version and the methodology anchor's value are the
-/// same release version, and `loci new` stamps that same number into `.loci/kit.json`.
+/// same release version. The `.loci/kit.json` stamp is that Cargo version too (scaffold's own test).
 #[test]
 fn version_names_the_format_and_matches_the_methodology_anchor() {
     let w = World::new("version");

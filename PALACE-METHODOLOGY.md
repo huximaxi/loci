@@ -14,7 +14,7 @@ Workfolder methodology version tracker. The structural and intellectual core of 
 > loci-core version: 2.6.0
 > stable: 2.0
 > status: candidate
-> updated: 2026-12-12
+> updated: 2026-12-21
 
 ---
 
