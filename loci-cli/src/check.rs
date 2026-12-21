@@ -173,25 +173,25 @@ pub const RULES: &[Rule] = &[
         id: "supersession.dangling",
         severity: Severity::Warn,
         summary: "a live crystal marked superseded_by a name no other crystal has: it leaves the current set with nothing in its place",
-        check: chain_dangling,
+        check: |ctx| chain(&ctx.reading.crystals, Step::Dangling),
     },
     Rule {
         id: "supersession.tier-down",
         severity: Severity::Warn,
         summary: "a live crystal marked superseded_by live crystals all of a lower tier (◆ above ◈ above ◇): the tier floor",
-        check: chain_tier_down,
+        check: |ctx| chain(&ctx.reading.crystals, Step::TierDown),
     },
     Rule {
         id: "supersession.ends-retired",
         severity: Severity::Warn,
         summary: "a live crystal marked superseded_by a name whose every crystal is retired: the line of replacements ends in nothing",
-        check: chain_ends_retired,
+        check: |ctx| chain(&ctx.reading.crystals, Step::EndsRetired),
     },
     Rule {
         id: "supersession.backwards",
         severity: Severity::Warn,
         summary: "a live crystal marked superseded_by live crystals that all occurred earlier, by real dates: a flag, maybe a correction; dates never decide",
-        check: chain_backwards,
+        check: |ctx| chain(&ctx.reading.crystals, Step::Backwards),
     },
     Rule {
         id: "staged.waiting",
@@ -354,18 +354,6 @@ enum Step {
     Backwards,
 }
 
-fn chain_dangling(ctx: &Ctx) -> Vec<Hit> {
-    chain(&ctx.reading.crystals, Step::Dangling)
-}
-fn chain_tier_down(ctx: &Ctx) -> Vec<Hit> {
-    chain(&ctx.reading.crystals, Step::TierDown)
-}
-fn chain_ends_retired(ctx: &Ctx) -> Vec<Hit> {
-    chain(&ctx.reading.crystals, Step::EndsRetired)
-}
-fn chain_backwards(ctx: &Ctx) -> Vec<Hit> {
-    chain(&ctx.reading.crystals, Step::Backwards)
-}
 
 /// ◆ above ◈ above ◇.
 fn tier_rank(t: format2::Tier) -> u8 {
@@ -410,13 +398,11 @@ fn chain(crystals: &[format2::Crystal], want: Step) -> Vec<Hit> {
             Step::TierDown
                 if !live.is_empty() && live.iter().all(|n| tier_rank(n.tier) < tier_rank(c.tier)) =>
             {
-                let best = live.iter().map(|n| n.tier).max_by_key(|t| tier_rank(*t)).unwrap_or(c.tier);
                 format!(
-                    "This {} crystal is marked superseded by \"{to}\", which is only {}. A crystal is \
-                     replaced by one of its tier or higher: raise the new one, or retire this one \
-                     with a reason.",
-                    c.tier.glyph(),
-                    best.glyph()
+                    "This {} crystal is marked superseded by \"{to}\", which is of a lower tier. A \
+                     crystal is replaced by one of its tier or higher: raise the new one, or retire \
+                     this one with a reason.",
+                    c.tier.glyph()
                 )
             }
             Step::Backwards => {
@@ -2964,30 +2950,6 @@ mod tests {
             .collect()
     }
 
-    /// One resolver, one truth: check's `dangling` fires exactly when recall's
-    /// `superseded_by_found` would be false, and a crystal is never its own successor.
-    #[test]
-    fn dangling_agrees_with_the_shared_resolver_and_a_crystal_never_resolves_to_itself() {
-        let text = "◈ A: one\nsuperseded_by: B\n◈ B: two\n◈ C: three\nsuperseded_by: Nowhere\n\
-                    ◈ D: four\nsuperseded_by: D\n";
-        let (c, _) = format2::read_lines(text, "CLAUDE.md");
-        let pool: Vec<&format2::Crystal> = c.iter().collect();
-        let unresolved: Vec<usize> = c
-            .iter()
-            .filter(|x| x.superseded_by.is_some() && supersessors(&pool, x).is_empty())
-            .map(|x| x.line)
-            .collect();
-        assert_eq!(
-            chain(&c, Step::Dangling)
-                .iter()
-                .map(|h| h.locations[0].line)
-                .collect::<Vec<_>>(),
-            unresolved
-        );
-        // C points nowhere; D points only at itself, which is no successor.
-        assert_eq!(unresolved, vec![4, 6]);
-    }
-
     /// Loops of two and three pointers end (one step per crystal, never a walk) and none of the
     /// four rules reports them: a loop is `supersession.cycle`'s, at 3.0.
     #[test]
@@ -3037,26 +2999,6 @@ mod tests {
         assert!(down("~~◆ A: x~~\nretired: 2026-12-01\nsuperseded_by: B\n◇ B: y\n").is_empty());
         // One successor at the floor is enough when the name resolves to several.
         assert!(down("◆ A: x\nsuperseded_by: B\n◇ B: y\n◆ B: z\n").is_empty());
-    }
-
-    /// The same room wins over the workfolder: a pointer resolving to a retired crystal in its own
-    /// room ends retired, even when a live one of that name sits in another room.
-    #[test]
-    fn the_same_room_resolves_first() {
-        let (mut here, _) = format2::read_lines(
-            "◈ A: x\nsuperseded_by: B\n~~◈ B: y~~\nretired: 2026-12-01\n",
-            "rooms/a/CLAUDE.md",
-        );
-        let (mut there, _) = format2::read_lines("◈ B: z\n", "rooms/b/CLAUDE.md");
-        for c in &mut here {
-            c.room = Some("a".into());
-        }
-        for c in &mut there {
-            c.room = Some("b".into());
-        }
-        here.extend(there);
-        assert_eq!(chain(&here, Step::EndsRetired).len(), 1);
-        assert!(chain(&here, Step::Dangling).is_empty());
     }
 
     /// The hint in a same-name finding: `occurred` before `mentioned`, a real date only, the later

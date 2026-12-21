@@ -53,7 +53,7 @@ On a crystal line the glyph carries the tier. In frontmatter, `tier` is the glyp
 
 A date is a real calendar day written `YYYY-MM-DD`. A value that is not a date (`2026-02-30` included) is not a date: for `valid_until` it reads as a label, for every other date key it is ignored. Never an error. `retired` is the exception: its date is the first word and the rest is a reason.
 
-`superseded_by` matches a crystal name without regard to case, within the same file or room first, then the workfolder. A reader that cannot find the name, or finds several, still marks the crystal superseded.
+`superseded_by` matches a crystal name without regard to case, within the same room first, then the workfolder. A reader that cannot find the name, or finds several, still marks the crystal superseded; `loci check` flags a name that matches nothing, a target that is retired or of a lower tier, and one that happened earlier (`supersession.dangling`, `.ends-retired`, `.tier-down`, `.backwards`).
 
 ### `valid_until`
 
