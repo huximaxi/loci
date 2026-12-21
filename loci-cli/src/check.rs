@@ -308,25 +308,29 @@ fn gated_pattern(ctx: &Ctx) -> Vec<Hit> {
 }
 
 /// A crystal that is not a view, marked `superseded_by` a name whose every unretired crystal is a
-/// view. Names resolve as `superseded_by` does ([`supersessors`]): the same room first (or the root
-/// group), then the whole workfolder. A name nothing matches is `supersession.dangling`'s question.
+/// view. Names resolve over every crystal as `superseded_by` does ([`supersessors`]): the same room
+/// first (or the root group), then the whole workfolder; the retired ones are then set aside. This
+/// is the resolution `supersession.*` and `recall` use, so a retired namesake in the room is found
+/// here too and the pointer is `supersession.ends-retired`'s, never this rule's.
 fn view_supersedes(ctx: &Ctx) -> Vec<Hit> {
-    let live: Vec<&format2::Crystal> = ctx
-        .reading
-        .crystals
-        .iter()
-        .filter(|c| c.retired.is_none())
-        .collect();
+    views_superseding(&ctx.reading.crystals)
+}
+
+fn views_superseding(crystals: &[format2::Crystal]) -> Vec<Hit> {
+    let pool: Vec<&format2::Crystal> = crystals.iter().collect();
     let mut hits = Vec::new();
-    for c in &live {
+    for c in crystals.iter().filter(|c| c.retired.is_none()) {
         let Some(target) = c.superseded_by.as_deref() else {
             continue;
         };
         if c.is_view() {
             continue;
         }
-        let by = supersessors(&live, c);
-        if by.is_empty() || !by.iter().all(|v| v.is_view()) {
+        let live: Vec<&format2::Crystal> = supersessors(&pool, c)
+            .into_iter()
+            .filter(|n| n.retired.is_none())
+            .collect();
+        if live.is_empty() || !live.iter().all(|v| v.is_view()) {
             continue;
         }
         hits.push(Hit {
@@ -2964,6 +2968,22 @@ mod tests {
             .iter()
             .map(|h| h.locations[0].line)
             .collect()
+    }
+
+    /// One pointer, one resolution: `view.supersedes` resolves over every crystal, as the
+    /// `supersession.*` rules and `recall` do, and only then sets the retired aside. A retired
+    /// namesake in the room wins over a view elsewhere, so the pointer ends retired and is no view's.
+    #[test]
+    fn view_supersedes_resolves_as_the_supersession_rules_do() {
+        let text = "◈ Launch: Friday\nsuperseded_by: Launch pick\n~~◈ Launch pick: Monday~~\nretired: 2026-12-01\n◇ Launch pick: Monday reads better\nsubtype: view\n";
+        let (mut c, _) = format2::read_lines(text, "CLAUDE.md");
+        c[2].room = Some("other".into());
+        assert!(views_superseding(&c).is_empty());
+        assert_eq!(chain(&c, Step::EndsRetired).len(), 1);
+        // The view in the room itself, beside the retired one: the live view is what replaces it.
+        c[2].room = c[0].room.clone();
+        assert_eq!(views_superseding(&c).len(), 1);
+        assert!(chain(&c, Step::EndsRetired).is_empty());
     }
 
     /// Loops of two and three pointers end (one step per crystal, never a walk) and none of the
