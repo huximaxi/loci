@@ -50,6 +50,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   It no longer says to mark the older. Locations and when it fires are unchanged.
 - `view.supersedes` no longer counts the crystal itself when it resolves a name: a fact marked
   `superseded_by` its own name, with only views of that name elsewhere, is now a finding.
+- `view.supersedes` resolves a name over every crystal, as the `supersession.*` rules and
+  `recall` do, and only then sets the retired aside. A retired namesake in the room no longer
+  hides from it, so one pointer can no longer be both "retired" and "a view".
 - One version number: the `loci-core version` anchor in `PALACE-METHODOLOGY.md` now carries the
   release version (no separate `2.1-candidate`), so `loci --version`, the `.loci/kit.json` stamp and
   the anchor say the same number. The field keeps its name; a contract test fails when the anchor
