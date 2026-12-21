@@ -38,6 +38,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
+use crate::clock;
 use crate::tokens;
 
 pub const DEFAULT_DAYS: u64 = 7;
@@ -265,7 +266,7 @@ impl<'r> Tally<'r> {
         let Some(t) = v
             .get("timestamp")
             .and_then(|x| x.as_str())
-            .and_then(tokens::parse_rfc3339)
+            .and_then(clock::parse_rfc3339)
         else {
             return;
         };
@@ -428,7 +429,7 @@ pub fn tally<'a>(
 /// the workfolder at `root`.
 pub fn read_rate(root: &Path, days: u64) -> ReadRate {
     let days = days.clamp(1, MAX_DAYS);
-    let now = tokens::epoch_now();
+    let now = clock::epoch_now();
     let horizon = now.saturating_sub(days * 86_400);
     let roots = roots_for(root);
 
@@ -829,7 +830,7 @@ mod tests {
     #[test]
     fn entries_before_the_horizon_are_ignored() {
         let lines = [turn("s", "2026-01-01T00:00:00Z")];
-        let horizon = tokens::parse_rfc3339("2026-06-01T00:00:00Z").unwrap();
+        let horizon = clock::parse_rfc3339("2026-06-01T00:00:00Z").unwrap();
         let r = tally(
             lines.iter().map(|l| (0usize, l.as_str())),
             &roots(),

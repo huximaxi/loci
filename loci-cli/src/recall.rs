@@ -16,9 +16,9 @@
 //! Nothing a folder holds may crash the command or vanish quietly: every `.md` file that was not read
 //! is counted in `coverage`, and those counts never change the exit code.
 
+use crate::clock;
 use crate::format2::{self, Crystal};
 use crate::palace::{self, Layout, Palace};
-use crate::tokens;
 use crate::Error;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
@@ -1297,7 +1297,7 @@ pub fn run(args: Args, json: bool) -> Result<(), Error> {
                 "--as-of must be a real date written YYYY-MM-DD, got {d}"
             )))
         }
-        None => tokens::epoch_to_iso(tokens::epoch_now())[..10].to_string(),
+        None => clock::epoch_to_iso(clock::epoch_now())[..10].to_string(),
     };
     let root = resolve_root(
         args.root.clone(),

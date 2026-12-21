@@ -31,7 +31,7 @@
 //! A hook must not get in the host's way, so outside a workfolder it exits 0 silently, and
 //! any failure exits 1 (never 2, which some hosts read as "block").
 
-use crate::{check, palace, tokens, Error, Outcome};
+use crate::{check, clock, palace, Error, Outcome};
 use serde::{Deserialize, Serialize};
 use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
@@ -126,7 +126,7 @@ pub(crate) fn gate_line(
     rel: Option<String>,
 ) -> Line {
     Line {
-        ts: tokens::epoch_to_iso(epoch),
+        ts: clock::epoch_to_iso(epoch),
         epoch,
         event: Event::Gate,
         session,
@@ -179,9 +179,9 @@ pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
         Some(p) => p,
         None => default_log_path()?,
     };
-    let now = tokens::epoch_now();
+    let now = clock::epoch_now();
     let mut line = Line {
-        ts: tokens::epoch_to_iso(now),
+        ts: clock::epoch_to_iso(now),
         epoch: now,
         event: args.event,
         session: input.session_id.filter(|s| valid_session(s)),
@@ -770,7 +770,7 @@ fn synthesis_due(history: &[Line], me: &Line, wf: &palace::Palace) -> Option<(u6
     let last = if since == 0 {
         "no synthesis on file yet".to_string()
     } else {
-        format!("the last one is from {}", &tokens::epoch_to_iso(since)[..10])
+        format!("the last one is from {}", &clock::epoch_to_iso(since)[..10])
     };
     Some((
         since,
@@ -973,12 +973,12 @@ fn read_log(path: &Path) -> Vec<Line> {
     // The log is text anyone with a shell can append to, so nothing printed is taken from it as
     // text: `ts` is rebuilt from `epoch`, and a line dated past now (with an hour of clock skew)
     // is dropped, so it cannot stand as the latest of anything.
-    let horizon = tokens::epoch_now().saturating_add(3600);
+    let horizon = clock::epoch_now().saturating_add(3600);
     text.lines()
         .filter_map(|l| serde_json::from_str::<Line>(l).ok())
         .filter(|l| l.epoch <= horizon)
         .map(|mut l| {
-            l.ts = tokens::epoch_to_iso(l.epoch);
+            l.ts = clock::epoch_to_iso(l.epoch);
             l
         })
         .collect()
@@ -1060,7 +1060,7 @@ mod tests {
 
     fn l(epoch: u64, event: Event, session: &str, bytes: u64) -> Line {
         Line {
-            ts: tokens::epoch_to_iso(epoch),
+            ts: clock::epoch_to_iso(epoch),
             epoch,
             event,
             session: Some(session.to_string()),

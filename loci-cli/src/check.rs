@@ -21,10 +21,10 @@
 //! as health either: the output always says how many rules ran, how many crystals were read, and
 //! which files it could not read in full.
 
+use crate::clock;
 use crate::format2::{self, Reading};
 use crate::palace::Palace;
 use crate::recall::{is_due, norm_name, plain};
-use crate::tokens;
 use crate::{Error, Outcome};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -803,7 +803,7 @@ fn standing_dates(line: &str) -> Vec<&str> {
 /// Days since 1970-01-01 of a real `YYYY-MM-DD`.
 fn day_number(d: &str) -> i64 {
     let n = |r: std::ops::Range<usize>| d[r].parse::<i64>().unwrap_or(0);
-    tokens::days_from_civil(n(0..4), n(5..7), n(8..10))
+    clock::days_from_civil(n(0..4), n(5..7), n(8..10))
 }
 
 /// How many words a line has besides its dates. A word is a run without spaces that holds a
@@ -1594,7 +1594,7 @@ fn gather(rules: &[Rule], args: Args) -> Result<Gathered, Error> {
                 "--as-of must be a real date written YYYY-MM-DD, got {d}"
             )))
         }
-        None => tokens::epoch_to_iso(tokens::epoch_now())[..10].to_string(),
+        None => clock::epoch_to_iso(clock::epoch_now())[..10].to_string(),
     };
     let p = crate::require_palace(args.workfolder)?;
     let reading = format2::read_palace(&p);

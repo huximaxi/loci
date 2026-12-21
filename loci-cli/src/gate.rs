@@ -22,7 +22,7 @@
 //! Each "ask" appends one line to the lifecycle log: the kind and the path inside the
 //! workfolder. Never the content, which is read in memory only.
 
-use crate::{check, format2, gated, hook, palace, tokens, Error, Outcome};
+use crate::{check, clock, format2, gated, hook, palace, Error, Outcome};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::io::{IsTerminal, Read};
@@ -619,7 +619,7 @@ fn record(args: &hook::Args, root: &Path, session: Option<String>, ask: Option<&
             Err(_) => return,
         },
     };
-    let now = tokens::epoch_now();
+    let now = clock::epoch_now();
     let line = hook::gate_line(
         now,
         session,

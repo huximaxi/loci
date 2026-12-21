@@ -13,7 +13,7 @@
 //! Every caller-supplied value that lands in the log is held to a small charset, so text a
 //! model wrote cannot reach the log or `audit`'s terminal output as anything but a name.
 
-use crate::{default_wal_path, tokens, Error, Outcome};
+use crate::{clock, default_wal_path, Error, Outcome};
 use loci_wal::{EgressClass, Frame, Wal};
 use serde::Serialize;
 use std::io::{IsTerminal, Read, Write};
@@ -101,7 +101,7 @@ pub fn run(args: Args, json: bool) -> Result<Outcome, Error> {
         Some(p) => p,
         None => default_wal_path()?,
     };
-    let ts = tokens::epoch_to_iso(tokens::epoch_now());
+    let ts = clock::epoch_to_iso(clock::epoch_now());
     let stdin = std::io::stdin();
     if stdin.is_terminal() {
         return Err(Error::bad_input(
@@ -219,7 +219,7 @@ pub(crate) fn write(
     event: &str,
     payload: impl Read,
 ) -> Result<Written, Error> {
-    let ts = tokens::epoch_to_iso(tokens::epoch_now());
+    let ts = clock::epoch_to_iso(clock::epoch_now());
     if disabled() {
         ensure_dir(path)?;
         write_private(
@@ -247,7 +247,7 @@ pub(crate) fn mark_degraded(path: &Path, reason: &str) -> Result<(), Error> {
     if disabled() {
         return Ok(());
     }
-    degrade(path, &tokens::epoch_to_iso(tokens::epoch_now()), reason)
+    degrade(path, &clock::epoch_to_iso(clock::epoch_now()), reason)
 }
 
 /// One line per lost event: `<ts> <reason>`, the shape `loci audit` reads.
