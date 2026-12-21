@@ -1,6 +1,7 @@
 //! The CLI contract (`CONTRACT.md`), run against the real binary: exit codes, output streams,
 //! and the `--json` key set of every command that takes it, on the format 2 fixture workfolder.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -617,4 +618,192 @@ fn the_contract_names_every_exit_code() {
             assert!(row.contains("found problems"), "row 4 must say what 4 means");
         }
     }
+}
+
+// The longevity contract, L3, L4, L5 and L9: each a fixed list that tightens at 3.0.
+
+/// L3: the verbs that write today, by design, and where each goes at 3.0. Every other verb reads.
+const WRITERS: &[(&str, &str)] = &[
+    ("new", "stays: named writer, the folder it creates"),
+    ("hook gate", "stays: named writer, its one ask line"),
+    ("hook start", "leaves core at 3.0"),
+    ("hook compact", "leaves core at 3.0"),
+    ("hook end", "leaves core at 3.0"),
+    ("hook read", "leaves core at 3.0"),
+    ("wal record", "leaves core at 3.0"),
+    ("init", "leaves core at 3.0"),
+];
+
+/// L3: every read verb, run against a workfolder and a home that both hold files.
+const READERS: &[&[&str]] = &[
+    &["status"],
+    &["crystals"],
+    &["read", "decision"],
+    &["handover"],
+    &["check"],
+    &["check", "--scope", "workfolder", "--injection"],
+    &["recall", "plain labels"],
+    &["verify-cite", ANSWER],
+    &["tokens"],
+    &["reads"],
+    &["rain"],
+    &["audit"],
+    &["wal", "verify", "bundle.json"],
+    &["overview"],
+];
+
+/// Every file and folder under `dir`, with each file's bytes.
+fn snapshot(dir: &Path, out: &mut BTreeMap<PathBuf, Option<Vec<u8>>>) {
+    for e in fs::read_dir(dir).unwrap().flatten() {
+        let p = e.path();
+        if e.file_type().unwrap().is_dir() {
+            out.insert(p.clone(), None);
+            snapshot(&p, out);
+        } else {
+            out.insert(p.clone(), Some(fs::read(&p).unwrap()));
+        }
+    }
+}
+
+#[test]
+fn l3_read_verbs_leave_every_file_as_it_was() {
+    let w = World::new("l3");
+    for (path, text) in [
+        (".loci/wal/egress.jsonl", "{\"seq\":0}\n"),
+        (".loci/sessions/lifecycle.jsonl", "{\"event\":\"start\"}\n"),
+        (".config/loci/config.toml", "palace = \"x\"\n"),
+        (".claude/projects/p/s.jsonl", "{\"type\":\"user\"}\n"),
+    ] {
+        let p = w.home.join(path);
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, text).unwrap();
+    }
+    fs::write(w.cwd.join("bundle.json"), "{}").unwrap();
+    let base = w.root.parent().unwrap();
+    let mut before = Default::default();
+    snapshot(base, &mut before);
+    for args in READERS {
+        for json in [false, true] {
+            let mut full: Vec<&str> = if json { vec!["--json"] } else { vec![] };
+            full.extend_from_slice(args);
+            let o = w.with_palace(&full);
+            assert!(
+                code(&o) == 0 || args[0] == "wal",
+                "{full:?}: exit {}",
+                code(&o)
+            );
+            let mut after = Default::default();
+            snapshot(base, &mut after);
+            assert!(before == after, "{full:?} wrote a file (L3)");
+        }
+    }
+    // The two lists name every verb, and every name is still a verb.
+    let o = w.run(&["--json", "overview"]);
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    let verbs: BTreeSet<String> = v["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|g| g["commands"].as_array().unwrap().iter())
+        .map(|c| c["name"].as_str().unwrap().to_string())
+        .collect();
+    let named: BTreeSet<String> = READERS
+        .iter()
+        .map(|a| a[0])
+        .chain(WRITERS.iter().map(|(v, _)| v.split(' ').next().unwrap()))
+        .map(String::from)
+        .collect();
+    assert_eq!(
+        verbs, named,
+        "a verb is neither a reader nor a named writer (L3)"
+    );
+}
+
+/// The repo root, and its tracked files under these folders (all when none are given).
+fn tracked(dirs: &[&str]) -> Vec<String> {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let o = Command::new("git")
+        .args(["-C", root, "ls-files", "-z", "--"])
+        .args(dirs)
+        .output()
+        .expect("git ls-files");
+    assert!(o.status.success(), "git ls-files failed");
+    String::from_utf8(o.stdout)
+        .unwrap()
+        .split('\0')
+        .filter(|f| !f.is_empty())
+        .map(|f| format!("{root}/{f}"))
+        .collect()
+}
+
+/// How many lines of each file contain any of `pats`, for files with at least one.
+fn grep(files: &[String], pats: &[&str]) -> BTreeMap<String, usize> {
+    let mut hits = BTreeMap::new();
+    for f in files {
+        let text = String::from_utf8_lossy(&fs::read(f).unwrap_or_default()).into_owned();
+        let n = text
+            .lines()
+            .filter(|l| pats.iter().any(|p| l.contains(p)))
+            .count();
+        if n > 0 {
+            hits.insert(f.rsplit("/../").next().unwrap().to_string(), n);
+        }
+    }
+    hits
+}
+
+const CORE_SRC: &[&str] = &["loci-cli/src", "loci-wal/src"];
+
+#[test]
+fn l4_core_source_opens_no_socket_and_links_no_http_client() {
+    let pats = [
+        "TcpListener",
+        "TcpStream",
+        "UdpSocket",
+        "reqwest",
+        "hyper",
+        "ureq",
+    ];
+    let hits = grep(&tracked(CORE_SRC), &pats);
+    assert!(hits.is_empty(), "network in core (L4): {hits:?}");
+}
+
+/// L5: core files that read one vendor's private files today, by design, with their line counts.
+const VENDOR_READERS: &[(&str, usize, &str)] = &[
+    ("loci-cli/src/tokens.rs", 6, "scanner: leaves core at 3.0"),
+    ("loci-cli/src/lib.rs", 1, "`reads` note: leaves core at 3.0"),
+];
+
+#[test]
+fn l5_core_reads_no_vendor_private_path_beyond_the_named_files() {
+    let pats = [
+        ".claude/",
+        "claude/projects",
+        "CLAUDE_CONFIG_DIR",
+        ".codex/",
+        ".gemini/",
+        ".cursor/",
+    ];
+    let hits = grep(&tracked(CORE_SRC), &pats);
+    let allowed = VENDOR_READERS
+        .iter()
+        .map(|(f, n, _)| (f.to_string(), *n))
+        .collect();
+    assert_eq!(hits, allowed, "vendor private paths in core (L5)");
+}
+
+#[test]
+fn l9_core_names_the_suite_on_one_readme_line_at_most() {
+    let files: Vec<String> = tracked(&[])
+        .into_iter()
+        .filter(|f| !f.ends_with("/CHANGELOG.md") && !f.ends_with("Cargo.lock"))
+        .filter(|f| !f.contains("/tests/fixtures/"))
+        .collect();
+    let hits = grep(&files, &[concat!("loci", "-suite"), concat!("suite", "/")]);
+    let lines: usize = hits.values().sum();
+    assert!(lines <= 1, "core names the suite (L9): {hits:?}");
+    assert!(
+        hits.keys().all(|f| f == "README.md"),
+        "only README.md may name it (L9): {hits:?}"
+    );
 }
