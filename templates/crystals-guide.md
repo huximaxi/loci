@@ -147,12 +147,12 @@ Demotion also happens. If a ◆ crystal turns out to be false or phase-dependent
 
 ## When One Note Replaces Another
 
-A crystal is replaced by one line on the **old** crystal: `superseded_by: <name>` (or `retired:` with a reason). Dates flag; they never decide. Each rule below says who keeps it.
+A crystal is replaced by one line on the **old** crystal: `superseded_by: <name>` (or `retired: <date> <reason>`). Dates flag; they never decide. Each rule below says who keeps it.
 
 | Rule | Teaching | Kept by |
 |---|---|---|
 | **Pointer on the old crystal only.** The new crystal carries no `supersedes`. The old file's history shows its end. | Write the pointer on the old crystal. | requested |
-| **The room owner settles a tie.** Two live crystals, one name, same tier, differing facts: nothing wins until the owner writes one line. When the owner wrote one side, the owner still decides, alone. Blame shows it and a counter-proposal stays open. | Show both; name the owner; do not pick the newest. | requested |
+| **The room owner settles a tie.** Two live crystals, one name, same tier, differing facts: nothing wins until the owner writes one line. When the owner wrote one side, the owner still decides, alone. Blame shows it and a counter-proposal stays open. | Show both; name the owner; do not pick the newest. | requested; `loci check` flags the pair (`supersession.same-name`, warn) |
 | **An agent writes `superseded_by` only on its own unlifted ◇, in its operator's room.** Anything else it proposes (a staged file or a pull request). | Propose; the person writes. | requested in core; a team can check it in CI |
 | **Tier floor.** A crystal is replaced only by one of the same tier or higher. A wrong ◆ is retired with a reason, and the new ◇ stands on its own until a person lifts it. | Retire, do not point down. | checked (warn, from 2.7): `supersession.tier-down` |
 

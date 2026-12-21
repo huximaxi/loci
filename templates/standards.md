@@ -22,13 +22,13 @@ ETSI below is TS 104 223 V1.1.1 (2025-04): https://www.etsi.org/deliver/etsi_ts/
 | ETSI 5.4.2-1, log system and user actions | `loci-cli/CONTRACT.md` | `An empty receipt is not evidence that nothing left the device.` | Partial: an opt-in egress log and the gate's own lines, not every action. |
 | ETSI 5.2.4-1.2, release hashes | `docs/RELEASING.md` | `` `SHA256SUMS`, signed with the maintainer key in `docs/allowed_signers`. `` | Met for release files. |
 | ETSI 5.2.1-3.1, restore a known good state | `templates/memory-lifecycle.md` | `It is reversible, and it never happens without you asking for it.` | Met by plain files and reversible composting. |
-| ETSI 5.5.1-2 (Principle 13) and GDPR Art. 17, secure deletion at end of life | `templates/memory-lifecycle.md` | `## Making it truly gone` | A taught procedure the person runs. Nothing checks it. |
+| ETSI 5.5.1-2 (Principle 13) and GDPR Art. 17, secure deletion at end of life. https://gdpr-info.eu/art-17-gdpr/ | `templates/memory-lifecycle.md` | `## Making it truly gone` | A taught procedure the person runs. Nothing checks it. |
 | ETSI 5.2.4-2.1, record the source and date of outside data | `templates/format-2.md` | `Where outside content came from.` | Partial: an optional key, with `occurred` and `mentioned` for the dates. |
 | ETSI 5.2.4-1.1, retention time and review frequency | `templates/crystals-guide.md` | `**Review cadence:**` | Met in substance by `valid_until` plus one named default. |
 
 ## Not claimed
 
-No row, because the evidence is a secondary source or the file has no line yet: OWASP ASI06 (item list read from a secondary summary), Google SAIF agent controls, AGENTS.md as a standard, the EU ALTAI list, and the AI Act scope sentence for personal use. Two ETSI items are open decisions, not claims: gating new ◈ crystals by default, and listing the soul and room entry files under `gated:` in the template marker.
+No row, because the evidence is a secondary source or no core line carries it: OWASP ASI06 (item list read from a secondary summary), Google SAIF agent controls, AGENTS.md as a standard, the EU ALTAI list, and the AI Act scope sentence for personal use. Two decisions are open, not claims: gating new ◈ crystals by default (OWASP ASI06), and listing the soul and room entry files under `gated:` in the template marker (ETSI 5.2.4-3).
 
 Watching, not adopting: the W3C AI Agent Memory Interoperability community group, https://www.w3.org/community/ai-agent-memory-interop/ (no report yet).
 

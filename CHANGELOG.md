@@ -15,6 +15,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `supersession.backwards` (every replacement occurred earlier, by real dates; it may be a
   correction, so it only flags). A loop of pointers is not reported yet. One resolver now names
   the successor for `recall`, `view.supersedes` and these rules, so they cannot disagree.
+- `templates/standards.md`: a crosswalk from outside standards to the core line that meets each,
+  every fit labelled READ, and what is not claimed. Format 2 gains two optional keys, `source` and
+  `sensitivity` (docs only: `loci check` does not read them). `memory-lifecycle.md` says how to make
+  a deleted line truly gone; `crystals-guide.md` gives a ◈ review cadence and which note stands
+  when one replaces another, each rule marked checked or requested.
 - `templates/workflow-shapes.md`: the geometry of a run, chosen before the agents. Ten shapes
   (solo first, then parallel proposals with a single lander, paired critique, axis readers, gate
   chain, scan-judge-shadow, reconcile sources, parallel-session notes, sensor then judge, close) and
