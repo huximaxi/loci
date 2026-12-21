@@ -173,7 +173,7 @@ marker in that order to set it wins). A value that is not one is itself a `budge
 located at its line, and the budget stays 200. `view.supersedes` (`warn`), an unretired crystal that is
 not a view and is marked `superseded_by` a name whose every unretired crystal is a view
 (`subtype: view`): a view never corrects a fact. The name resolves in the same room first, then the
-workfolder; a name nothing matches is not this rule's finding. Located at the superseded crystal's
+workfolder, and the crystal itself never counts (from 2.7); a name nothing matches is not this rule's finding. Located at the superseded crystal's
 line. Four more read the same pointer from every crystal that is not retired, resolved the same
 way (the crystal itself never counts), each `warn` and located at that crystal's line:
 `supersession.dangling`, no other crystal has the name; `supersession.ends-retired`, every crystal

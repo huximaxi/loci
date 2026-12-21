@@ -32,6 +32,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   person names the owner of any surface two sessions share.
 
 ### Changed
+- `view.supersedes` no longer counts the crystal itself when it resolves a name: a fact marked
+  `superseded_by` its own name, with only views of that name elsewhere, is now a finding.
 - The CLI is now a library plus a thin binary: `loci-cli/src/main.rs` moved to `src/lib.rs`, and
   the new `src/bin/loci.rs` only calls `loci::main()`. Every command, output and exit code is the
   same. Public so another binary can build on core: the modules `gate`, `palace`, `format2` and
