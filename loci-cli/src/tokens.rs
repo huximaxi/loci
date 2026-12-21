@@ -9,11 +9,11 @@
 //! last 24h are scanned, which is enough to place the current window but
 //! not to audit history.
 
+use crate::clock::{epoch_now, epoch_to_iso, parse_rfc3339};
 use serde::Serialize;
 use std::collections::HashSet;
 use std::io::BufRead;
 use std::path::PathBuf;
-use crate::clock::{epoch_now, epoch_to_iso, parse_rfc3339};
 use std::time::UNIX_EPOCH;
 
 const WINDOW_SECS: u64 = 5 * 3600;
