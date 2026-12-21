@@ -9,9 +9,9 @@
 //! starts the round in their own agent.
 //!
 //! The `loci` binary is a thin shell over this library (`src/bin/loci.rs`). The library API
-//! (`gate`, `palace`, `format2`, `hook`) is **unstable**: it exists so a host binary can
-//! build on core, and it is not part of CONTRACT.md (the frozen surface is the command
-//! line, not this crate).
+//! (`gate`, `palace`, `format2`, `hook`, [`exit_code`]) is **unstable**: it exists so another
+//! binary can build on core, and it is not part of CONTRACT.md (the frozen surface is the
+//! command line, not this crate).
 
 use clap::{CommandFactory, Parser, Subcommand};
 use serde::Serialize;
@@ -295,7 +295,7 @@ pub enum Outcome {
 }
 
 /// The one place a result becomes a process exit code (CONTRACT.md, "Exit codes").
-fn exit_code(result: &Result<Outcome, Error>) -> u8 {
+pub fn exit_code(result: &Result<Outcome, Error>) -> u8 {
     match result {
         Ok(Outcome::Clean) => 0,
         Ok(Outcome::Findings) => 4,
