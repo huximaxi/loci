@@ -72,3 +72,40 @@ pub(crate) fn epoch_to_iso(t: u64) -> String {
     let y = if m <= 2 { y + 1 } else { y };
     format!("{y:04}-{m:02}-{d:02}T{h:02}:{mi:02}:{s:02}Z")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn epoch_zero_both_ways() {
+        assert_eq!(epoch_to_iso(0), "1970-01-01T00:00:00Z");
+        assert_eq!(parse_rfc3339("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(days_from_civil(1970, 1, 1), 0);
+    }
+
+    #[test]
+    fn leap_day_round_trips() {
+        let t = parse_rfc3339("2024-02-29T12:00:00Z").unwrap();
+        assert_eq!(t, 1_709_208_000);
+        assert_eq!(epoch_to_iso(t), "2024-02-29T12:00:00Z");
+    }
+
+    #[test]
+    fn offset_and_fraction_land_on_utc() {
+        let utc = parse_rfc3339("2026-07-02T11:51:03Z");
+        assert_eq!(utc, Some(1_782_993_063));
+        assert_eq!(parse_rfc3339("2026-07-02T13:51:03.123+02:00"), utc);
+        assert_eq!(parse_rfc3339("2026-07-02T11:51:03z"), utc);
+    }
+
+    /// Pins today's leniency and refusals, so a tidy-up that changes them fails here
+    /// before it quietly changes what `reads` and `audit --since` count.
+    #[test]
+    fn refusals_stay_refusals() {
+        assert_eq!(parse_rfc3339("2026-07-02T13:51:03+0200"), None);
+        assert_eq!(parse_rfc3339("2026-07-02"), None);
+        assert_eq!(parse_rfc3339("1969-12-31T23:59:59Z"), None);
+        assert_eq!(parse_rfc3339("2026-07-02T11:51:03"), None);
+    }
+}
