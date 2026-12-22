@@ -7,12 +7,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-### Deprecated
-- `loci tokens`, `reads`, `rain`, `init`, `wal record` and the `start`, `compact`, `end` and `read`
-  events of `loci hook` leave `loci` at 3.0. They move to `loci-host` (a working name), a separate
-  download from loci.garden with sums signed by the loci release key, published with 3.0. They work
-  unchanged through 2.x: `--help` says so, and `loci hook start` says it on stderr. `hook gate` stays.
-
 ### Added
 - Four `loci check` warns that read each live crystal's `superseded_by`, one step at a time:
   `supersession.dangling` (the name matches no other crystal, so readers see it replaced by
@@ -47,6 +41,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   readers are named lists, each marked as staying or leaving core at 3.0.
 - `scripts/census.py`: files and lines of the kit and the checker against the L2 bars, plus one
   JSON line to diff. CI runs it in report mode; `--enforce` fails over a bar and switches on at 3.0.
+
+### Deprecated
+- `loci tokens`, `reads`, `rain`, `init`, `wal record` and the `start`, `compact`, `end` and `read`
+  events of `loci hook` leave `loci` at 3.0. They move to `loci-host` (a working name), a separate
+  download from loci.garden with sums signed by the loci release key, published with 3.0. They work
+  unchanged through 2.x: `--help` says so, and `loci hook start` says it on stderr. `hook gate` stays.
 
 ### Changed
 - The `supersession.same-name` hint no longer names "the likely newest", which nudged toward
