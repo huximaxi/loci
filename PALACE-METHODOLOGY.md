@@ -11,10 +11,10 @@ Workfolder methodology version tracker. The structural and intellectual core of 
 
 > This document tracks the *methodology* line of loci-core: the plain-text templates, on one version line with the CLI from 2.0.
 
-> loci-core version: 2.6.0
+> loci-core version: 2.7.0
 > stable: 2.0
 > status: candidate
-> updated: 2026-12-21
+> updated: 2026-12-22
 
 ---
 

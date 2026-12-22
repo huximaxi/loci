@@ -7,6 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.7.0] - 2026-12-22
+
+The bridge to 3.0: it adds, and nothing you rely on changes. The commands that leave at 3.0 say so
+one release line ahead, facts your agent works out start at ◇, `loci check` follows each
+`superseded_by`, and the size of the kit is counted in CI. The methodology stays a candidate (stable
+`2.0`), and `loci-wal` is unchanged (0.2.0).
+
 ### Added
 - Four `loci check` warns that read each live crystal's `superseded_by`, one step at a time:
   `supersession.dangling` (the name matches no other crystal, so readers see it replaced by
