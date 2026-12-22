@@ -23,7 +23,6 @@ on:
       - "templates/skills/session-close.md"
       - "templates/hooks/**"
       - "scripts/onboarding-smoke.py"
-      - "scripts/census.py"
       - ".github/workflows/build.yml"
   pull_request:
     paths:
@@ -42,7 +41,6 @@ on:
       - "templates/skills/session-close.md"
       - "templates/hooks/**"
       - "scripts/onboarding-smoke.py"
-      - "scripts/census.py"
       - ".github/workflows/build.yml"
 
 # Read-only token: nothing here writes to the repo.
@@ -72,6 +70,5 @@ jobs:
       # The onboarding a new person follows, every command, on the binary just built. Unsealed
       # here (no sandbox-exec on Linux); on macOS the same script also denies network and writes.
       - run: python3 -I scripts/onboarding-smoke.py --bin loci-cli/target/debug/loci --kit .
-      # L2: kit and checker size against their bars. Reported in 2.x; 3.0 adds --enforce.
-      # No network-denied run (L4): ubuntu-24.04 runners restrict `unshare -rn` without sudo.
-      - run: python3 -I scripts/census.py
+      # L2 (size bars) runs in boundary.yml, unfiltered. No network-denied run here (L4):
+      # ubuntu-24.04 runners restrict `unshare -rn` without sudo.
