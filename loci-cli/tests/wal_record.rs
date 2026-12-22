@@ -32,8 +32,18 @@ fn loci(home: &Path, args: &[&str], stdin: &[u8], env: &[(&str, &str)]) -> Outpu
         c.env(k, v);
     }
     let mut child = c.spawn().expect("spawn loci");
-    child.stdin.take().unwrap().write_all(stdin).unwrap();
-    child.wait_with_output().unwrap()
+    let sent = child.stdin.take().unwrap().write_all(stdin);
+    let out = child.wait_with_output().unwrap();
+    // A refused call exits before it reads stdin, so the pipe may close under this write. That is
+    // allowed only when loci refused: a call that succeeds must have read the whole payload.
+    if let Err(e) = sent {
+        assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "{e}");
+        assert!(
+            !out.status.success(),
+            "loci succeeded without reading its payload"
+        );
+    }
+    out
 }
 
 fn record(home: &Path, wal: &Path, event: &str, stdin: &[u8], env: &[(&str, &str)]) -> Output {
