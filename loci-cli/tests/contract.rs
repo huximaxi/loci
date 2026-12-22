@@ -767,3 +767,25 @@ fn l9_core_names_the_suite_on_one_readme_line_at_most() {
         "only README.md may name it (L9): {hits:?}"
     );
 }
+
+/// CONTRACT.md, "Leaving at 3.0": each leaving command's help names where it goes, the staying
+/// ones do not, and the contract lists every one.
+#[test]
+fn leaving_commands_say_where_they_go() {
+    let w = World::new("leaving");
+    let contract = include_str!("../CONTRACT.md");
+    let section = contract.split("## Leaving at 3.0").nth(1).and_then(|s| s.split("\n## ").next()).unwrap();
+    for cmd in ["tokens", "reads", "rain", "init", "wal record", "hook"] {
+        let mut args: Vec<&str> = cmd.split(' ').collect();
+        args.push("--help");
+        let help = String::from_utf8(w.run(&args).stdout).unwrap();
+        for want in ["Deprecated:", "3.0", "loci-host", "loci.garden", "signed"] {
+            assert!(help.contains(want), "`{cmd} --help` lacks {want}: {help}");
+        }
+        assert!(section.contains(&format!("loci {cmd}")), "CONTRACT.md does not list {cmd}");
+    }
+    for cmd in ["status", "check", "recall", "new", "audit"] {
+        let help = String::from_utf8(w.run(&[cmd, "--help"]).stdout).unwrap();
+        assert!(!help.contains("Deprecated"), "{cmd} is not leaving");
+    }
+}

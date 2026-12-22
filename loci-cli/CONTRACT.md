@@ -538,6 +538,16 @@ It never writes the workfolder and never closes, retires or composts anything.
 Every command, grouped, with one example each. Alias: `loci commands`. Works with no workfolder.
 `--json` keys: `tool`, `version` (the CLI version, without the format suffix), `palace`, `groups`, `doors`.
 
+## Leaving at 3.0
+
+These work as written on this page through every 2.x release, and are not in `loci` 3.0: `loci tokens`,
+`loci reads`, `loci rain`, `loci init`, `loci wal record`, and the `start`, `compact`, `end` and `read`
+events of `loci hook`. They move to `loci-host` (a working name), a separate download from loci.garden
+with sums signed by the loci release key, published with 3.0. The `gate` event, `loci audit` and
+`loci wal verify` stay. Each one's `--help` ends with this notice, and `loci hook start` also prints
+it on stderr when it runs in a workfolder. The other commands print nothing extra, so a script
+sees no change. The wording is free text.
+
 ## What the tests hold
 
 - Every command and subcommand in the CLI has a row in the README table and a section above.

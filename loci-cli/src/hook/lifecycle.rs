@@ -66,6 +66,10 @@ pub(super) fn run(args: Args) -> Result<Outcome, Error> {
         drain_stdin();
         return Ok(Outcome::Clean);
     };
+    // On stderr, so what the host reads on stdout stays the nudge alone.
+    if args.event == Event::Start {
+        eprintln!("loci: {}", crate::HOOK_MOVES);
+    }
     let input = read_input();
     let path = match args.log.clone() {
         Some(p) => p,
