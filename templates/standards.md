@@ -8,7 +8,7 @@ type: guide
 
 *Which outside standards core claims to meet, and the line that carries each claim.*
 
-Claims sit beside their evidence. A row names the provision (the standard's own text, read at its URL), the core file that meets it, the exact line, and the fit. The provision is a fact about the standard. The fit is our reading (READ), never a certificate: loci is a memory kit, not an AI system, and these standards mostly bind the people who run one. A claim with no row is not made.
+Claims sit beside their evidence. A row names the provision by its number and a short paraphrase (the standard's own wording is at its URL; the number is the reference), the core file that meets it, the exact line, and the fit. The provision is a fact about the standard. The fit is our reading (READ), never a certificate: loci is a memory kit, not an AI system, and these standards mostly bind the people who run one. A claim with no row is not made.
 
 ETSI below is TS 104 223 V1.1.1 (2025-04): https://www.etsi.org/deliver/etsi_ts/104200_104299/104223/01.01.01_60/ts_104223v010101p.pdf
 
@@ -24,7 +24,7 @@ ETSI below is TS 104 223 V1.1.1 (2025-04): https://www.etsi.org/deliver/etsi_ts/
 | ETSI 5.2.1-3.1, restore a known good state | `templates/memory-lifecycle.md` | `It is reversible, and it never happens without you asking for it.` | Met by plain files and reversible composting. |
 | ETSI 5.5.1-2 (Principle 13) and GDPR Art. 17, secure deletion at end of life. https://gdpr-info.eu/art-17-gdpr/ | `templates/memory-lifecycle.md` | `## Making it truly gone` | A taught procedure the person runs. Nothing checks it. |
 | ETSI 5.2.4-2.1, record the source and date of outside data | `templates/format-2.md` | `Where outside content came from.` | Partial: an optional key, with `occurred` and `mentioned` for the dates. |
-| ETSI 5.2.4-1.1, retention time and review frequency | `templates/crystals-guide.md` | `**Review cadence:**` | Met in substance by `valid_until` plus one named default. |
+| ETSI 5.2.4-1.1, retention time and review frequency | `templates/crystals-guide.md` | `**Review cadence:**` | Met in substance by `valid_until` plus one named default (loci's own interval; no number here comes from the standard). |
 
 ## Not claimed
 
