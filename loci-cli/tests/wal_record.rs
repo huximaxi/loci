@@ -38,7 +38,10 @@ fn loci(home: &Path, args: &[&str], stdin: &[u8], env: &[(&str, &str)]) -> Outpu
     // allowed only when loci refused: a call that succeeds must have read the whole payload.
     if let Err(e) = sent {
         assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "{e}");
-        assert!(!out.status.success(), "loci succeeded without reading its payload");
+        assert!(
+            !out.status.success(),
+            "loci succeeded without reading its payload"
+        );
     }
     out
 }
