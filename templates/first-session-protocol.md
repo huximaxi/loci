@@ -172,7 +172,7 @@ THE NAMING. Say: "I need a name to tend this place well." Then one line reflecti
 YOUR OWN CRYSTAL. Write garden/[chosen-name]-origin.md:
     ---
     type: crystal
-    tier: "◈"
+    tier: "◇"
     created: [date]
     role: greeter
     valid_until: growing

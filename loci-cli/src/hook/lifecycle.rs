@@ -748,8 +748,9 @@ fn compact_nudge(trigger: Option<&str>) -> String {
 pub(crate) const STAGE_INSTRUCTIONS: &str = "\
 End the summary with a section headed \"For the workfolder\". In it, list only what this session \
 established that is worth keeping after it: a decision and its reason, a fact that changed, a \
-correction the person made. One entry each, in loci format 2: a tier glyph (◆ verified, ◈ true \
-for now, ◇ a hypothesis), a space, a short name, a colon and a space, the fact in one line. Under \
+correction the person made. One entry each, in loci format 2: a tier glyph (◇, unless the \
+person said or confirmed it: then ◈ true for now, or ◆ verified), a space, a short name, a colon \
+and a space, the fact in one line. Under \
 it, unindented, `occurred: YYYY-MM-DD` when the session says when the thing happened. When a fact \
 changed, write the new one as its own entry and name in its line the earlier fact it replaces; \
 the person marks the old one. Keep names, paths and numbers exact. Leave out what was only \

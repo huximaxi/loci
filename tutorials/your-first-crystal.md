@@ -14,6 +14,8 @@ Uses: `templates/crystals-guide.md`, `templates/memory-lifecycle.md`, `templates
    - `◇` exploratory: a hypothesis, churns fast
    - `◈` contextual: true now, may shift
    - `◆` confirmed: verified, almost never changes
+
+   A fact you state can start at `◈` or `◆`. One your AI worked out itself starts at `◇`, and you lift it.
 4. Optional: add `valid_until: YYYY-MM-DD` on the next line if the fact has a shelf life.
 5. Start a session. Your AI reads the crystal early and stops asking.
 

@@ -65,7 +65,7 @@ Next session, that file will be the bridge.
 | Say this | What happens |
 |---|---|
 | `"Write the delta"` | Your agent writes the session handover |
-| `"Add this as a crystal"` | Your agent adds a confirmed fact to your context |
+| `"Add this as a crystal"` | Your agent writes the fact down: at the tier you give it, or ◇ (a guess) when it is the agent's own conclusion |
 | `"We're switching rooms"` | Your agent loads the new room context |
 | `"Plan mode"` | Your agent stops and writes a plan before acting |
 | `"KISS it"` | Your agent backs up and finds a simpler solution |

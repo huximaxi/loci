@@ -289,7 +289,9 @@ Scaffold a starter workfolder. Arguments: `<path>`, `--force`. Writes files, but
 `CLAUDE.md` or `AGENTS.md`, even with `--force` (the text output names each one it kept); exit 3 when the target is
 not empty, or already looks like a workfolder, and `--force` is absent. On a terminal it then offers
 `init`. The starter includes `.staged/README.md`, the folder `loci hook` stages proposals in, and `garden/README.md`, plain prose
-with no frontmatter, so no reader counts it as a crystal. The first room is `rooms/main-hall/`. Last it writes
+with no frontmatter, so no reader counts it as a crystal. The starter `PALACE.md` carries a `gated:` list
+naming `soul/SOUL.md` and each room's entry file (`rooms/*/AGENTS.md`, `rooms/*/CLAUDE.md`); which files it names may
+change in any release, and a workfolder already made is never edited. The first room is `rooms/main-hall/`. Last it writes
 `.loci/kit.json`, the stamp: `stamp` (1), `kit` (this binary's version), `format` (2) and `files`, each written file's
 `sha256` and `owner` (`kit` for files an update may offer to replace, `you` for the rest). A kept entry file is not
 in it. Nothing reads the stamp yet; it is the base an updater compares against.
@@ -491,7 +493,9 @@ What it prints, each a nudge and never an action:
   design: shell commands are not gated (an `rm` or `mv` through Bash does not pass here); a folder
   that is not yet a workfolder (a marker but no room) is not gated; each call is judged alone, so
   a raise split over two calls (a ◇ deleted, later a ◈ added under a new name) is not seen as
-  one; and an oversize payload whose
+  one; a `superseded_by` added to a ◇ or a ◈ in a file no list names is not asked about (the
+  rule that an agent writes it only on its own unlifted ◇ in its operator's room, and proposes
+  the rest, is a request in `crystals-guide.md`, which nothing in core can check); and an oversize payload whose
   path lies past its first 16 MB, from a session whose folder is outside the workfolder, gets no
   answer.
 - `read`: the egress receipt's writer (Claude Code: PostToolUse on `Read`, and SessionStart). It

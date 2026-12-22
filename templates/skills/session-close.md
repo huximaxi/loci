@@ -98,9 +98,10 @@ text) and only ever nudges:
 - **Before a file tool writes (`gate`):** if the write would change your entry
   file, the local map, an anchor or a ◆ crystal, raise a crystal's tier, or
   set, change or remove a crystal's `author:`, the host asks you first. It only ever asks; it never lets anything through that
-  your host would not, and it covers the file tools, not the shell. To add
-  files of your own, list them in your entry file's frontmatter, paths from
-  the workfolder root (`*` within a folder, `**` across folders):
+  your host would not, and it covers the file tools, not the shell. A
+  workfolder made by `loci new` also lists the soul and each room's entry
+  file, so an update there asks you too. The list is in your entry file's
+  frontmatter; add files of your own, paths from the workfolder root (`*` within a folder, `**` across folders):
 
   ```yaml
   ---

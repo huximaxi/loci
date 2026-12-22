@@ -121,7 +121,13 @@ pub fn write_files(root: &Path) -> std::io::Result<Vec<PathBuf>> {
     Ok(written)
 }
 
-const PALACE_MD: &str = r#"# [Your name]'s Workfolder
+const PALACE_MD: &str = r#"---
+gated:
+  - soul/SOUL.md
+  - rooms/*/AGENTS.md
+  - rooms/*/CLAUDE.md
+---
+# [Your name]'s Workfolder
 > Holder: [your name]
 > Companion: (to be named)
 > Gate: [name your gate], the review checkpoint for anything that ships, sends, or deletes outside this folder.
@@ -142,6 +148,15 @@ Nothing that ships, sends, publishes, or deletes outside this folder happens
 without your yes. That is the whole trust rule: about to leave the folder, stop
 and ask first. Give it a name on the `Gate:` line above, so you have one word for
 it.
+
+The `gated:` list at the top names files your AI asks about before it edits them:
+the soul and each room's entry file. It works once you add `loci hook gate` to your
+AI tool; the list is yours, so add to it or cut it.
+
+## New facts start as a guess
+What your AI concludes on its own it writes as `◇` (exploratory), one file per fact in
+the room, with `type: crystal` and `tier: "◇"` in the frontmatter. You lift it to `◈`
+or `◆`, or tell your AI to. What you state yourself can start higher.
 
 ## What is here
 - `soul/SOUL.md`: your AI's character, grown slowly over sessions.
@@ -437,6 +452,29 @@ mod tests {
             PALACE_MD.contains("read this file") && PALACE_MD.contains("soul/handovers/"),
             "PALACE.md needs the session read-order"
         );
+    }
+
+    /// The default `gated:` list is one the gate can read, and it names the soul and each
+    /// room's entry file, whichever of the two names the room uses.
+    #[test]
+    fn a_fresh_workfolder_gates_the_soul_and_room_entry_files() {
+        let dir = temp_dir();
+        write_files(&dir).unwrap();
+        let (_, problems) = crate::gated::read(&dir);
+        assert!(problems.is_empty(), "the default list has a pattern the gate cannot read");
+        for (rel, want) in [
+            ("soul/SOUL.md", true),
+            ("rooms/main-hall/AGENTS.md", true),
+            ("rooms/studio/CLAUDE.md", true),
+            ("rooms/main-hall/a-new-guess.md", false),
+            ("soul/handovers/2026-12-22.md", false),
+        ] {
+            let mut budget = crate::gated::Budget::for_gate();
+            let found = crate::gated::listed_in(&dir, Path::new(rel), &mut budget);
+            let hit = matches!(found, Ok((_, Some(_))));
+            assert_eq!(hit, want, "{rel}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// F2: the pointer is thin, not the master prompt. It sends the reader to `PALACE.md`
