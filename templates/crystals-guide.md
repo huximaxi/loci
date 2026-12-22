@@ -56,7 +56,7 @@ Crystals are the workfolder's memory system - established truths about you, your
 
 **Rule:** When a ◈ crystal reaches its `valid_until` date, flag it for review. Don't auto-delete - review and either confirm, update, or retire.
 
-**Review cadence:** a ◈ with no `valid_until` is looked at when its phase ends, and at least once a quarter. Change the interval to suit; keep one.
+**Review cadence:** a ◈ with no `valid_until` is looked at when its phase ends, and at least once a quarter. The quarter is loci's own default, not a number taken from a standard. Change the interval to suit; keep one.
 
 **Format:**
 ```
