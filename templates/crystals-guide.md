@@ -121,7 +121,9 @@ valid_until: [YYYY-MM-DD or event]
 ◇ [name]: [value]
 ```
 
-**Agent rule:** When a crystal is established in conversation, write it to the appropriate file immediately - don't leave it in chat. Crystals live in `CLAUDE.md` (workfolder-wide) or in the relevant room's `CLAUDE.md` (room-specific).
+**Agent rule: start at ◇.** When a crystal comes up in conversation, write it down right away; don't leave it in chat. What the agent concluded itself starts at ◇, however sure it sounds. What the person stated or confirmed may start at ◈ or ◆. After that only a person lifts a crystal, or an agent the person told to: an agent does not promote its own guess.
+
+**Where it goes.** A ◇ gets a file of its own in the room (`rooms/<room>/<slug>.md`, with `type: crystal` and `tier: "◇"`; the shape is in `format-2.md`). A lifted crystal can move into the room's entry file, or into `PALACE.md` when it holds for the whole workfolder. `loci new` lists the soul and the room entry files under `gated:`, so with the gate hook on, an agent's edit there asks you first and a new ◇ file does not.
 
 ---
 

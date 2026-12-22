@@ -8,6 +8,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- `loci new` writes a `gated:` list into the starter `PALACE.md`: `soul/SOUL.md` and each room's
+  entry file. With `loci hook gate` on, an agent's edit to one of them asks first. A workfolder you
+  already have is not touched; to get the same, add the list to its `PALACE.md` frontmatter.
+- Agent-written crystals start at ◇. The crystals guide, the first session, the starter workfolder
+  and the compaction hook now say the same thing: what an agent concluded itself is a guess until a
+  person lifts it, and what the person stated may start higher. The companion's own origin crystal
+  starts at ◇ too.
 - Four `loci check` warns that read each live crystal's `superseded_by`, one step at a time:
   `supersession.dangling` (the name matches no other crystal, so readers see it replaced by
   nothing), `supersession.tier-down` (replaced only by a lower tier: a crystal is replaced by one
