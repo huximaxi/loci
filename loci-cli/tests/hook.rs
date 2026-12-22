@@ -1205,3 +1205,16 @@ fn a_legacy_marker_is_named_in_the_start_nudge() {
     let o = hook(&home, &wf, "start", "text", &payload("a", &t, ""));
     assert!(out(&o).contains("1 marker to move to PALACE.md"), "{}", out(&o));
 }
+
+/// The move at 3.0 is said on stderr at start, and never in what the host reads.
+#[test]
+fn start_says_on_stderr_that_it_leaves_and_the_other_events_do_not() {
+    let (home, wf, t) = setup("leaving");
+    for (event, said) in [("start", true), ("compact", false), ("end", false)] {
+        let o = hook(&home, &wf, event, "claude-code", &payload("s1", &t, ""));
+        assert_eq!(o.status.code(), Some(0));
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(err.contains("loci-host"), said, "{event}: {err}");
+        assert!(!out(&o).contains("loci-host"), "{event}");
+    }
+}

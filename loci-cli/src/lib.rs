@@ -65,6 +65,15 @@ struct Cli {
     cmd: Cmd,
 }
 
+/// The deprecation line, one release line ahead of the move (CONTRACT.md, "Leaving at 3.0").
+const MOVES: &str = "Deprecated: this command leaves `loci` at 3.0 and moves to `loci-host` (working name), \
+a separate download from loci.garden with sums signed by the loci release key. It is published \
+with 3.0; until then nothing changes here.";
+/// The same for `hook`, where one event stays.
+const HOOK_MOVES: &str = "Deprecated: `start`, `compact`, `end` and `read` leave `loci` at 3.0 and move to \
+`loci-host` (working name), a separate download from loci.garden with sums signed by the loci \
+release key. It is published with 3.0; until then nothing changes here. `gate` stays in `loci`.";
+
 #[derive(Subcommand)]
 enum Cmd {
     /// Print workfolder path, layout, rooms, and crystal counts by tier.
@@ -142,14 +151,17 @@ enum Cmd {
         root: Option<PathBuf>,
     },
     /// Approximate agent-runtime session-window status (5h rolling) from local transcripts.
+    #[command(after_help = MOVES)]
     Tokens,
     /// How often the agent reads the workfolder: user turns followed by a workfolder read, from local Claude Code transcripts (counts only).
+    #[command(after_help = MOVES)]
     Reads {
         /// Look back this many days (1-90).
         #[arg(long, default_value_t = reads::DEFAULT_DAYS)]
         days: u64,
     },
     /// Garden watering weather: window headroom + garden state + how to start a rain round.
+    #[command(after_help = MOVES)]
     Rain {
         /// Removed in 2.0: the CLI no longer starts an agent. Kept hidden so an old
         /// habit gets a clear message instead of a usage error.
@@ -165,6 +177,7 @@ enum Cmd {
         force: bool,
     },
     /// Interactive setup wizard. Writes `~/.config/loci/config.toml`.
+    #[command(after_help = MOVES)]
     Init,
     /// Egress receipt (experimental): what a runtime recorded as leaving the device.
     ///
@@ -200,6 +213,7 @@ enum Cmd {
     /// anchor or a ◆ crystal, raise a tier, or set a crystal's `author:`; it never
     /// answers "allow". It never writes the workfolder and never closes or retires anything.
     /// Outside a workfolder it is silent; a failure exits 1, never 2.
+    #[command(after_help = HOOK_MOVES)]
     Hook {
         /// Which moment of the session this is.
         #[arg(value_enum)]
@@ -224,6 +238,7 @@ enum WalCmd {
     /// timestamp comes from the clock. A failed record appends a line to `egress.degraded`
     /// beside the log and exits non-zero; `LOCI_WAL_DISABLED` records nothing and stamps
     /// `egress.disabled`.
+    #[command(after_help = MOVES)]
     Record {
         /// How far the content travelled.
         #[arg(long, value_enum)]
