@@ -24,8 +24,8 @@ counted as files, never as crystals.
 `loci` is the read-shaped CLI for a loci workfolder: a small Rust binary that walks
 the workfolder structure (PALACE.md / CLAUDE.md / rooms / crystals) and prints what
 it finds. Most commands only read. `loci new` lays down a workfolder, `loci init` writes
-a config file (`~/Library/Application Support/loci/config.toml` on macOS,
-`~/.config/loci/config.toml` on Linux, or under `$XDG_CONFIG_HOME` if you set it), and the
+a config file (`~/Library/Application Support/loci/config.toml` on macOS;
+on Linux `~/.config/loci/config.toml`, or under `$XDG_CONFIG_HOME` if set), and the
 opt-in `loci hook` and `loci wal record` add lines under `~/.loci/`. The CLI never starts an
 agent. No network, no inference, no daemons. Your AI does the thinking; the CLI shows the files.
 
