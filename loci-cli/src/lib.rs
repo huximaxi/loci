@@ -2,7 +2,7 @@
 //!
 //! Mostly read-shaped commands. No network. No inference. No daemons.
 //! Four commands write: `new` (scaffold), `init` (config file), `wal record` (one frame
-//! to the egress log) and `hook` (one line to the session lifecycle log); the last two are
+//! to the egress log) and `hook` (a line in the session or egress log); the last two are
 //! called by an agent host's hook.
 //! Honest about what it is: a CLI that knows the workfolder layout and prints what's there.
 //! It never starts an agent runtime: `loci rain` shows the weather, and the person
@@ -44,7 +44,8 @@ mod wal_record;
     long_about = "Read your local workfolder from the terminal.\n\n\
                   loci is a local AI topology: one workfolder your AI reads and writes.\n\
                   This CLI walks the workfolder and prints what's there. Most commands\n\
-                  only read; `new` and `init` write. It never starts an agent.\n\
+                  only read; `new` and `init` write, and the opt-in `hook` and\n\
+                  `wal record` add lines under ~/.loci/. It never starts an agent.\n\
                   No network, no inference, no daemons. The templates kit is the other\n\
                   door; the CLI is the terminal-native one. --workfolder and\n\
                   $LOCI_WORKFOLDER point at the workfolder, and PALACE.md at its root\n\
@@ -179,13 +180,16 @@ enum Cmd {
         #[arg(long)]
         force: bool,
     },
-    /// Interactive setup wizard. Writes `~/.config/loci/config.toml`.
+    /// Interactive setup. Writes a config file in your config folder.
+    ///
+    /// `~/Library/Application Support/loci/config.toml` on macOS, `~/.config/loci/config.toml`
+    /// on Linux (or under $XDG_CONFIG_HOME).
     #[command(after_help = MOVES)]
     Init,
     /// Egress receipt (experimental): what a runtime recorded as leaving the device.
     ///
-    /// The log is written only by `loci wal record`, which an agent host calls from an
-    /// opt-in hook. Audit names the writers it saw and what none of them covers. An empty
+    /// The log is written only by `loci wal record` and `loci hook read`, which an agent host
+    /// calls from an opt-in hook. Audit names the writers it saw and what none of them covers. An empty
     /// receipt means nothing was recorded, not
     /// that nothing left. Frames are grouped by class with a hash-chain sanity
     /// check. For cryptographic proof, a runtime that holds the signing key exports a
@@ -597,7 +601,7 @@ fn cmd_overview(palace_arg: Option<PathBuf>, json: bool) -> Result<(), Error> {
         "loci {} · read your local workfolder from the terminal",
         env!("CARGO_PKG_VERSION")
     );
-    println!("Mostly reads (new and init write). Starts no agent. No network, no inference, no daemons.");
+    println!("Mostly reads (new and init write; hook and wal record log to ~/.loci/). Starts no agent. No network, no inference, no daemons.");
     match &palace {
         Some(p) => println!("workfolder : {p}"),
         None => println!("workfolder : (none detected — pass --workfolder <path> or run inside one)"),
@@ -1677,8 +1681,9 @@ fn cmd_new(path: &Path, force: bool, json: bool) -> Result<(), Error> {
     println!("  3. The full templates kit (roles, more skills) is at loci.garden.");
 
     // Hand off to the config step, defaulting the workfolder path to the new workfolder.
-    if std::io::stdin().is_terminal() {
-        print!("\nRecord this workfolder in ~/.config/loci/config.toml now? (no command reads it yet) [Y/n]: ");
+    if let (true, Some(dir)) = (std::io::stdin().is_terminal(), dirs::config_dir()) {
+        let file = dir.join("loci/config.toml");
+        print!("\nRecord this workfolder in {} now? (no command reads it yet) [Y/n]: ", file.display());
         std::io::stdout().flush()?;
         let mut buf = String::new();
         std::io::stdin().read_line(&mut buf)?;

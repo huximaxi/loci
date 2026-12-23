@@ -12,6 +12,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   (`hidden_superseded` in `--json`). Without the flag nothing changes: they still rank after the
   live ones, with their pointer shown. Retired crystals stay either way.
 
+### Fixed
+- `loci --help` and `loci overview` name every command that writes: `hook` and `wal record` were
+  missing beside `new` and `init`. `loci audit --help` names `hook read` as a writer of its log.
+- `loci init --help` and the question at the end of `loci new` give the right config file path on
+  macOS. The file itself has not moved.
+
 ## [v2.7.0] - 2026-12-22
 
 The bridge to 3.0: it adds, and nothing you rely on changes. The commands that leave at 3.0 say so
