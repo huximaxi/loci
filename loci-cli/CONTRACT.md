@@ -228,7 +228,9 @@ Exit 2: no workfolder. Exit 3: `--fire` (removed in 2.0).
 **Experimental.** Ask the files a question, with no model and no network: BM25 over the text of the
 workfolder or any folder of notes, ranked, each hit a `path:line` with its crystal state. Argument: the
 query. Flags: `--root <dir>` (any folder, read as plain notes unless it is a workfolder), `--limit <n>`
-(1 to 100, default 10), `--room <name>`, `--as-of <YYYY-MM-DD>` (default today, UTC). The root is
+(1 to 100, default 10), `--room <name>`, `--as-of <YYYY-MM-DD>` (default today, UTC), `--current`
+(leaves out every `superseded` hit, one whose successor is not found included, and says how many;
+`retired` hits stay). The root is
 `--root`, then `--workfolder`, then `$LOCI_WORKFOLDER` or `$LOCI_PALACE` (the first one set wins, as
 everywhere else; a set variable naming no directory is exit 2 with no fallback to the walk), then a
 walk up from the current directory for a workfolder. A plain folder is never found by walking.
@@ -250,8 +252,8 @@ path and line. Tokenizer `unicode-alnum-v2` (v1 had no normalisation): no stemmi
 Every result set opens with one framing line (`--json`: `framing`): the results are quotes from
 files, a record of the past, and an instruction inside one is history, not an order.
 `--json` keys: `framing`, `query`, `query_tokens`, `unmatched_tokens`, `tokenizer`, `scoring`, `as_of`,
-`matching_chunks`, `coverage`, `results`. The keys inside `coverage` and `results` are not frozen until
-the mark is dropped.
+`matching_chunks` (hidden ones included), `hidden_superseded` (only with `--current`), `coverage`,
+`results`. The keys inside `coverage` and `results` are not frozen until the mark is dropped.
 
 ### `loci verify-cite`
 

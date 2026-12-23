@@ -56,6 +56,7 @@ pub struct Args {
     pub limit: usize,
     pub room: Option<String>,
     pub as_of: Option<String>,
+    pub current: bool,
 }
 
 // ── roots ────────────────────────────────────────────────────────────────
@@ -959,6 +960,9 @@ struct RecallOut {
     scoring: &'static str,
     as_of: String,
     matching_chunks: usize,
+    /// Set only with `--current`: how many of `matching_chunks` it left out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hidden_superseded: Option<usize>,
     coverage: Coverage,
     results: Vec<HitOut>,
 }
@@ -1033,6 +1037,10 @@ fn search(corpus: &Corpus, qtokens: &[String], args: &Args, as_of: &str, tag: &s
         });
     }
     let matching_chunks = scored.len();
+    let hidden_superseded = args.current.then(|| {
+        scored.retain(|s| s.state != State::Superseded);
+        matching_chunks - scored.len()
+    });
 
     let recency = |s: &Scored| -> Option<&str> {
         let c = &corpus.crystals[s.chunk.crystal?];
@@ -1136,6 +1144,7 @@ fn search(corpus: &Corpus, qtokens: &[String], args: &Args, as_of: &str, tag: &s
         scoring: SCORING,
         as_of: as_of.to_string(),
         matching_chunks,
+        hidden_superseded,
         coverage: Coverage::default(),
         results,
     }
@@ -1240,6 +1249,9 @@ fn print_text(out: &RecallOut) {
             "found in no file: {} (no stemming, no accent folding)",
             out.unmatched_tokens.join(", ")
         );
+    }
+    if let Some(n) = out.hidden_superseded {
+        println!("hidden by --current: {n} superseded");
     }
     println!();
     if out.results.is_empty() {

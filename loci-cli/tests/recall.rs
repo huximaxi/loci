@@ -191,6 +191,41 @@ fn a_dangling_superseded_by_still_reads_superseded() {
 }
 
 #[test]
+fn current_hides_the_superseded_and_says_how_many() {
+    let s = Scratch::new("a_current");
+    let root = s.copy(&fixture("rooms-dir"), "wf");
+    let all = s.recall(&root, "plain labels", &[]);
+    let mut cur = s.recall(&root, "plain labels", &["--current"]);
+    // The same answer without the superseded hits, and a count of them.
+    let mut want = all.clone();
+    let hits = want["results"].as_array_mut().unwrap();
+    hits.retain(|r| r["state"] != "superseded");
+    let hidden = results(&all).len() - hits.len();
+    assert!(hidden > 0 && !hits.is_empty());
+    assert!(all.get("hidden_superseded").is_none());
+    let count = cur.as_object_mut().unwrap().remove("hidden_superseded");
+    assert_eq!(count, Some(hidden.into()));
+    assert_eq!(cur, want);
+}
+
+#[test]
+fn current_counts_the_hidden_even_when_nothing_is_left() {
+    let s = Scratch::new("a_current_none");
+    let root = s.copy(&fixture("rooms-dir"), "wf");
+    let dir = root.to_str().unwrap();
+    let old = "◆ Tea: kettle kettle\nsuperseded_by: Pot\n";
+    let retired = format!("{old}◆ Pot: one kettle\nretired: 2026-11-20 broke\n");
+    // A retired crystal stays, and the limit counts only what is shown.
+    for (note, want) in [(old, "no matches"), (&retired, "  retired  ")] {
+        fs::write(root.join("rooms/work/CLAUDE.md"), note).unwrap();
+        let flags = "recall kettle --current --limit 1 --root".split(' ');
+        let args: Vec<&str> = flags.chain([dir]).collect();
+        let text = stdout(&s.run(&args));
+        assert!(text.contains("by --current: 1 superseded") && text.contains(want));
+    }
+}
+
+#[test]
 fn a_glyphless_bullet_is_a_searchable_note_not_a_crystal() {
     let s = Scratch::new("a_note");
     let root = s.copy(&fixture("rooms-dir"), "wf");

@@ -7,6 +7,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- `loci recall --current` leaves superseded crystals out of the answer and says how many it hid
+  (`hidden_superseded` in `--json`). Without the flag nothing changes: they still rank after the
+  live ones, with their pointer shown. Retired crystals stay either way.
+
 ## [v2.7.0] - 2026-12-22
 
 The bridge to 3.0: it adds, and nothing you rely on changes. The commands that leave at 3.0 say so
