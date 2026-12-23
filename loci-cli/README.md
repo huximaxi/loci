@@ -24,10 +24,10 @@ counted as files, never as crystals.
 `loci` is the read-shaped CLI for a loci workfolder: a small Rust binary that walks
 the workfolder structure (PALACE.md / CLAUDE.md / rooms / crystals) and prints what
 it finds. Most commands only read. `loci new` lays down a workfolder, `loci init` writes
-a config file (`~/Library/Application Support/loci/config.toml` on macOS,
-`~/.config/loci/config.toml` on Linux), and the opt-in `loci hook` and `loci wal record` add
-lines under `~/.loci/`. The CLI never starts an agent. No network, no inference, no daemons.
-Your AI does the thinking; the CLI shows the files.
+a config file (`~/Library/Application Support/loci/config.toml` on macOS;
+on Linux `~/.config/loci/config.toml`, or under `$XDG_CONFIG_HOME` if set), and the
+opt-in `loci hook` and `loci wal record` add lines under `~/.loci/`. The CLI never starts an
+agent. No network, no inference, no daemons. Your AI does the thinking; the CLI shows the files.
 
 ## Install
 
@@ -83,11 +83,11 @@ nothing is printed about the other, so unset it (or use `--workfolder`) for a pe
 | `loci check` | Ask the workfolder whether it still agrees with itself: findings as `path:line`, and how many rules ran and crystals were read. Read-only; exit 4 when a rule found a `fail`, and a `warn` is printed with exit 0. `--scope room\|workfolder`, `--as-of <YYYY-MM-DD>`, and `--injection` to also scan for text written to an agent (the quarantine skill's shapes) |
 | `loci tokens` | Approximate status of your agent runtime's 5-hour session window, read from local transcripts (timing, not quota) |
 | `loci reads` | How often your agent read the workfolder: user turns followed by a read, counts only, from local transcripts. `--days <n>` (default 7) |
-| `loci recall <query>` | Ask the files a question, no model, no network (experimental): BM25 ranked hits as `path:line`, each with its crystal state (current, due, superseded, retired). `--root <dir>` reads any folder of notes; `--limit`, `--room`, `--as-of` narrow it; `--current` hides superseded crystals and says how many |
+| `loci recall <query>` | Ask the files a question, no model, no network (experimental): BM25 ranked hits as `path:line`, each with its crystal state (current, due, superseded, retired). `--root <dir>` reads any folder of notes; `--limit`, `--room`, `--as-of` narrow it; `--current` hides superseded crystals and says how many (on main, not in the 2.7.0 release) |
 | `loci verify-cite <answer-file>` | Check an answer's citations against the files, no model (experimental): each `path:line "quoted text"` is looked up, and the quote must be on those lines. It proves the quote is present, not that it supports the answer. Exit 0 when every cite holds, 4 when one does not. `--root <dir>` as for `recall` |
 | `loci rain` | Garden watering weather: window headroom, garden state, last rain. Start the round yourself, in your own agent |
 | `loci new <path>` | Scaffold a starter workfolder at `<path>`, then offer `loci init`. `--force` writes into a non-empty directory, never over an existing `CLAUDE.md` or `AGENTS.md` |
-| `loci init` | Interactive wizard. Writes `~/Library/Application Support/loci/config.toml` on macOS, `~/.config/loci/config.toml` on Linux |
+| `loci init` | Interactive wizard. Writes `~/Library/Application Support/loci/config.toml` on macOS, `~/.config/loci/config.toml` on Linux (or under `$XDG_CONFIG_HOME`) |
 | `loci audit` | Egress receipt (experimental): what a runtime recorded as leaving the device, grouped by class, with a hash-chain check. `--wal <path>` and `--since <ISO-8601>` narrow it |
 | `loci wal record --class <c> --dest <host> --event <type>` | Record one egress frame (experimental), called by an agent host's opt-in hook. The payload comes on stdin and is hashed, never kept; `--consent <ref>` and `--wal <path>` are optional |
 | `loci wal verify <bundle>` | Verify an exported proof bundle offline (experimental). `--expect-key <hex>` pins the signer for provenance |
