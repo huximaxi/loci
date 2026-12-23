@@ -40,24 +40,21 @@ fn loci(home: &Path, args: &[&str], stdin: &[u8]) -> Output {
     o
 }
 
-fn record(home: &Path, wal: &Path, event: &str) {
-    let w = wal.to_str().unwrap();
-    loci(
-        home,
-        &[
-            "wal",
-            "record",
-            "--class",
-            "external-cloud",
-            "--dest",
-            "api.example.com",
-            "--event",
-            event,
-            "--wal",
-            w,
-        ],
-        b"content",
-    );
+/// One frame written through the log library, so these tests need no `loci` command that writes.
+fn frame(wal: &Path, event: &str, dest: &str) {
+    Wal::open(wal)
+        .append(Frame {
+            seq: 0,
+            ts: "2026-12-12T00:00:00Z".into(),
+            event_type: event.into(),
+            egress_class: EgressClass::ExternalCloud,
+            dest_host: dest.into(),
+            prev_frame_hash: String::new(),
+            payload_hash: None,
+            byte_count: None,
+            consent_ref: None,
+        })
+        .unwrap();
 }
 
 fn audit(home: &Path, wal: &Path, extra: &[&str]) -> (serde_json::Value, String) {
@@ -75,9 +72,9 @@ fn audit(home: &Path, wal: &Path, extra: &[&str]) -> (serde_json::Value, String)
 fn a_log_with_two_writers_lists_both_and_what_neither_covers() {
     let home = scratch("two");
     let wal = home.join("egress.jsonl");
-    record(&home, &wal, "hook.claude-code.read");
-    record(&home, &wal, "hook.claude-code.session-start");
-    record(&home, &wal, "hook.codex.read");
+    frame(&wal, "hook.claude-code.read", "api.example.com");
+    frame(&wal, "hook.claude-code.session-start", "api.example.com");
+    frame(&wal, "hook.codex.read", "api.example.com");
     let (j, text) = audit(&home, &wal, &[]);
     let writers: Vec<(String, u64)> = j["writers"]
         .as_array()
@@ -129,7 +126,7 @@ fn an_empty_log_with_no_writer_still_says_not_evidence() {
 fn a_window_with_no_frames_names_no_writer_and_says_not_evidence() {
     let home = scratch("window");
     let wal = home.join("egress.jsonl");
-    record(&home, &wal, "hook.claude-code.read");
+    frame(&wal, "hook.claude-code.read", "api.example.com");
     let (j, text) = audit(&home, &wal, &["--since", "2999-01-01T00:00:00Z"]);
     assert_eq!(j["frames"], 0);
     assert_eq!(j["writers"], serde_json::json!([]));
@@ -148,19 +145,11 @@ fn log_values_with_terminal_escapes_print_escaped() {
     // A log can come from anywhere; audit must not pass its bytes to the terminal raw.
     let home = scratch("esc");
     let wal = home.join("egress.jsonl");
-    Wal::open(&wal)
-        .append(Frame {
-            seq: 0,
-            ts: "2026-12-12T00:00:00Z".into(),
-            event_type: "x\u{1b}]8;;https://evil.example\u{7}\u{202e}\u{9b}31m.read".into(),
-            egress_class: EgressClass::ExternalCloud,
-            dest_host: "h\u{1b}[2J".into(),
-            prev_frame_hash: String::new(),
-            payload_hash: None,
-            byte_count: None,
-            consent_ref: None,
-        })
-        .unwrap();
+    frame(
+        &wal,
+        "x\u{1b}]8;;https://evil.example\u{7}\u{202e}\u{9b}31m.read",
+        "h\u{1b}[2J",
+    );
     let (_, text) = audit(&home, &wal, &[]);
     for c in ['\u{1b}', '\u{202e}', '\u{9b}'] {
         assert!(!text.contains(c), "raw {c:?} on stdout:\n{text:?}");
@@ -182,7 +171,7 @@ fn loci_raw(home: &Path, args: &[&str]) -> Output {
 fn a_since_that_is_not_a_time_is_refused_and_an_offset_is_moved_to_utc() {
     let home = scratch("since");
     let wal = home.join("egress.jsonl");
-    record(&home, &wal, "hook.claude-code.read");
+    frame(&wal, "hook.claude-code.read", "api.example.com");
     let w = wal.to_str().unwrap();
     for bad in ["yesterday", "2026", "2026-13-45T00:00:00Z", "\u{1b}[2Jx"] {
         let o = loci_raw(&home, &["audit", "--wal", w, "--since", bad]);
@@ -204,8 +193,8 @@ fn a_since_that_is_not_a_time_is_refused_and_an_offset_is_moved_to_utc() {
 fn an_empty_window_still_shows_a_broken_chain() {
     let home = scratch("brokenwin");
     let wal = home.join("egress.jsonl");
-    record(&home, &wal, "hook.claude-code.read");
-    record(&home, &wal, "hook.claude-code.read");
+    frame(&wal, "hook.claude-code.read", "api.example.com");
+    frame(&wal, "hook.claude-code.read", "api.example.com");
     // Edit the first frame: the second frame's link breaks.
     let text = fs::read_to_string(&wal).unwrap();
     let mut lines: Vec<String> = text.lines().map(String::from).collect();
