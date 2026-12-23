@@ -135,6 +135,9 @@ enum Cmd {
         /// Treat this day (YYYY-MM-DD) as today when deciding what is due.
         #[arg(long, value_name = "DATE")]
         as_of: Option<String>,
+        /// Hide superseded crystals and say how many; without it they rank after live ones.
+        #[arg(long)]
+        current: bool,
     },
     /// Check an answer's `path:line "quote"` citations against the files (experimental): is the quoted text there? Presence, not support.
     ///
@@ -351,6 +354,7 @@ fn run(cli: Cli) -> Result<Outcome, Error> {
             limit,
             room,
             as_of,
+            current,
         } => recall::run(
             recall::Args {
                 query,
@@ -359,6 +363,7 @@ fn run(cli: Cli) -> Result<Outcome, Error> {
                 limit: limit as usize,
                 room,
                 as_of,
+                current,
             },
             cli.json,
         ),
