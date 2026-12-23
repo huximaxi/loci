@@ -695,9 +695,16 @@ fn l3_read_verbs_leave_every_file_as_it_was() {
     // The README's opening section names every writer. (That it is named, not that the sentence is true.)
     let readme = include_str!("../README.md");
     let what = readme.split("## What it is").nth(1).and_then(|s| s.split("\n## ").next()).unwrap();
+    // So do `loci --help` and the first lines of `loci overview`.
+    let text = |args: &[&str]| String::from_utf8(w.run(args).stdout).unwrap();
+    let head = |s: String, to: &str| s.split(to).next().unwrap().to_string();
+    let says = [head(text(&["--help"]), "Usage:"), head(text(&["overview"]), "workfolder :")];
     for v in STAYS.iter().chain(LEAVES) {
         let name = if v.starts_with("hook ") { "hook" } else { v };
         assert!(what.contains(&format!("`loci {name}`")), "README does not say `loci {v}` writes");
+        for (s, from) in says.iter().zip(["--help", "overview"]) {
+            assert!(s.contains(name), "`loci {from}` does not say `loci {v}` writes: {s}");
+        }
     }
 }
 
