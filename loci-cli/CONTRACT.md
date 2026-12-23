@@ -299,7 +299,8 @@ in it. Nothing reads the stamp yet; it is the base an updater compares against.
 
 ### `loci init`
 
-Interactive setup wizard; writes `~/.config/loci/config.toml`. Ignores `--json`. Exit 3 when stdin is
+Interactive setup wizard; writes `loci/config.toml` in your config folder (`~/Library/Application Support/`
+on macOS; `$XDG_CONFIG_HOME` or `~/.config/` on Linux). Ignores `--json`. Exit 3 when stdin is
 not a terminal. Not for scripts.
 
 ### `loci audit`

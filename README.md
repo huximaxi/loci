@@ -47,7 +47,7 @@ The full map is [`features/features.yaml`](features/features.yaml); the walkthro
 
 [`loci-cli/`](loci-cli/) is a small Rust binary that reads your workfolder: `loci status`,
 `loci check`, `loci recall` and more. It mostly reads (`new` and `init` write, and the opt-in
-hooks keep a log under `~/.loci/`), never starts an agent, and makes no network calls.
+hooks and `wal record` log under `~/.loci/`), never starts an agent, and makes no network calls.
 [Releases](https://github.com/huximaxi/loci/releases) carry a macOS arm64 binary; elsewhere you
 build it. See [loci-cli/README.md](loci-cli/README.md).
 
