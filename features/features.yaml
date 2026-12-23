@@ -107,7 +107,7 @@ use_cases:
 run_modes:
   - id: markdown
     name: Plain markdown
-    how: Copy templates/ into a folder, point any file-aware AI at your CLAUDE.md. No build. This is the door.
+    how: Copy templates/ into a folder, point any file-aware AI at your PALACE.md. No build. This is the door.
   - id: cli
     name: CLI
     how: An optional terminal door into the workfolder. IDE-friendly, zero GUI.

@@ -692,6 +692,13 @@ fn l3_read_verbs_leave_every_file_as_it_was() {
         verbs, named,
         "a verb is neither a reader nor a named writer (L3)"
     );
+    // The README's opening section names every writer.
+    let readme = include_str!("../README.md");
+    let what = readme.split("## What it is").nth(1).and_then(|s| s.split("\n## ").next()).unwrap();
+    for v in STAYS.iter().chain(LEAVES) {
+        let name = if v.starts_with("hook ") { "hook" } else { v };
+        assert!(what.contains(&format!("`loci {name}`")), "README does not say `loci {v}` writes");
+    }
 }
 
 /// The repo root, and its tracked files under these folders (all when none are given).

@@ -23,11 +23,16 @@ counted as files, never as crystals.
 
 `loci` is the read-shaped CLI for a loci workfolder: a small Rust binary that walks
 the workfolder structure (PALACE.md / CLAUDE.md / rooms / crystals) and prints what
-it finds. Most commands only read. Two write: `loci new` lays down a workfolder and
-`loci init` writes `~/.config/loci/config.toml`. The CLI never starts an agent. No
-network, no inference, no daemons. Your AI does the thinking; the CLI shows the files.
+it finds. Most commands only read. `loci new` lays down a workfolder, `loci init` writes
+`~/.config/loci/config.toml`, and the opt-in `loci hook` and `loci wal record` add lines
+under `~/.loci/`. The CLI never starts an agent. No network, no inference, no daemons.
+Your AI does the thinking; the CLI shows the files.
 
 ## Install
+
+Each [release](https://github.com/huximaxi/loci/releases) carries a macOS arm64 binary with a
+signed `SHA256SUMS`. [`docs/RELEASING.md`](../docs/RELEASING.md) shows how to check it.
+Everywhere else, build it.
 
 Prerequisite: a stable Rust toolchain via [rustup](https://rustup.rs) (one
 command: `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`).
@@ -89,6 +94,9 @@ nothing is printed about the other, so unset it (or use `--workfolder`) for a pe
 | `loci overview` | Every command, grouped, with one example each (alias `loci commands`) |
 
 Add `--json` to any read command for machine-readable output.
+
+Some of these commands leave `loci` at 3.0 and work unchanged through every 2.x release:
+[`CONTRACT.md`](CONTRACT.md#leaving-at-30) lists them, and each one's `--help` says so.
 
 `status --json` keeps its old keys with their old meaning: `crystal_total` and each room's
 `crystals` are still the number of `.md` files. The tiered counts are new keys beside them
