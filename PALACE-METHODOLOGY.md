@@ -117,7 +117,7 @@ detection fix operationalise the 1.5 doctrine without changing it:
 - `loci-cli/`: a terminal-native CLI for reading your workfolder. Five commands
   (`status`, `crystals`, `read`, `handover`, `init`), all read-only, no
   network, no inference. The third door alongside the templates kit and the
-  desktop app.
+  desktop app. (Correction, 2026-12-23: `init` writes a config file.)
 - `templates/roles/`: a shelf of filled role examples (`adversary.md`,
   `operator.md`) showing the paired-role pattern (theoria + praxis). The
   empty skeleton at `templates/persona-template.md` stays the starting point;
