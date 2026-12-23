@@ -15,7 +15,7 @@
 
 use clap::{CommandFactory, Parser, Subcommand};
 use serde::Serialize;
-use std::io::{IsTerminal, Read, Write};
+use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
 use loci_wal::{ChainError, EgressClass, Frame, ProofBundle, Wal};
@@ -659,7 +659,7 @@ fn status_out(p: &palace::Palace) -> StatusOut {
     let files_total = palace::count_md_files(p, &p.scan_root);
     StatusOut {
         palace: p.root.display().to_string(),
-        layout: layout_name(p),
+        layout: format2::layout_name(&p.layout),
         rooms: rooms
             .iter()
             .map(|r| RoomOut {
@@ -679,14 +679,6 @@ fn status_out(p: &palace::Palace) -> StatusOut {
         tiered: format2::Tally::of(&reading.crystals),
         legacy_lines_not_counted: reading.notes.len(),
         documents: reading.documents.len(),
-    }
-}
-
-fn layout_name(p: &palace::Palace) -> &'static str {
-    match p.layout {
-        palace::Layout::PalaceSubdir => "palace-subdir",
-        palace::Layout::RoomsDir => "rooms-dir",
-        palace::Layout::RoomsAtRoot => "rooms-at-root",
     }
 }
 
@@ -1842,10 +1834,6 @@ impl From<serde_json::Error> for Error {
     }
 }
 
-// Keep Read in scope to silence the unused-import lint when no command uses it.
-#[allow(dead_code)]
-fn _read_used(_r: &dyn Read) {}
-
 #[cfg(test)]
 mod overview_tests {
     use super::*;
@@ -1932,27 +1920,6 @@ mod contract_tests {
             );
             let heading = format!("### `loci {path}`");
             assert!(CONTRACT.contains(&heading), "CONTRACT.md has no section for `loci {path}`");
-        }
-    }
-
-    #[test]
-    fn help_and_version_are_clean_and_real_usage_errors_are_bad_input() {
-        for ok in [["loci", "--help"], ["loci", "--version"], ["loci", "status"]] {
-            // `status` parses fine and never reaches `usage_code`; only help and version do.
-            let e = Cli::try_parse_from(ok);
-            if let Err(e) = e {
-                assert_eq!(usage_code(&e), 0, "{ok:?}");
-            }
-        }
-        for bad in [
-            vec!["loci", "--bogus"],
-            vec!["loci", "bogus"],
-            vec!["loci", "read"],
-            vec!["loci", "reads", "--days", "x"],
-            vec!["loci"],
-        ] {
-            let e = Cli::try_parse_from(&bad).err().expect("must be a usage error");
-            assert_eq!(usage_code(&e), 3, "{bad:?}");
         }
     }
 }

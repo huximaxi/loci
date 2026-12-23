@@ -18,7 +18,7 @@
 
 use crate::clock;
 use crate::format2::{self, Crystal};
-use crate::palace::{self, Layout, Palace};
+use crate::palace::{self, Palace};
 use crate::Error;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
@@ -234,11 +234,31 @@ struct FileMeta {
 }
 
 #[derive(Default, Serialize)]
-struct NotRead {
-    total: usize,
-    not_utf8: usize,
-    over_cap: usize,
-    unreadable: usize,
+pub(crate) struct NotRead {
+    pub(crate) total: usize,
+    pub(crate) not_utf8: usize,
+    pub(crate) over_cap: usize,
+    pub(crate) unreadable: usize,
+}
+
+impl NotRead {
+    /// `N not read (why, why)`, or `None` when everything was read.
+    pub(crate) fn text(&self) -> Option<String> {
+        if self.total == 0 {
+            return None;
+        }
+        let mut why = Vec::new();
+        if self.not_utf8 > 0 {
+            why.push(format!("{} not UTF-8", self.not_utf8));
+        }
+        if self.over_cap > 0 {
+            why.push(format!("{} over 1 MiB", self.over_cap));
+        }
+        if self.unreadable > 0 {
+            why.push(format!("{} unreadable", self.unreadable));
+        }
+        Some(format!("{} not read ({})", self.total, why.join(", ")))
+    }
 }
 
 #[derive(Default, Serialize)]
@@ -256,10 +276,28 @@ struct Coverage {
 }
 
 #[derive(Serialize)]
-struct RootOut {
+pub(crate) struct RootOut {
     tag: String,
     kind: &'static str,
     layout: &'static str,
+}
+
+impl RootOut {
+    pub(crate) fn of(root: &Root) -> RootOut {
+        RootOut {
+            tag: root_tag(&root.path),
+            kind: if root.palace.is_some() {
+                "palace"
+            } else {
+                "plain"
+            },
+            layout: root
+                .palace
+                .as_ref()
+                .map(|p| format2::layout_name(&p.layout))
+                .unwrap_or("plain"),
+        }
+    }
 }
 
 struct Corpus {
@@ -267,23 +305,6 @@ struct Corpus {
     chunks: Vec<Chunk>,
     crystals: Vec<Crystal>,
     coverage: Coverage,
-}
-
-pub(crate) fn rel_path(root: &Path, p: &Path) -> String {
-    p.strip_prefix(root)
-        .unwrap_or(p)
-        .components()
-        .map(|c| c.as_os_str().to_string_lossy().to_string())
-        .collect::<Vec<_>>()
-        .join("/")
-}
-
-pub(crate) fn layout_name(l: &Layout) -> &'static str {
-    match l {
-        Layout::PalaceSubdir => "palace-subdir",
-        Layout::RoomsDir => "rooms-dir",
-        Layout::RoomsAtRoot => "rooms-at-root",
-    }
 }
 
 pub(crate) fn root_tag(path: &Path) -> String {
@@ -320,9 +341,9 @@ impl Frame {
         let mut scan_prefix = String::new();
         if let Some(p) = &root.palace {
             for r in palace::list_rooms(p) {
-                room_dirs.push((format!("{}/", rel_path(&p.root, &r.path)), r.name));
+                room_dirs.push((format!("{}/", format2::rel(&p.root, &r.path)), r.name));
             }
-            let s = rel_path(&p.root, &p.scan_root);
+            let s = format2::rel(&p.root, &p.scan_root);
             if !s.is_empty() {
                 scan_prefix = format!("{s}/");
             }
@@ -387,19 +408,7 @@ impl Frame {
 /// reader does. The reference reader itself is not used here because it follows symlinks.
 fn build_corpus(root: &Root, qtokens: &[String]) -> Corpus {
     let mut coverage = Coverage {
-        roots: vec![RootOut {
-            tag: root_tag(&root.path),
-            kind: if root.palace.is_some() {
-                "palace"
-            } else {
-                "plain"
-            },
-            layout: root
-                .palace
-                .as_ref()
-                .map(|p| layout_name(&p.layout))
-                .unwrap_or("plain"),
-        }],
+        roots: vec![RootOut::of(root)],
         ..Coverage::default()
     };
 
@@ -490,7 +499,7 @@ fn build_corpus(root: &Root, qtokens: &[String]) -> Corpus {
             };
             let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
             coverage.files_read += 1;
-            let rel = rel_path(&root.path, &path);
+            let rel = format2::rel(&root.path, &path);
 
             // The room whose directory holds this file, and the crystals it holds.
             let room = frame.room_of(&rel);
@@ -1158,23 +1167,7 @@ fn coverage_line(s: &Coverage) -> String {
         format!("{} chunks", s.chunks),
         format!("{} crystals read", s.crystals_read),
     ];
-    if s.not_read.total > 0 {
-        let mut why = Vec::new();
-        if s.not_read.not_utf8 > 0 {
-            why.push(format!("{} not UTF-8", s.not_read.not_utf8));
-        }
-        if s.not_read.over_cap > 0 {
-            why.push(format!("{} over 1 MiB", s.not_read.over_cap));
-        }
-        if s.not_read.unreadable > 0 {
-            why.push(format!("{} unreadable", s.not_read.unreadable));
-        }
-        parts.push(format!(
-            "{} not read ({})",
-            s.not_read.total,
-            why.join(", ")
-        ));
-    }
+    parts.extend(s.not_read.text());
     if s.skipped_dirs > 0 {
         parts.push(format!("{} directories skipped by rule", s.skipped_dirs));
     }
@@ -1307,6 +1300,17 @@ fn print_text(out: &RecallOut) {
 
 // ── entry ────────────────────────────────────────────────────────────────
 
+/// The day a run treats as today: `--as-of`, checked, or the clock's (UTC).
+pub(crate) fn as_of_day(arg: &Option<String>) -> Result<String, Error> {
+    match arg {
+        Some(d) if format2::real_date(d) => Ok(d.clone()),
+        Some(d) => Err(Error::bad_input(format!(
+            "--as-of must be a real date written YYYY-MM-DD, got {d}"
+        ))),
+        None => Ok(clock::epoch_to_iso(clock::epoch_now())[..10].to_string()),
+    }
+}
+
 pub fn run(args: Args, json: bool) -> Result<(), Error> {
     let qtokens = query_tokens(&args.query);
     if qtokens.is_empty() {
@@ -1314,15 +1318,7 @@ pub fn run(args: Args, json: bool) -> Result<(), Error> {
             "the query has no searchable words (letters or digits)".to_string(),
         ));
     }
-    let as_of = match &args.as_of {
-        Some(d) if format2::real_date(d) => d.clone(),
-        Some(d) => {
-            return Err(Error::bad_input(format!(
-                "--as-of must be a real date written YYYY-MM-DD, got {d}"
-            )))
-        }
-        None => clock::epoch_to_iso(clock::epoch_now())[..10].to_string(),
-    };
+    let as_of = as_of_day(&args.as_of)?;
     let root = resolve_root(
         args.root.clone(),
         args.workfolder.clone(),

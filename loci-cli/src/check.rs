@@ -24,7 +24,7 @@
 use crate::clock;
 use crate::format2::{self, Reading};
 use crate::palace::Palace;
-use crate::recall::{is_due, norm_name, plain, supersessors};
+use crate::recall::{as_of_day, is_due, norm_name, plain, supersessors};
 use crate::{Error, Outcome};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -1711,15 +1711,7 @@ pub fn run(args: Args, json: bool) -> Result<Outcome, Error> {
 }
 
 fn gather(rules: &[Rule], args: Args) -> Result<Gathered, Error> {
-    let as_of = match &args.as_of {
-        Some(d) if format2::real_date(d) => d.clone(),
-        Some(d) => {
-            return Err(Error::bad_input(format!(
-                "--as-of must be a real date written YYYY-MM-DD, got {d}"
-            )))
-        }
-        None => clock::epoch_to_iso(clock::epoch_now())[..10].to_string(),
-    };
+    let as_of = as_of_day(&args.as_of)?;
     let p = crate::require_palace(args.workfolder)?;
     let reading = format2::read_palace(&p);
     let ctx = Ctx {
