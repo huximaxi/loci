@@ -577,6 +577,14 @@ pub struct NoteAt {
     pub line: usize,
 }
 
+pub(crate) fn layout_name(l: &Layout) -> &'static str {
+    match l {
+        Layout::PalaceSubdir => "palace-subdir",
+        Layout::RoomsDir => "rooms-dir",
+        Layout::RoomsAtRoot => "rooms-at-root",
+    }
+}
+
 pub(crate) fn rel(root: &Path, p: &Path) -> String {
     p.strip_prefix(root)
         .unwrap_or(p)
@@ -595,11 +603,7 @@ pub fn read(root: &Path) -> Option<Reading> {
 
 pub fn read_palace(p: &palace::Palace) -> Reading {
     let root = p.root.as_path();
-    let layout = match p.layout {
-        Layout::PalaceSubdir => "palace-subdir",
-        Layout::RoomsDir => "rooms-dir",
-        Layout::RoomsAtRoot => "rooms-at-root",
-    };
+    let layout = layout_name(&p.layout);
     let rooms = palace::list_rooms(p);
     let mut containers: Vec<std::path::PathBuf> = Vec::new();
     // A root file linked to another root file (`ln -s CLAUDE.md AGENTS.md`) is read once.

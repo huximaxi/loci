@@ -687,14 +687,7 @@ mod tests {
             "---\ngated: [a.md] b.md\n---\n",
             "---\ngated:\n  - \"plans/**\n---\n",
             "---\ngated:\n  - \"a.md\" b\n---\n",
-        ] {
-            let bad = vals(text)
-                .into_iter()
-                .any(|(_, r)| r.and_then(|v| parse(&v).map(|_| ())).is_err());
-            assert!(bad, "{text:?} read as patterns");
-        }
-        // Read as a value, each of these is a list or a map; as a pattern, it is refused.
-        for text in [
+            // Read as a value, each of these is a list or a map; as a pattern, it is refused.
             "---\ngated:\n  - a.md, b.md\n---\n",
             "---\ngated:\n  - path: people/*.md\n---\n",
             "---\ngated: \"notes/,drafts/\"\n---\n",

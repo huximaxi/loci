@@ -25,7 +25,7 @@
 //! file holds.
 
 use crate::format2::Crystal;
-use crate::recall::{self, Frame, Root};
+use crate::recall::{self, Frame, NotRead, Root, RootOut};
 use crate::{Error, Outcome};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -459,26 +459,11 @@ struct Counts {
     unclaimed: usize,
 }
 
-#[derive(Default, Serialize)]
-struct NotRead {
-    total: usize,
-    not_utf8: usize,
-    over_cap: usize,
-    unreadable: usize,
-}
-
 #[derive(Serialize)]
 struct Coverage {
     roots: Vec<RootOut>,
     files_read: usize,
     not_read: NotRead,
-}
-
-#[derive(Serialize)]
-struct RootOut {
-    tag: String,
-    kind: &'static str,
-    layout: &'static str,
 }
 
 #[derive(Serialize)]
@@ -586,19 +571,7 @@ fn check(cites: Vec<Cite>, root: &Root, answer_file: &str) -> Out {
     Out {
         answer_file: answer_file.to_string(),
         coverage: Coverage {
-            roots: vec![RootOut {
-                tag,
-                kind: if root.palace.is_some() {
-                    "palace"
-                } else {
-                    "plain"
-                },
-                layout: root
-                    .palace
-                    .as_ref()
-                    .map(|p| recall::layout_name(&p.layout))
-                    .unwrap_or("plain"),
-            }],
+            roots: vec![RootOut::of(root)],
             files_read,
             not_read,
         },
@@ -616,22 +589,8 @@ fn coverage_line(s: &Coverage) -> String {
         s.files_read,
         if s.files_read == 1 { "file" } else { "files" }
     );
-    if s.not_read.total > 0 {
-        let mut why = Vec::new();
-        if s.not_read.not_utf8 > 0 {
-            why.push(format!("{} not UTF-8", s.not_read.not_utf8));
-        }
-        if s.not_read.over_cap > 0 {
-            why.push(format!("{} over 1 MiB", s.not_read.over_cap));
-        }
-        if s.not_read.unreadable > 0 {
-            why.push(format!("{} unreadable", s.not_read.unreadable));
-        }
-        line.push_str(&format!(
-            ", {} not read ({})",
-            s.not_read.total,
-            why.join(", ")
-        ));
+    if let Some(t) = s.not_read.text() {
+        line.push_str(&format!(", {t}"));
     }
     line
 }
