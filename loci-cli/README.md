@@ -23,11 +23,17 @@ counted as files, never as crystals.
 
 `loci` is the read-shaped CLI for a loci workfolder: a small Rust binary that walks
 the workfolder structure (PALACE.md / CLAUDE.md / rooms / crystals) and prints what
-it finds. Most commands only read. Two write: `loci new` lays down a workfolder and
-`loci init` writes `~/.config/loci/config.toml`. The CLI never starts an agent. No
-network, no inference, no daemons. Your AI does the thinking; the CLI shows the files.
+it finds. Most commands only read. `loci new` lays down a workfolder, `loci init` writes
+a config file (`~/Library/Application Support/loci/config.toml` on macOS,
+`~/.config/loci/config.toml` on Linux), and the opt-in `loci hook` and `loci wal record` add
+lines under `~/.loci/`. The CLI never starts an agent. No network, no inference, no daemons.
+Your AI does the thinking; the CLI shows the files.
 
 ## Install
+
+Each 2.x [release](https://github.com/huximaxi/loci/releases) carries a macOS arm64 binary with a
+signed `SHA256SUMS`. [`docs/RELEASING.md`](../docs/RELEASING.md) shows how to check it.
+Everywhere else, build it.
 
 Prerequisite: a stable Rust toolchain via [rustup](https://rustup.rs) (one
 command: `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`).
@@ -81,7 +87,7 @@ nothing is printed about the other, so unset it (or use `--workfolder`) for a pe
 | `loci verify-cite <answer-file>` | Check an answer's citations against the files, no model (experimental): each `path:line "quoted text"` is looked up, and the quote must be on those lines. It proves the quote is present, not that it supports the answer. Exit 0 when every cite holds, 4 when one does not. `--root <dir>` as for `recall` |
 | `loci rain` | Garden watering weather: window headroom, garden state, last rain. Start the round yourself, in your own agent |
 | `loci new <path>` | Scaffold a starter workfolder at `<path>`, then offer `loci init`. `--force` writes into a non-empty directory, never over an existing `CLAUDE.md` or `AGENTS.md` |
-| `loci init` | Interactive wizard. Writes `~/.config/loci/config.toml` |
+| `loci init` | Interactive wizard. Writes `~/Library/Application Support/loci/config.toml` on macOS, `~/.config/loci/config.toml` on Linux |
 | `loci audit` | Egress receipt (experimental): what a runtime recorded as leaving the device, grouped by class, with a hash-chain check. `--wal <path>` and `--since <ISO-8601>` narrow it |
 | `loci wal record --class <c> --dest <host> --event <type>` | Record one egress frame (experimental), called by an agent host's opt-in hook. The payload comes on stdin and is hashed, never kept; `--consent <ref>` and `--wal <path>` are optional |
 | `loci wal verify <bundle>` | Verify an exported proof bundle offline (experimental). `--expect-key <hex>` pins the signer for provenance |
@@ -89,6 +95,9 @@ nothing is printed about the other, so unset it (or use `--workfolder`) for a pe
 | `loci overview` | Every command, grouped, with one example each (alias `loci commands`) |
 
 Add `--json` to any read command for machine-readable output.
+
+Some of these commands leave `loci` at 3.0 and work unchanged through every 2.x release:
+[`CONTRACT.md`](CONTRACT.md#leaving-at-30) lists them, and each one's `--help` says so.
 
 `status --json` keeps its old keys with their old meaning: `crystal_total` and each room's
 `crystals` are still the number of `.md` files. The tiered counts are new keys beside them
