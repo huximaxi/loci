@@ -24,6 +24,7 @@ pub mod format2;
 mod gated;
 pub mod gate;
 pub mod hook;
+mod names;
 pub mod palace;
 mod recall;
 mod scaffold;
@@ -901,6 +902,9 @@ struct HandoverOut {
 
 fn cmd_handover(palace_arg: Option<PathBuf>, json: bool) -> Result<(), Error> {
     let p = require_palace(palace_arg)?;
+    for (marker, line, why) in names::read(&p).unwrap_or_default().problems {
+        eprintln!("loci: {marker}:{line}: {}", recall::plain(&why));
+    }
     let path = palace::latest_handover(&p)
         .ok_or_else(|| Error::not_found("no handover found in workfolder".to_string()))?;
     let content = std::fs::read_to_string(&path)?;

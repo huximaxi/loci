@@ -347,7 +347,7 @@ fn inline(v: &str) -> Result<Vec<(String, Result<String, &'static str>)>, &'stat
 }
 
 /// One list item or inline value: quotes dropped, a trailing comment cut.
-fn scalar(s: &str) -> Result<String, &'static str> {
+pub(crate) fn scalar(s: &str) -> Result<String, &'static str> {
     let s = s.trim();
     if let Some(q) = s.chars().next().filter(|c| *c == '"' || *c == '\'') {
         let rest = &s[1..];
@@ -361,7 +361,7 @@ fn scalar(s: &str) -> Result<String, &'static str> {
 }
 
 /// A YAML comment starts at a `#` at the start or after whitespace.
-fn strip_comment(s: &str) -> &str {
+pub(crate) fn strip_comment(s: &str) -> &str {
     let mut prev = ' ';
     for (i, c) in s.char_indices() {
         if c == '#' && (prev == ' ' || prev == '\t') {

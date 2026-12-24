@@ -27,6 +27,7 @@ use crate::palace::Palace;
 use crate::recall::{as_of_day, is_due, norm_name, plain, supersessors};
 use crate::{Error, Outcome};
 use serde::Serialize;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 /// How serious a finding is, and whether it fails the run (`CONTRACT.md`). A `fail` makes the run
@@ -210,6 +211,17 @@ pub const RULES: &[Rule] = &[
         severity: Severity::Warn,
         summary: "a `gated:` pattern in a root marker's frontmatter that `loci hook gate` cannot read, so it asks about nothing",
         check: gated_pattern,
+    },
+    // Runs only when there is a list ([`gather`]): without one the report is what it always was.
+    Rule {
+        id: "names.folder",
+        severity: Severity::Warn,
+        summary: "a line of a root marker's `names:` list that loci does not use",
+        check: |ctx| {
+            let at = |path: &str, line| vec![Location { path: path.to_string(), line }];
+            let problems = crate::names::read(ctx.palace).unwrap_or_default().problems;
+            problems.into_iter().map(|(p, line, message)| Hit { message, locations: at(p, line) }).collect()
+        },
     },
 ];
 
@@ -974,19 +986,21 @@ fn side_files(ctx: &Ctx) -> Vec<(PathBuf, String)> {
 }
 
 /// The latest handover by the date in its file name: (date, root-relative path). A handover is an
-/// `.md` file with HANDOVER in its name (any case) or one directly in a `handovers/` directory,
-/// and its date is the newest real date in its name, never the time the file was last touched:
-/// a checkout, a copy or a bulk edit moves that. A name with no date, or only dates after
-/// `--as-of`, gives no handover. Two on the same date resolve to the smaller path.
+/// `.md` file with HANDOVER in its name (any case) or one directly in a `handovers/` directory or in
+/// the folder `names:` gives. Its date is the newest real date in its name, never the time the file
+/// was last touched: a checkout, a copy or a bulk edit moves that. A name with no date, or only dates
+/// after `--as-of`, gives no handover. Two on the same date resolve to the smaller path.
 fn latest_dated_handover(ctx: &Ctx, files: &[(PathBuf, String)]) -> Option<(String, String)> {
     let mut best: Option<(String, String)> = None;
-    for (_, rel) in files {
+    let names = crate::names::read(ctx.palace).unwrap_or_default();
+    for (path, rel) in files {
         let mut parts: Vec<&str> = rel.split('/').collect();
         let name = parts.pop().unwrap_or("");
         let is_handover = name.to_uppercase().contains("HANDOVER")
             || parts
                 .last()
-                .is_some_and(|d| d.eq_ignore_ascii_case("handovers"));
+                .is_some_and(|d| d.eq_ignore_ascii_case("handovers"))
+            || path.parent().is_some_and(|d| names.is_handovers(ctx.palace, d));
         if !is_handover {
             continue;
         }
@@ -1638,6 +1652,7 @@ struct Gathered {
     crystals: usize,
     legacy: usize,
     unread: Vec<String>,
+    names: Option<BTreeMap<&'static str, String>>,
     report: Report,
 }
 
@@ -1651,6 +1666,9 @@ struct Out<'a> {
     crystals_considered: usize,
     legacy_lines_not_counted: usize,
     files_unread: &'a [String],
+    /// The `names:` list as loci uses it, for a program that asks; absent when there is no list.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    names: Option<&'a BTreeMap<&'static str, String>>,
     rules: &'a [RuleRun],
     findings: &'a [Finding],
 }
@@ -1666,6 +1684,7 @@ impl Gathered {
             crystals_considered: self.crystals,
             legacy_lines_not_counted: self.legacy,
             files_unread: &self.unread,
+            names: self.names.as_ref(),
             rules: &self.report.rules,
             findings: &self.report.findings,
         }
@@ -1691,7 +1710,10 @@ fn gather(rules: &[Rule], args: Args) -> Result<Gathered, Error> {
         scope: args.scope,
         as_of: &as_of,
     };
-    let report = evaluate(rules, &ctx)?;
+    let names = crate::names::read(&p).map(|n| n.used);
+    let mut rules = rules.to_vec();
+    rules.retain(|r| r.id != "names.folder" || names.is_some());
+    let report = evaluate(&rules, &ctx)?;
     Ok(Gathered {
         palace: p.root.display().to_string(),
         layout: reading.layout,
@@ -1700,6 +1722,7 @@ fn gather(rules: &[Rule], args: Args) -> Result<Gathered, Error> {
         crystals: reading.crystals.len(),
         legacy: reading.notes.len(),
         unread: reading.unread.clone(),
+        names,
         report,
     })
 }
@@ -2734,6 +2757,7 @@ mod tests {
             crystals_considered: crystals,
             legacy_lines_not_counted: 0,
             files_unread: &[],
+            names: None,
             rules: &report.rules,
             findings: &report.findings,
         }

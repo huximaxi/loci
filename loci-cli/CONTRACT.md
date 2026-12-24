@@ -120,6 +120,11 @@ A file with the word `template` or `templates` in its name is not a handover: th
 `templates/`, is skipped too and an older one is printed. Files with the same modification time
 resolve to the path that sorts last, compared directory by directory (`a/HANDOVER.md` sorts before
 `a-b/HANDOVER.md`). Exit 2: no workfolder, no handover.
+A root marker's frontmatter may name folders: `names:`, then an indented `key: folder` line for each.
+An `.md` file directly in the folder named for `handovers` is a handover too, beside the usual ones;
+`synthesis` is for other programs. A value is a path from the workfolder root to an existing folder
+that loci searches and that is inside it, links followed. The first marker to give a key wins. A line
+that is not used is said on stderr here and by `loci check` (`names.folder`); the exit code stays.
 `--json` keys: `path`, `content`.
 
 ### `loci check`
@@ -146,7 +151,8 @@ files do not change the exit code. Rules are registered one at a time; a rule sh
 workfolder that makes it fire, one that does not, and the `path:line` its planted one must point at,
 held in CI.
 `--json` keys: `palace`, `layout`, `scope`, `as_of`, `rules_run`, `crystals_considered`,
-`legacy_lines_not_counted`, `files_unread` (root-relative paths), `rules`, `findings`. Each entry of
+`legacy_lines_not_counted`, `files_unread` (root-relative paths), `rules`, `findings`,
+and, only with a `names:` list, `names` (each key in use, with its folder). Each entry of
 `rules` is `id`, `severity`, `summary`, `finding_count`, in the order the rules run; each entry of
 `findings` is `rule`, `severity` (`warn` or `fail`), `message` and `locations`, a list of `path`
 (relative to the workfolder, `/`-separated) and `line` (1-based). Findings are ordered by their
@@ -193,7 +199,8 @@ still holds crystal lines or frontmatter keys is one finding, located at its fir
 for frontmatter only): from 3.0 only `PALACE.md` is read at the root. A legacy marker that is the
 same file as `PALACE.md` (a hard or symbolic link) is not named. `gated.pattern` (`warn`), a `gated:` pattern in a
 root marker's frontmatter that `loci hook gate` cannot read and so leaves out, located at its line
-(see `gate` under `loci hook` for what reads). With `--injection`, four more, each `warn` and
+(see `gate` under `loci hook` for what reads). `names.folder` (`warn`), a line of a `names:` list that is
+not used (see `loci handover`); it runs only when there is a list. With `--injection`, four more, each `warn` and
 each located at the line: `injection.override`, `injection.role-shift`, `injection.fake-boundary`
 and `injection.agent-address`. They read every `.md` file under the workfolder (not hidden
 directories, `node_modules`, `target`, `cron` or a nested workfolder), up to 8 MiB each, and skip a phrase that stands

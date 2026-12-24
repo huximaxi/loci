@@ -60,3 +60,42 @@ fn a_room_crystal_wins_over_a_garden_one_with_the_same_slug() {
     assert_eq!(code, Some(0), "{out}");
     assert!(out.contains("from the room"), "{out}");
 }
+
+/// A `names:` list adds a folder for `loci handover` and `loci check`; without one neither says a
+/// word about it; a link that leads out, or to the root, is refused out loud by both.
+#[cfg(unix)]
+#[test]
+fn a_names_list_adds_a_folder_inside_the_workfolder() {
+    let root = scratch("names");
+    fs::create_dir_all(root.join("rooms/work")).unwrap();
+    fs::create_dir(root.join("notes")).unwrap();
+    fs::write(root.join("rooms/work/AGENTS.md"), "---\ntype: anchor\n---\n2026-11-01: a draft went out to Bo\n").unwrap();
+    fs::write(root.join("notes/2026-11-20.md"), "from notes\n").unwrap();
+    let elsewhere = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/check/names.folder/clean/notes");
+    for (to, link) in [("notes", "log"), (elsewhere, "out"), (".", "self")] {
+        std::os::unix::fs::symlink(to, root.join(link)).unwrap();
+    }
+    let run = |args: &[&str]| {
+        let o = Command::new(BIN).args(args).arg("--workfolder").arg(&root).env("HOME", &root).output().unwrap();
+        [o.stdout, o.stderr].map(|b| String::from_utf8_lossy(&b).into_owned())
+    };
+    for (list, found, names) in [
+        ("title: a", false, "null"),
+        ("names:\n  handovers: notes/", true, r#"{"handovers":"notes"}"#),
+        ("names:\n  handovers: log", true, r#"{"handovers":"log"}"#),
+        ("names:\n  handovers: out", false, "{}"),
+        ("names:\n  handovers: self", false, "{}"),
+    ] {
+        fs::write(root.join("PALACE.md"), format!("---\n{list}\n---\n# w\n")).unwrap();
+        let [out, err] = run(&["handover"]);
+        let json = &run(&["check", "--json", "--as-of", "2026-11-24"])[0];
+        let report: serde_json::Value = serde_json::from_str(json).unwrap();
+        assert_eq!(out, if found { "from notes\n" } else { "" }, "{list}");
+        assert_eq!(report["names"].to_string(), names, "{list}");
+        assert_eq!(json.contains("\"names"), names != "null", "{list}: {json}");
+        let said = [err.starts_with("loci: PALACE.md:3: "), report["findings"].to_string().contains("names.folder")];
+        assert_eq!(said, [names == "{}"; 2], "{list}: {err}");
+        assert_eq!(json.contains("latest handover (2026-11-20)"), found, "{list}: {json}");
+    }
+    let _ = fs::remove_dir_all(&root);
+}

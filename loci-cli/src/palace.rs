@@ -393,7 +393,8 @@ fn beats(
 }
 
 /// Return the newest handover: an `.md` file with HANDOVER in its name (any case), or one that sits
-/// directly in a `handovers/` directory (any case). Hidden files and directories, `node_modules`,
+/// directly in a `handovers/` directory (any case) or in the folder the workfolder's `names:` list
+/// gives for `handovers` (see [`crate::names`]). Hidden files and directories, `node_modules`,
 /// `target` and a directory named `templates` (any case) are not searched.
 /// A template is not a handover: a file with the word "template" in its name is skipped (see
 /// [`says_template`]), so a freshly copied `handover-template.md` cannot win on mtime. A real
@@ -415,8 +416,10 @@ pub fn latest_handover(p: &Palace) -> Option<PathBuf> {
 /// [`latest_handover`], in no particular order.
 pub fn handovers(p: &Palace) -> Vec<(std::time::SystemTime, PathBuf)> {
     let mut found = Vec::new();
+    let names = crate::names::read(p);
     let mut stack = vec![p.root.clone()];
     while let Some(d) = stack.pop() {
+        let named = names.as_ref().is_some_and(|n| n.is_handovers(p, &d));
         let Ok(entries) = fs::read_dir(&d) else {
             continue;
         };
@@ -436,7 +439,8 @@ pub fn handovers(p: &Palace) -> Vec<(std::time::SystemTime, PathBuf)> {
             if !is_md || says_template(&name) {
                 continue;
             }
-            let looks_like_handover = name.to_uppercase().contains("HANDOVER")
+            let looks_like_handover = named
+                || name.to_uppercase().contains("HANDOVER")
                 || d.file_name()
                     .map(|n| n.to_string_lossy().to_lowercase() == "handovers")
                     .unwrap_or(false);
