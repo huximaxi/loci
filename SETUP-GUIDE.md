@@ -235,7 +235,7 @@ my-workfolder/
       AGENTS.md                ← where you start (the room file); add a room when a kind of work asks for one
   garden/                      ← ideas worth growing, one plant per file (quiet until you keep one)
   skills/                      ← session open and close, maintenance (loci new writes these)
-  .staged/                     ← proposals waiting for your yes (only its README until a hook asks for one)
+  .staged/                     ← proposals waiting for your yes (only its README until something proposes one)
   _templates/                  ← the templates folder (keep for reference)
 ```
 
