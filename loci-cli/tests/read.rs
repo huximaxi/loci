@@ -67,12 +67,12 @@ fn a_room_crystal_wins_over_a_garden_one_with_the_same_slug() {
 #[test]
 fn a_names_list_adds_a_folder_inside_the_workfolder() {
     let root = scratch("names");
-    fs::create_dir_all(root.join("rooms/work")).unwrap();
+    fs::create_dir_all(root.join("work")).unwrap();
     fs::create_dir(root.join("notes")).unwrap();
-    fs::write(root.join("rooms/work/AGENTS.md"), "---\ntype: anchor\n---\n2026-11-01: a draft went out to Bo\n").unwrap();
+    fs::write(root.join("work/AGENTS.md"), "---\ntype: anchor\n---\n2026-11-01: a draft went out to Bo\n").unwrap();
     fs::write(root.join("notes/2026-11-20.md"), "from notes\n").unwrap();
     let elsewhere = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/check/names.folder/clean/notes");
-    for (to, link) in [("notes", "log"), (elsewhere, "out"), (".", "self")] {
+    for (to, link) in [("notes", "log"), (elsewhere, "out"), (".", "self"), ("PALACE.md", "CLAUDE.md")] {
         std::os::unix::fs::symlink(to, root.join(link)).unwrap();
     }
     let run = |args: &[&str]| {
@@ -84,7 +84,7 @@ fn a_names_list_adds_a_folder_inside_the_workfolder() {
         ("names:\n  handovers: notes/", true, r#"{"handovers":"notes"}"#),
         ("names:\n  handovers: log", true, r#"{"handovers":"log"}"#),
         ("names:\n  handovers: out", false, "{}"),
-        ("names:\n  handovers: self", false, "{}"),
+        ("names:\n  handovers: self", false, "{}"), ("names:\n  handovers: work/../notes", false, "{}"),
     ] {
         fs::write(root.join("PALACE.md"), format!("---\n{list}\n---\n# w\n")).unwrap();
         let [out, err] = run(&["handover"]);

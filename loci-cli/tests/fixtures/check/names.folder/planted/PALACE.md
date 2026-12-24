@@ -1,8 +1,8 @@
 ---
 names:
   handovers: /tmp/notes
-  handovers: ../notes
-  handovers: notes//old
+  handovers: rooms/../rooms/work
+  handovers: rooms//work
   handovers: .hidden/notes
   handovers: templates/
   handovers: notes\old
