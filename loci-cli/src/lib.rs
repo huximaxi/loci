@@ -383,7 +383,7 @@ const DOORS: &[(&str, &str)] = &[
     ),
     (
         "Templates kit",
-        "scaffold a new workfolder to fork: roles, skills, structure",
+        "scaffold a new workfolder to fork: guides, file templates, structure",
     ),
 ];
 
@@ -1340,7 +1340,7 @@ fn cmd_new(path: &Path, force: bool, json: bool) -> Result<(), Error> {
         "  2. Run `loci status --workfolder {}` to confirm it reads.",
         path.display()
     );
-    println!("  3. The full templates kit (roles, more skills) is at loci.garden.");
+    println!("  3. The full templates kit (guides, file templates) is at loci.garden.");
     Ok(())
 }
 

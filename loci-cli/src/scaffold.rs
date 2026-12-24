@@ -3,7 +3,7 @@
 //! The starter content is embedded in the binary (not read from `templates/` at
 //! runtime), so a `cargo install`ed `loci` can lay down a workfolder with no network
 //! and no external files. This is a *minimal* working workfolder plus the four
-//! lifecycle skills; the full templates kit (roles, more skills) is the
+//! lifecycle skills; the full templates kit (guides, file templates) is the
 //! richer door at loci.garden.
 
 use std::path::{Path, PathBuf};
@@ -175,7 +175,7 @@ or `◆`, or tell your AI to. What you state yourself can start higher.
 - At session close, run the `session-close` skill.
 
 ## More
-This is a starter workfolder. The full templates kit (roles, more skills) is the
+This is a starter workfolder. The full templates kit (guides, file templates) is the
 richer door: loci.garden.
 "#;
 

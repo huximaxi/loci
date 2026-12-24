@@ -16,6 +16,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   it, and `loci audit` counts each one as a record that failed to write. The 2.x releases keep them all.
 - `loci new` no longer offers `loci init`. It ends after its three next steps and asks nothing.
 - `templates/hooks/claude-code/receipt.json`, the hook entry for `loci hook read`, leaves with it.
+- `loci new`, the starter `PALACE.md` and `loci overview` no longer say that the full kit has roles and
+  more skills. Those leave it at 3.0; it keeps guides and file templates.
 
 ### Added
 - `loci recall --current` leaves superseded crystals out of the answer and says how many it hid

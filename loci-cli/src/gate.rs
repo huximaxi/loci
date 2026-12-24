@@ -3,7 +3,7 @@
 //! An agent host calls this before its file tools write (Claude Code: a PreToolUse hook on
 //! `Write`, `Edit` and `MultiEdit`). When the write would land on a gated kind it answers
 //! "ask", so the person approves or refuses in the host's own prompt. The gated kinds are the
-//! acts the monitor skill names, detectable from the path and the file alone:
+//! ones that can be told from the path and the file alone:
 //!
 //! - the entry file (a root marker: `WORKFOLDER.md`, `PALACE.md`, `CLAUDE.md`, `AGENTS.md`);
 //! - the local map (`LOCAL_MAP.md` at the root);
