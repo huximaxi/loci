@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Removed (3.0)
+- The empty `discoveries/` shelf retires.
+
 ### Added
 - `loci recall --current` leaves superseded crystals out of the answer and says how many it hid
   (`hidden_superseded` in `--json`). Without the flag nothing changes: they still rank after the

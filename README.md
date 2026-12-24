@@ -54,9 +54,8 @@ build it. See [loci-cli/README.md](loci-cli/README.md).
 The CLI, the kit and the methodology share one version line (2.7.0, format 2). Changes:
 [CHANGELOG.md](CHANGELOG.md) · method: [PALACE-METHODOLOGY.md](PALACE-METHODOLOGY.md).
 
-## Share and contribute
+## Contribute
 
-Show what your workfolder became in [`discoveries/`](discoveries/). To change loci itself,
-see [CONTRIBUTING.md](CONTRIBUTING.md).
+To change loci itself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 MIT · © 2026 themapisnory OÜ · [loci.garden](https://loci.garden)
