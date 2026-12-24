@@ -120,6 +120,9 @@ A file with the word `template` or `templates` in its name is not a handover: th
 `templates/`, is skipped too and an older one is printed. Files with the same modification time
 resolve to the path that sorts last, compared directory by directory (`a/HANDOVER.md` sorts before
 `a-b/HANDOVER.md`). Exit 2: no workfolder, no handover.
+Only a regular file whose real path is inside the workfolder counts. A link to a file or folder inside it
+is followed. A link that leads out, a broken link or a named pipe is skipped and said on stderr by its
+path, never by its content; the other handovers still count. Exit 2 when none is left.
 A root marker's frontmatter may name folders: `names:`, then an indented `key: folder` line for each.
 An `.md` file kept in the folder named for `handovers` (not below it, not a link to a file elsewhere) is
 one too, beside the usual ones; `synthesis` is for other programs. A value is a path from the workfolder
@@ -170,7 +173,8 @@ across rooms under `--scope workfolder`; one finding per group, located at each 
 in path and line order. No date is an input, and the message never picks a winner by date. `anchor.stale` (`warn`), an anchor (`type: anchor`)
 whose newest dated line is more than 7 days older than the latest handover by the date in its file
 name, or that has no dated line, or when no handover is dated; located at the anchor's line (line 1
-when it has none), then, when a handover is dated, its first line (`templates/format-2.md`, Anchors and handovers). `budget.entry` (`warn`), a
+when it has none), then, when a handover is dated, its first line (`templates/format-2.md`, Anchors and handovers);
+a dated handover reached by a link that leads out of the workfolder does not count, and stderr says so. `budget.entry` (`warn`), a
 root entry file (`PALACE.md`, `WORKFOLDER.md`, `CLAUDE.md`, `AGENTS.md`) or room file longer than its
 budget, located at the line past it; a file linked to another one is checked once. The budget is 200
 lines unless a root marker's frontmatter sets `entry_budget: N` (a whole number above 0; the first

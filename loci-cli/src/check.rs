@@ -989,9 +989,11 @@ fn side_files(ctx: &Ctx) -> Vec<(PathBuf, String)> {
 /// `.md` file with HANDOVER in its name (any case) or one directly in a `handovers/` directory or in
 /// the folder `names:` gives. Its date is the newest real date in its name, never the time the file
 /// was last touched: a checkout, a copy or a bulk edit moves that. A name with no date, or only dates
-/// after `--as-of`, gives no handover. Two on the same date resolve to the smaller path.
+/// after `--as-of`, gives no handover. Two on the same date resolve to the smaller path. A link
+/// that leads out of the workfolder gives none, as for `loci handover`; stderr says so.
 fn latest_dated_handover(ctx: &Ctx, files: &[(PathBuf, String)]) -> Option<(String, String)> {
     let mut best: Option<(String, String)> = None;
+    let mut out: Vec<&str> = Vec::new();
     let names = crate::names::read(ctx.palace).unwrap_or_default();
     for (path, rel) in files {
         let mut parts: Vec<&str> = rel.split('/').collect();
@@ -1007,12 +1009,23 @@ fn latest_dated_handover(ctx: &Ctx, files: &[(PathBuf, String)]) -> Option<(Stri
         let Some(d) = dates_in(name).into_iter().filter(|d| *d <= ctx.as_of).max() else {
             continue;
         };
+        if !crate::palace::stays_inside(ctx.palace, path) {
+            out.push(rel);
+            continue;
+        }
         if best
             .as_ref()
             .is_none_or(|(bd, bp)| d > bd.as_str() || (d == bd && rel < bp))
         {
             best = Some((d.to_string(), rel.clone()));
         }
+    }
+    if let Some(first) = out.first() {
+        let more = if out.len() > 1 { format!(" (and {} more)", out.len() - 1) } else { String::new() };
+        eprintln!(
+            "loci: {}{more} leads out of the workfolder. It is not counted as a handover.",
+            crate::recall::plain(first)
+        );
     }
     best
 }

@@ -392,30 +392,46 @@ fn beats(
     modified > best.0 || (modified == best.0 && path > best.1.as_path())
 }
 
-/// Return the newest handover: an `.md` file with HANDOVER in its name (any case), or one that sits
+/// Whether `path`, links followed, is in the workfolder. A broken link is not.
+pub(crate) fn stays_inside(p: &Palace, path: &Path) -> bool {
+    matches!((fs::canonicalize(&p.root), fs::canonicalize(path)), (Ok(root), Ok(real)) if real.starts_with(&root))
+}
+
+/// The handovers of a workfolder, in no particular order.
+pub struct Handovers {
+    /// Each handover with its mtime.
+    pub found: Vec<(std::time::SystemTime, PathBuf)>,
+    /// Each path that has a handover's name, or is a linked folder, and is not used, with why.
+    pub skipped: Vec<(PathBuf, &'static str)>,
+}
+
+impl Handovers {
+    /// The newest one. Two files with the same mtime resolve to the greater path (see [`beats`]), so
+    /// the answer does not depend on the order the disk lists them.
+    pub fn newest(self) -> Option<PathBuf> {
+        let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
+        for (modified, path) in self.found {
+            match &best {
+                Some(b) if !beats(modified, &path, b) => {}
+                _ => best = Some((modified, path)),
+            }
+        }
+        best.map(|(_, p)| p)
+    }
+}
+
+/// Every handover in the workfolder: an `.md` file with HANDOVER in its name (any case), or one that sits
 /// directly in a `handovers/` directory (any case) or in the folder the workfolder's `names:` list
 /// gives for `handovers` (see [`crate::names`]). Hidden files and directories, `node_modules`,
 /// `target` and a directory named `templates` (any case) are not searched.
 /// A template is not a handover: a file with the word "template" in its name is skipped (see
 /// [`says_template`]), so a freshly copied `handover-template.md` cannot win on mtime. A real
 /// handover named that way, or kept under `templates/`, is skipped too and an older one is returned.
-/// Two files with the same mtime resolve to the greater path (see [`beats`]), so the answer does
-/// not depend on the order the disk lists them.
-pub fn latest_handover(p: &Palace) -> Option<PathBuf> {
-    let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
-    for (modified, path) in handovers(p) {
-        match &best {
-            Some(b) if !beats(modified, &path, b) => {}
-            _ => best = Some((modified, path)),
-        }
-    }
-    best.map(|(_, p)| p)
-}
-
-/// Every handover in the workfolder with its mtime, found by the same walk and name rules as
-/// [`latest_handover`], in no particular order.
-pub fn handovers(p: &Palace) -> Vec<(std::time::SystemTime, PathBuf)> {
-    let mut found = Vec::new();
+/// The workfolder may be someone else's: only a regular file whose real path is inside it counts, and
+/// a linked folder that leads out is not entered. What is skipped for that is listed, never opened.
+pub fn handovers(p: &Palace) -> Handovers {
+    const LEADS_OUT: &str = "is a link that leads out of the workfolder";
+    let (mut found, mut skipped) = (Vec::new(), Vec::new());
     let names = crate::names::read(p);
     let mut stack = vec![p.root.clone()];
     while let Some(d) = stack.pop() {
@@ -428,9 +444,15 @@ pub fn handovers(p: &Palace) -> Vec<(std::time::SystemTime, PathBuf)> {
                 continue;
             }
             let path = entry.path();
+            // Only a link can lead out: the walk starts at the root and enters no folder outside it.
+            let link = entry.file_type().is_ok_and(|t| t.is_symlink());
             if path.is_dir() {
                 if !name.eq_ignore_ascii_case("templates") && !nested_workfolder(&path, p) {
-                    stack.push(path);
+                    if link && !stays_inside(p, &path) {
+                        skipped.push((path, LEADS_OUT));
+                    } else {
+                        stack.push(path);
+                    }
                 }
                 continue;
             }
@@ -446,6 +468,17 @@ pub fn handovers(p: &Palace) -> Vec<(std::time::SystemTime, PathBuf)> {
             if !looks_like_handover {
                 continue;
             }
+            // `metadata` follows a link; it does not open the file, so a named pipe cannot hang it.
+            let why = match fs::metadata(&path) {
+                Err(_) if link => Some("is a broken link"),
+                Err(_) => Some("cannot be read"),
+                Ok(_) if link && !stays_inside(p, &path) => Some(LEADS_OUT),
+                Ok(real) => (!real.is_file()).then_some("is not a regular file"),
+            };
+            if let Some(why) = why {
+                skipped.push((path, why));
+                continue;
+            }
             if let Ok(meta) = entry.metadata() {
                 if let Ok(modified) = meta.modified() {
                     found.push((modified, path));
@@ -453,7 +486,8 @@ pub fn handovers(p: &Palace) -> Vec<(std::time::SystemTime, PathBuf)> {
             }
         }
     }
-    found
+    skipped.sort();
+    Handovers { found, skipped }
 }
 
 #[cfg(test)]
@@ -512,11 +546,11 @@ mod tests {
         // either rule, the second by the name rule alone; the directory rule has its own test.
         aged(&root, "templates/handover-template.md", 10);
         aged(&root, "handovers/HANDOVER-TEMPLATE.md", 20);
-        assert_eq!(latest_handover(&p), Some(real.clone()));
+        assert_eq!(handovers(&p).newest(), Some(real.clone()));
 
         // With the real handover gone the templates alone are no handover.
         fs::remove_file(&real).unwrap();
-        assert_eq!(latest_handover(&p), None);
+        assert_eq!(handovers(&p).newest(), None);
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -527,7 +561,7 @@ mod tests {
         let (root, p) = workfolder("handover_template_case");
         let real = aged(&root, "handovers/HANDOVER_2026-11-24.md", 3600);
         aged(&root, "TEMPLATES/HANDOVER_blank.md", 30);
-        assert_eq!(latest_handover(&p), Some(real));
+        assert_eq!(handovers(&p).newest(), Some(real));
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -536,7 +570,7 @@ mod tests {
         let (root, p) = workfolder("handover_order");
         aged(&root, "handovers/HANDOVER_2026-11-20.md", 7200);
         let newer = aged(&root, "handovers/HANDOVER_2026-11-24.md", 60);
-        assert_eq!(latest_handover(&p), Some(newer));
+        assert_eq!(handovers(&p).newest(), Some(newer));
 
         // Same mtime, end to end: the later name wins. Whether this alone would catch a
         // first-listed-wins walk depends on the order this disk lists the files in, so the tie
@@ -546,7 +580,7 @@ mod tests {
         stamped(&root2, "handovers/HANDOVER_2026-11-20.md", t);
         stamped(&root2, "handovers/HANDOVER_2026-11-22.md", t);
         let later = stamped(&root2, "handovers/HANDOVER_2026-11-24.md", t);
-        assert_eq!(latest_handover(&p2), Some(later));
+        assert_eq!(handovers(&p2).newest(), Some(later));
         let _ = fs::remove_dir_all(&root);
         let _ = fs::remove_dir_all(&root2);
     }
@@ -623,7 +657,7 @@ mod tests {
         let (root, p) = workfolder("handover_letters");
         aged(&root, "handovers/HANDOVER_2026-11-20.md", 7200);
         let newest = aged(&root, "handovers/HANDOVER_2026-11-26_contemplate.md", 30);
-        assert_eq!(latest_handover(&p), Some(newest));
+        assert_eq!(handovers(&p).newest(), Some(newest));
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -633,7 +667,7 @@ mod tests {
         aged(&root, "handovers/HANDOVER_2026-11-20.md", 7200);
         aged(&root, "templated/HANDOVER_2026-11-25.md", 600);
         let newest = aged(&root, "contemplate/HANDOVER_2026-11-26.md", 30);
-        assert_eq!(latest_handover(&p), Some(newest));
+        assert_eq!(handovers(&p).newest(), Some(newest));
         let _ = fs::remove_dir_all(&root);
     }
 
