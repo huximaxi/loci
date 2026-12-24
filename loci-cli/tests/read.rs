@@ -193,14 +193,20 @@ fn a_broken_handover_link_is_skipped_and_said() {
     let _ = fs::remove_dir_all(&top);
 }
 
-/// A named pipe is never opened: reading one waits for a writer that does not come.
+/// A named pipe is never opened: reading one waits for a writer that does not come. The same holds in
+/// a folder the `names:` list gives.
 #[cfg(unix)]
 #[test]
 fn a_named_pipe_is_not_a_handover() {
     let top = from_someone_else("pipe");
-    let made = Command::new("mkfifo").arg(top.join("w/handovers/2026-11-23.md")).status().unwrap();
-    assert!(made.success());
-    let said = "loci: handovers/2026-11-23.md is not a regular file. It is skipped.\n";
-    assert_eq!(run_on(&top, &["handover"]), (Some(0), "good\n".into(), said.into()));
+    fs::write(top.join("w/PALACE.md"), "---\nnames:\n  handovers: notes\n---\n# w\n").unwrap();
+    fs::create_dir(top.join("w/notes")).unwrap();
+    for pipe in ["handovers/2026-11-23.md", "notes/2026-11-23.md"] {
+        let made = Command::new("mkfifo").arg(top.join("w").join(pipe)).status().unwrap();
+        assert!(made.success());
+        let said = format!("loci: {pipe} is not a regular file. It is skipped.\n");
+        assert_eq!(run_on(&top, &["handover"]), (Some(0), "good\n".into(), said), "{pipe}");
+        fs::remove_file(top.join("w").join(pipe)).unwrap();
+    }
     let _ = fs::remove_dir_all(&top);
 }
