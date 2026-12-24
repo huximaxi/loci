@@ -124,6 +124,8 @@ resolve to the path that sorts last, compared directory by directory (`a/HANDOVE
 Only a regular file whose real path is inside the workfolder counts. A link to a file or folder inside it
 is followed. A link that leads out, a broken link or a named pipe is skipped and said on stderr by its
 path, never by its content; the other handovers still count. Exit 2 when none is left.
+One link out is followed: a `_palace/` at the root (legacy layout). stderr says where it leads. A link that
+leads out of that folder again is skipped.
 Links that lead back up, or to each other, end: a folder is searched under one name, its own if it has one.
 A root marker's frontmatter may name folders: `names:`, then an indented `key: folder` line for each.
 An `.md` file kept in the folder named for `handovers` (not below it, not a link to a file elsewhere) is
