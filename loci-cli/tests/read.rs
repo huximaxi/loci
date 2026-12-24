@@ -72,7 +72,8 @@ fn a_names_list_adds_a_folder_inside_the_workfolder() {
     fs::write(root.join("work/AGENTS.md"), "---\ntype: anchor\n---\n2026-11-01: a draft went out to Bo\n").unwrap();
     fs::write(root.join("notes/2026-11-20.md"), "from notes\n").unwrap();
     let elsewhere = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/check/names.folder/clean/notes");
-    for (to, link) in [("notes", "log"), (elsewhere, "out"), (".", "self"), ("PALACE.md", "CLAUDE.md")] {
+    for (to, link) in [("notes", "log"), (elsewhere, "out"), (".", "self"), ("PALACE.md", "CLAUDE.md"),
+        ("../out/2026-11-20.md", "notes/2026-11-22.md"), ("nowhere", "notes/2026-11-21.md")] {
         std::os::unix::fs::symlink(to, root.join(link)).unwrap();
     }
     let run = |args: &[&str]| {

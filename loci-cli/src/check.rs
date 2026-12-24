@@ -1000,7 +1000,7 @@ fn latest_dated_handover(ctx: &Ctx, files: &[(PathBuf, String)]) -> Option<(Stri
             || parts
                 .last()
                 .is_some_and(|d| d.eq_ignore_ascii_case("handovers"))
-            || path.parent().is_some_and(|d| names.is_handovers(ctx.palace, d));
+            || names.is_handovers(ctx.palace, path);
         if !is_handover {
             continue;
         }

@@ -121,10 +121,10 @@ A file with the word `template` or `templates` in its name is not a handover: th
 resolve to the path that sorts last, compared directory by directory (`a/HANDOVER.md` sorts before
 `a-b/HANDOVER.md`). Exit 2: no workfolder, no handover.
 A root marker's frontmatter may name folders: `names:`, then an indented `key: folder` line for each.
-An `.md` file directly in the folder named for `handovers` is a handover too, beside the usual ones;
-`synthesis` is for other programs. A value is a path from the workfolder root to an existing folder
-that loci searches and that is inside it, links followed. The first marker to give a key wins. A line
-that is not used is said on stderr here and by `loci check` (`names.folder`); the exit code stays.
+An `.md` file kept in the folder named for `handovers` (not below it, not a link to a file elsewhere) is
+one too, beside the usual ones; `synthesis` is for other programs. A value is a path from the workfolder
+root to an existing folder in it that loci searches, links followed. The first marker to give a key
+wins. A line not used is said on stderr here and by `loci check` (`names.folder`); the exit code stays.
 `--json` keys: `path`, `content`.
 
 ### `loci check`

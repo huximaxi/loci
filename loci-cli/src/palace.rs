@@ -419,7 +419,6 @@ pub fn handovers(p: &Palace) -> Vec<(std::time::SystemTime, PathBuf)> {
     let names = crate::names::read(p);
     let mut stack = vec![p.root.clone()];
     while let Some(d) = stack.pop() {
-        let named = names.as_ref().is_some_and(|n| n.is_handovers(p, &d));
         let Ok(entries) = fs::read_dir(&d) else {
             continue;
         };
@@ -439,11 +438,11 @@ pub fn handovers(p: &Palace) -> Vec<(std::time::SystemTime, PathBuf)> {
             if !is_md || says_template(&name) {
                 continue;
             }
-            let looks_like_handover = named
-                || name.to_uppercase().contains("HANDOVER")
+            let looks_like_handover = name.to_uppercase().contains("HANDOVER")
                 || d.file_name()
                     .map(|n| n.to_string_lossy().to_lowercase() == "handovers")
-                    .unwrap_or(false);
+                    .unwrap_or(false)
+                || names.as_ref().is_some_and(|n| n.is_handovers(p, &path));
             if !looks_like_handover {
                 continue;
             }

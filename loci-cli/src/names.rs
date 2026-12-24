@@ -39,10 +39,10 @@ pub fn read(p: &palace::Palace) -> Option<Names> {
 }
 
 impl Names {
-    /// Whether `dir` is the folder named for handovers, by whatever path it was reached.
-    pub fn is_handovers(&self, p: &palace::Palace, dir: &Path) -> bool {
+    /// Whether `file` is kept in the folder named for handovers: a link to a file elsewhere is not.
+    pub fn is_handovers(&self, p: &palace::Palace, file: &Path) -> bool {
         let named = self.used.get("handovers").and_then(|rel| canonicalize(p.root.join(rel)).ok());
-        named.is_some() && canonicalize(dir).ok() == named
+        named.is_some_and(|dir| canonicalize(file).is_ok_and(|f| f.parent() == Some(&*dir)))
     }
 
     /// Puts one line of the list to use, or says why not. The first marker to give a key wins.
