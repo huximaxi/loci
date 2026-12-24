@@ -311,7 +311,7 @@ through use or through `update my workfolder`, one piece at a time. Do not ask f
 | More rooms | The `build-a-room` tutorial, when a second mode of thinking wants its own space |
 | Values | Crystallise from what the person protects, not from what they predict about themselves |
 | Daily routine, morning brief | The morning routine, once there is a rhythm to reflect |
-| Optional machinery (autodream, insight decay, entanglement, eval cadence) | `update my workfolder`, once settled and asking |
+| Optional machinery (autodream, insight decay) | `update my workfolder`, once settled and asking |
 | Obsidian, integrations | Much later, optional |
 
 ---
@@ -347,9 +347,9 @@ loci/
   FIRST-SESSION.md       ← quickstart card (for after setup)
   SETUP-GUIDE.md         ← manual setup reference
   PALACE-METHODOLOGY.md  ← the methodology version and full changelog
-  templates/             ← the kit: soul, rooms, crystals, garden, handovers, roles, skills
+  templates/             ← the kit: soul, rooms, crystals, garden, handovers, skills
   tutorials/             ← short flows, one per feature set
-  features/features.yaml ← the feature map (read by the feature helper)
+  features/features.yaml ← the feature map
 ```
 
 ---

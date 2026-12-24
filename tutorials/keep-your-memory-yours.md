@@ -54,8 +54,7 @@ workfolder remembers.
 
 ## Next
 
-`set-a-gate.md` (the outward gate this leans on) · `go-cross-tool.md` (the same ownership when
-memory travels between tools).
+`set-a-gate.md` (the outward gate this leans on).
 
 ---
 

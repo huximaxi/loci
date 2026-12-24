@@ -5,10 +5,9 @@
 # You do not need it to start.
 #
 # This file maps feature sets <-> shipped templates <-> use-cases <-> tutorials.
-# It is read by the feature-helper process (templates/feature-helper.md).
 
-version: 0.1
-updated: 2026-06-18
+version: 0.2
+updated: 2026-12-24
 
 feature_sets:
   - id: memory
@@ -22,43 +21,43 @@ feature_sets:
     name: Context Architecture
     value: The right context loads at the right time.
     does: Rooms, a priority retrieval hierarchy (L0-L3), a local map, and a tracker keep a large workfolder legible.
-    templates: [room-template.md, retrieval-hierarchy.md, local-map-template.md, _PALACE_CONTEXT.md, tracker.json]
+    templates: [room-template.md, retrieval-hierarchy.md, local-map-template.md, tracker.json]
     tutorial: tutorials/build-a-room.md
 
   - id: identity
-    name: Identity & Personas
+    name: Identity
     value: A companion that is someone, who knows who you are.
-    does: A soul file, a human-authored peer card, and named personas with their own gardens.
-    templates: [SOUL.md, peer-card-template.md, persona-template.md]
-    tutorial: tutorials/name-your-companion.md
+    does: A soul file that says who your companion is, written with you at the naming.
+    templates: [SOUL.md, first-session-protocol.md]
+    tutorial: templates/first-session-protocol.md
 
   - id: garden
     name: The Garden
     value: Ideas cultivated, not just stored.
-    does: One file per idea, a health pass that surfaces stale or ready plants, and seed-to-crystal graduation.
-    templates: [garden-template.md, garden-file-template.md, garden-health-template.md]
+    does: One file per idea, a stage on each, and seed-to-crystal graduation.
+    templates: [garden-template.md, garden-file-template.md]
     tutorial: tutorials/grow-the-garden.md
 
   - id: continuity
-    name: Continuity & Synthesis
+    name: Continuity
     value: No session starts cold.
-    does: Session deltas (handovers), a synthesis pass that proposes and never auto-applies, and scheduled housekeeping.
-    templates: [handover-template.md, synthesis-automation.md, scheduled-task-template.md]
+    does: Session deltas (handovers) and a close that writes them while the session is fresh.
+    templates: [handover-template.md, skills/session-close.md]
     tutorial: tutorials/close-and-reopen.md
 
   - id: trust
     name: Trust & Governance
     value: You decide what changes and what goes out, and checks decide whether it is right.
-    does: A named human-review gate and foreign-process quarantine for what may change; confirm-against-disk and a read-only structural audit for whether it is right (with the CLI, loci check and loci verify-cite too).
-    templates: [palace-audit-process.md, CLAUDE-master.md, .lociignore, quarantine-fixtures.md]
+    does: A named human-review gate and foreign-process quarantine for what may change; confirm-against-disk for whether it is right (with the CLI, loci check and loci verify-cite too).
+    templates: [CLAUDE-master.md, .lociignore, skills/quarantine.md]
     tutorial: tutorials/set-a-gate.md
 
   - id: interop
-    name: Interop & Evolution
+    name: Interop
     value: Works across every tool, federates to no one.
-    does: Reads memory left by other tools as data behind a gate, exports typed artifacts, and measures its own growth.
-    templates: [eval-framework.md, entanglement-template.md, output-primitive.md, friends/friend-template.md, obsidian-mindmap-starter.md, okf-interop.md]
-    tutorial: tutorials/go-cross-tool.md
+    does: Plain files in a written format any tool can read; memory left by other tools is read as data, behind a gate.
+    templates: [format-2.md, standards.md]
+    tutorial: SETUP-GUIDE.md  # the section "Your agent's entry file"
 
 use_cases:
   - id: researcher
@@ -73,14 +72,14 @@ use_cases:
     for: Code context across sessions, IDE-native, plain text in the repo.
     primary: [memory, context, interop]
     supporting: [identity, continuity, trust]
-    start: tutorials/go-cross-tool.md
+    start: tutorials/build-a-room.md
 
   - id: companion-keeper
     name: The Companion-keeper
     for: Building a named, persistent co-intelligence.
     primary: [memory, identity, continuity]
     supporting: [context, garden, interop]
-    start: tutorials/name-your-companion.md
+    start: templates/first-session-protocol.md
 
   - id: sovereign
     name: The Vault-keeper
@@ -101,7 +100,7 @@ use_cases:
     for: Moving across Claude, Cursor, and Codex without lock-in.
     primary: [interop]
     supporting: [memory, context, trust]
-    start: tutorials/go-cross-tool.md
+    start: SETUP-GUIDE.md  # the section "Your agent's entry file"
 
 # How to run it. The CLI is optional; the files are the point.
 run_modes:
@@ -112,4 +111,4 @@ run_modes:
     name: CLI
     how: An optional terminal door into the workfolder. IDE-friendly, zero GUI.
 
-# One tutorial per feature set ships in tutorials/.
+# Each feature set names one walkthrough; most are in tutorials/.

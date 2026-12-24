@@ -8,7 +8,7 @@ type: guide
 
 *A workfolder fills, decays, and stays readable. Four principles for memory that keeps its signal, not just its volume.*
 
-Most note systems only grow. They fill until search stops working and the oldest, truest facts are buried under the newest noise. A workfolder treats memory as a living store with a full lifecycle: things enter when they earn it, fade when they stop mattering, and stay inspectable the whole way through. These four principles state that lifecycle. The mechanics live in `crystals-guide.md` (the tiers) and `garden-health-template.md` (the surfacing pass); this page is the doctrine they serve.
+Most note systems only grow. They fill until search stops working and the oldest, truest facts are buried under the newest noise. A workfolder treats memory as a living store with a full lifecycle: things enter when they earn it, fade when they stop mattering, and stay inspectable the whole way through. These four principles state that lifecycle. The mechanics live in `crystals-guide.md` (the tiers); this page is the doctrine they serve.
 
 ---
 
@@ -62,7 +62,7 @@ A memory store you cannot read, or cannot prune, is not one you control. The pla
 
 Composting is reversible on purpose. Sometimes you want the opposite: a line that holds something that must not exist any more. That is a separate act, and it is yours.
 
-1. **Name where it lives.** The line itself, any copy in `.staged/`, any past export (an OKF bundle, a handover that quoted it), and the history of your version control.
+1. **Name where it lives.** The line itself, any copy in `.staged/`, any past export (an export folder, a handover that quoted it), and the history of your version control.
 2. **Ask first.** The agent lists the places and waits for your yes, like any delete. It never deletes to tidy.
 3. **Remove each place.** Rewriting version-control history is your act: on a shared repository it needs the repository owner, and a protected branch is not forced.
 4. **Check.** Search the workfolder for a phrase from the line. Nothing should answer.

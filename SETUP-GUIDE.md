@@ -76,7 +76,7 @@ templates/
 Start with `CLAUDE-master.md`. It's the most important file and takes 10 to 15 minutes. You fill it
 in and save it as your `PALACE.md`; the short entry-file pointer comes in Step 5.
 
-**What to ignore on day one.** The `templates/` folder holds more than these five, including guides for crystals, the garden, retrieval, and scheduled tasks, plus two optional shelves, `roles/` (filled role templates) and `skills/` (portable disciplines), and more besides. None of it is required. Start with the five above; the rest is there when you want it.
+**What to ignore on day one.** The `templates/` folder holds more than these five, including guides for crystals, the garden and retrieval, plus an optional shelf, `skills/` (portable disciplines), and more besides. None of it is required. Start with the five above; the rest is there when you want it.
 
 ---
 
@@ -235,11 +235,11 @@ my-workfolder/
       AGENTS.md                ← where you start (the room file); add a room when a kind of work asks for one
   garden/                      ← ideas worth growing, one plant per file (quiet until you keep one)
   skills/                      ← session open and close, maintenance (loci new writes these)
-  .staged/                     ← proposals waiting for your yes (only its README until a hook asks for one)
+  .staged/                     ← proposals waiting for your yes (only its README until something proposes one)
   _templates/                  ← the templates folder (keep for reference)
 ```
 
-**If your agent set you up** (via `AGENT-SETUP.md`), the garden already holds what the interview found: a first crystal in `garden/` and a first plant in `garden/plants/`. You start with one companion; roles from `templates/roles/` join one at a time, when you ask. Same workfolder; nothing above changes.
+**If your agent set you up** (via `AGENT-SETUP.md`), the garden already holds what the interview found: a first crystal in `garden/` and a first plant in `garden/plants/`. You start with one companion; roles join one at a time, when you ask. Same workfolder; nothing above changes.
 
 ---
 
