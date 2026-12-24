@@ -823,30 +823,13 @@ fn cmd_crystals(
 }
 
 fn collect_slugs(pal: &palace::Palace, dir: &std::path::Path) -> Vec<String> {
-    let mut slugs = Vec::new();
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(d) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&d) else {
-            continue;
-        };
-        for entry in entries.filter_map(|e| e.ok()) {
-            let name = entry.file_name().to_string_lossy().to_string();
-            if name.starts_with('.') || name == "node_modules" || name == "target" {
-                continue;
-            }
-            let p = entry.path();
-            if p.is_dir() {
-                if !palace::nested_workfolder(&p, pal) {
-                    stack.push(p);
-                }
-            } else if p.extension().and_then(|e| e.to_str()) == Some("md") {
-                if let Some(stem) = p.file_stem().and_then(|s| s.to_str()) {
-                    slugs.push(stem.to_string());
-                }
-            }
-        }
-    }
-    slugs
+    let files = palace::md_paths(pal, dir);
+    files.iter().filter_map(|f| Some(f.file_stem()?.to_str()?.to_string())).collect()
+}
+
+/// Says on stderr that a path of the workfolder is not read, and why. Its content is never said.
+fn say_skipped(p: &palace::Palace, path: &Path, why: &str) {
+    eprintln!("loci: {} {why}. It is skipped.", recall::plain(&format2::rel(&p.root, path)));
 }
 
 #[derive(Serialize)]
@@ -863,7 +846,11 @@ fn cmd_read(
     json: bool,
 ) -> Result<(), Error> {
     let p = require_palace(palace_arg)?;
-    let hits = palace::find_crystal(&p, slug, room);
+    let mut hits = palace::find_crystal(&p, slug, room);
+    hits.retain(|h| {
+        let why = palace::not_a_file(h);
+        why.inspect(|why| say_skipped(&p, h, why)).is_none()
+    });
     match hits.len() {
         0 => Err(Error::not_found(format!(
             "no crystal with slug '{slug}'{}",
@@ -907,7 +894,7 @@ fn cmd_handover(palace_arg: Option<PathBuf>, json: bool) -> Result<(), Error> {
     }
     let handovers = palace::handovers(&p);
     for (path, why) in &handovers.skipped {
-        eprintln!("loci: {} {why}. It is skipped.", recall::plain(&format2::rel(&p.root, path)));
+        say_skipped(&p, path, why);
     }
     let path = handovers
         .newest()

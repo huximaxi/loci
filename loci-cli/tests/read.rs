@@ -119,7 +119,7 @@ fn from_someone_else(name: &str) -> PathBuf {
     top
 }
 
-/// Runs a command on `top/w`: exit code, stdout, stderr. One that hangs is stopped after 20 seconds
+/// Runs a command on `top/w`: exit code, stdout, stderr. One that hangs is stopped after 10 seconds
 /// and has no exit code.
 #[cfg(unix)]
 fn run_on(top: &std::path::Path, args: &[&str]) -> (Option<i32>, String, String) {
@@ -132,7 +132,7 @@ fn run_on(top: &std::path::Path, args: &[&str]) -> (Option<i32>, String, String)
         .stderr(std::process::Stdio::piped())
         .spawn()
         .unwrap();
-    for _ in 0..200 {
+    for _ in 0..100 {
         if child.try_wait().unwrap().is_some() {
             break;
         }
@@ -207,6 +207,51 @@ fn a_named_pipe_is_not_a_handover() {
         let said = format!("loci: {pipe} is not a regular file. It is skipped.\n");
         assert_eq!(run_on(&top, &["handover"]), (Some(0), "good\n".into(), said), "{pipe}");
         fs::remove_file(top.join("w").join(pipe)).unwrap();
+    }
+    let _ = fs::remove_dir_all(&top);
+}
+
+/// `loci read` never opens a named pipe, and a broken link is named; a good file in another room
+/// with the same slug is still read.
+#[cfg(unix)]
+#[test]
+fn read_skips_a_broken_link_and_a_named_pipe_and_says_so() {
+    let top = from_someone_else("read-skips");
+    let work = top.join("w/rooms/work");
+    std::os::unix::fs::symlink("nowhere", work.join("gone.md")).unwrap();
+    assert!(Command::new("mkfifo").arg(work.join("pipe.md")).status().unwrap().success());
+    for (slug, why) in [("gone", "is a broken link"), ("pipe", "is not a regular file")] {
+        let said = format!("loci: rooms/work/{slug}.md {why}. It is skipped.\n");
+        let none = format!("{said}loci: no crystal with slug '{slug}'\n");
+        assert_eq!(run_on(&top, &["read", slug]), (Some(2), String::new(), none));
+        fs::create_dir_all(top.join("w/rooms/zoo")).unwrap();
+        fs::write(top.join("w/rooms/zoo/AGENTS.md"), "# zoo\n").unwrap();
+        fs::write(top.join("w/rooms/zoo").join(format!("{slug}.md")), "kept\n").unwrap();
+        assert_eq!(run_on(&top, &["read", slug]), (Some(0), "kept\n".into(), said));
+    }
+    let _ = fs::remove_dir_all(&top);
+}
+
+/// Links that lead back up, or to each other, end: each folder is searched once.
+#[cfg(unix)]
+#[test]
+fn links_that_loop_do_not_hang_a_command() {
+    let top = from_someone_else("loops");
+    let work = top.join("w/rooms/work");
+    fs::write(work.join("note.md"), "a note\n").unwrap();
+    for (to, link) in [(".", "a"), (".", "b"), ("..", "c"), ("../../handovers", "d")] {
+        std::os::unix::fs::symlink(to, work.join(link)).unwrap();
+    }
+    std::os::unix::fs::symlink("../rooms/work", top.join("w/handovers/e")).unwrap();
+    for (args, want) in [
+        (vec!["handover"], "good\n"),
+        (vec!["read", "note"], "a note\n"),
+        (vec!["status"], "files      : 3 .md files\n"),
+        (vec!["crystals", "--json"], "\"note\""),
+    ] {
+        let (code, out, err) = run_on(&top, &args);
+        assert_eq!((code, err.as_str()), (Some(0), ""), "{args:?}");
+        assert!(out.contains(want), "{args:?}: {out}");
     }
     let _ = fs::remove_dir_all(&top);
 }

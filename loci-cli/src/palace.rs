@@ -16,6 +16,7 @@
 //!
 //! Plain stdlib + std::fs, no shared crate.
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -290,10 +291,16 @@ pub fn list_rooms(p: &Palace) -> Vec<Room> {
     rooms
 }
 
-pub fn count_md_files(p: &Palace, dir: &Path) -> usize {
-    let mut count = 0;
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(d) = stack.pop() {
+/// The `.md` files of a folder and the folders in it, sorted: hidden names, `node_modules`, `target`
+/// and nested workfolders are left out. Links are followed; a folder reached twice is searched once,
+/// under its own name when it has one here, so links that loop end.
+pub(crate) fn md_paths(p: &Palace, dir: &Path) -> Vec<PathBuf> {
+    let (mut stack, mut linked, mut out) = (vec![dir.to_path_buf()], Vec::new(), Vec::new());
+    let mut seen = HashSet::new();
+    while let Some(d) = stack.pop().or_else(|| linked.pop()) {
+        if fs::canonicalize(&d).is_ok_and(|real| !seen.insert(real)) {
+            continue;
+        }
         let Ok(entries) = fs::read_dir(&d) else {
             continue;
         };
@@ -305,14 +312,32 @@ pub fn count_md_files(p: &Palace, dir: &Path) -> usize {
             let path = entry.path();
             if path.is_dir() {
                 if !nested_workfolder(&path, p) {
-                    stack.push(path);
+                    if is_link(&path) { linked.push(path) } else { stack.push(path) }
                 }
             } else if path.extension().and_then(|e| e.to_str()) == Some("md") {
-                count += 1;
+                out.push(path);
             }
         }
     }
-    count
+    out.sort();
+    out
+}
+
+fn is_link(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|m| m.is_symlink())
+}
+
+/// Why `path` cannot be read as a file, if it cannot. It is not opened, so a named pipe cannot hang it.
+pub(crate) fn not_a_file(path: &Path) -> Option<&'static str> {
+    match fs::metadata(path) {
+        Err(_) if is_link(path) => Some("is a broken link"),
+        Err(_) => Some("cannot be read"),
+        Ok(real) => (!real.is_file()).then_some("is not a regular file"),
+    }
+}
+
+pub fn count_md_files(p: &Palace, dir: &Path) -> usize {
+    md_paths(p, dir).len()
 }
 
 /// Find a crystal (`.md` file) by slug. If `room` is given, search only that room.
@@ -348,27 +373,8 @@ pub fn find_crystal(p: &Palace, slug: &str, room: Option<&str>) -> Vec<PathBuf> 
 }
 
 fn walk_for_slug(pal: &Palace, dir: &Path, slug_lc: &str, hits: &mut Vec<PathBuf>) {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.filter_map(|e| e.ok()) {
-        let name = entry.file_name().to_string_lossy().to_string();
-        if name.starts_with('.') || name == "node_modules" || name == "target" {
-            continue;
-        }
-        let p = entry.path();
-        if p.is_dir() {
-            if !nested_workfolder(&p, pal) {
-                walk_for_slug(pal, &p, slug_lc, hits);
-            }
-        } else if p.extension().and_then(|e| e.to_str()) == Some("md") {
-            if let Some(stem) = p.file_stem().and_then(|s| s.to_str()) {
-                if stem.to_lowercase() == slug_lc {
-                    hits.push(p);
-                }
-            }
-        }
-    }
+    let is_slug = |f: &PathBuf| f.file_stem().and_then(|s| s.to_str()).is_some_and(|s| s.to_lowercase() == slug_lc);
+    hits.extend(md_paths(pal, dir).into_iter().filter(is_slug));
 }
 
 /// Whether `name` has the word "template" in it: the name is cut at `-`, `_`, `.` and spaces, and
@@ -433,8 +439,13 @@ pub fn handovers(p: &Palace) -> Handovers {
     const LEADS_OUT: &str = "is a link that leads out of the workfolder";
     let (mut found, mut skipped) = (Vec::new(), Vec::new());
     let names = crate::names::read(p);
-    let mut stack = vec![p.root.clone()];
-    while let Some(d) = stack.pop() {
+    // As in [`md_paths`], a folder is searched once, and once more under the name `handovers`.
+    let (mut stack, mut linked, mut seen) = (vec![p.root.clone()], Vec::new(), HashSet::new());
+    while let Some(d) = stack.pop().or_else(|| linked.pop()) {
+        let usual = d.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase() == "handovers");
+        if fs::canonicalize(&d).is_ok_and(|real| !seen.insert((real, usual))) {
+            continue;
+        }
         let Ok(entries) = fs::read_dir(&d) else {
             continue;
         };
@@ -445,11 +456,13 @@ pub fn handovers(p: &Palace) -> Handovers {
             }
             let path = entry.path();
             // Only a link can lead out: the walk starts at the root and enters no folder outside it.
-            let link = entry.file_type().is_ok_and(|t| t.is_symlink());
+            let link = is_link(&path);
             if path.is_dir() {
                 if !name.eq_ignore_ascii_case("templates") && !nested_workfolder(&path, p) {
                     if link && !stays_inside(p, &path) {
                         skipped.push((path, LEADS_OUT));
+                    } else if link {
+                        linked.push(path);
                     } else {
                         stack.push(path);
                     }
@@ -461,20 +474,13 @@ pub fn handovers(p: &Palace) -> Handovers {
                 continue;
             }
             let looks_like_handover = name.to_uppercase().contains("HANDOVER")
-                || d.file_name()
-                    .map(|n| n.to_string_lossy().to_lowercase() == "handovers")
-                    .unwrap_or(false)
+                || usual
                 || names.as_ref().is_some_and(|n| n.is_handovers(p, &path));
             if !looks_like_handover {
                 continue;
             }
-            // `metadata` follows a link; it does not open the file, so a named pipe cannot hang it.
-            let why = match fs::metadata(&path) {
-                Err(_) if link => Some("is a broken link"),
-                Err(_) => Some("cannot be read"),
-                Ok(_) if link && !stays_inside(p, &path) => Some(LEADS_OUT),
-                Ok(real) => (!real.is_file()).then_some("is not a regular file"),
-            };
+            let out = || (link && !stays_inside(p, &path)).then_some(LEADS_OUT);
+            let why = not_a_file(&path).or_else(out);
             if let Some(why) = why {
                 skipped.push((path, why));
                 continue;

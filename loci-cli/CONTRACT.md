@@ -92,7 +92,7 @@ Layout, rooms and crystal counts by tier. Exit 2: no workfolder.
 `legacy_lines_not_counted`. `crystal_total` and each room's `crystals` are `.md` file counts (their
 1.x meaning); `tiered` is the format 2 count. None of them count a nested workfolder's files
 (see Resolving the workfolder): the keys and their meaning hold, and a workfolder holding a nested
-one reports smaller values than 2.3 did.
+one reports smaller values than 2.3 did. A folder that links reach twice in a room counts once there.
 
 ### `loci crystals`
 
@@ -103,7 +103,8 @@ List crystals. Argument: `--room <name>`. Exit 2: no workfolder, no such room.
 
 Print one crystal's file. Arguments: `<slug>` (case-insensitive), `--room <name>`. Without
 `--room` it looks in every room, then, when no room has the slug, in `garden/` at the root, where
-`crystals` also reads.
+`crystals` also reads. A broken link or a named pipe with that slug is skipped and said on stderr by its
+path; when nothing else has the slug, that is exit 2.
 Exit 2: no workfolder or no such crystal. Exit 3: the slug is in several rooms and no `--room`.
 `--json` keys: `slug`, `path`, `content`.
 
@@ -123,6 +124,7 @@ resolve to the path that sorts last, compared directory by directory (`a/HANDOVE
 Only a regular file whose real path is inside the workfolder counts. A link to a file or folder inside it
 is followed. A link that leads out, a broken link or a named pipe is skipped and said on stderr by its
 path, never by its content; the other handovers still count. Exit 2 when none is left.
+Links that lead back up, or to each other, end: a folder is searched under one name, its own if it has one.
 A root marker's frontmatter may name folders: `names:`, then an indented `key: folder` line for each.
 An `.md` file kept in the folder named for `handovers` (not below it, not a link to a file elsewhere) is
 one too, beside the usual ones; `synthesis` is for other programs. A value is a path from the workfolder
