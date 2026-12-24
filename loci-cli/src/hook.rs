@@ -4,8 +4,8 @@
 //! writes it. `loci hook gate` decides its ask in `gate.rs` and logs it through [`gate_line`] and
 //! [`append`].
 //!
-//! A hook must not get in the host's way: any failure exits 1 (never 2, which some hosts read
-//! as "block").
+//! A hook must not get in the host's way: a log line that cannot be written is dropped and the
+//! ask still prints, and no failure exits 2, which some hosts read as "block".
 
 use crate::{clock, Error, Outcome};
 use serde::{Deserialize, Serialize};

@@ -209,6 +209,30 @@ fn an_empty_window_still_shows_a_broken_chain() {
 }
 
 #[test]
+fn the_latest_disabled_stamp_is_the_one_reported() {
+    // One stamp per suppressed record, oldest first. The writer is another program, so the marker
+    // is written by hand here.
+    let home = scratch("stamps");
+    let wal = home.join("egress.jsonl");
+    fs::write(
+        home.join("egress.disabled"),
+        "2026-01-01T00:00:00Z\n2026-12-12T17:00:00Z\n\n",
+    )
+    .unwrap();
+    let (json, text) = audit(&home, &wal, &[]);
+    assert_eq!(json["disabled_at"], "2026-12-12T17:00:00Z");
+    assert!(text.contains("2026-12-12T17:00:00Z"), "{text}");
+    assert!(!text.contains("2026-01-01T00:00:00Z"), "{text}");
+
+    let (json, _) = audit(&home, &wal, &["--since", "2026-06-01T00:00:00Z"]);
+    assert_eq!(json["disabled_at"], "2026-12-12T17:00:00Z");
+    let (json, text) = audit(&home, &wal, &["--since", "2026-12-13T00:00:00Z"]);
+    assert!(json["disabled_at"].is_null(), "{json}");
+    assert!(!text.contains("DISABLED"), "{text}");
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
 fn marker_values_print_escaped() {
     // The markers sit beside the log, so whoever hands over the log hands over these too.
     let home = scratch("markers");

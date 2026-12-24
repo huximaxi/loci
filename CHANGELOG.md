@@ -12,7 +12,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `end` and `read` events of `loci hook`. They move to `loci-host` (a working name), a separate download
   from loci.garden. `loci hook gate`, `loci audit` and `loci wal verify` stay. Each one that left is now
   a usage error (exit 3), so take its hook entry out of your agent host's settings, or point it at the
-  program that has it. The 2.x releases keep them all.
+  program that has it. A `receipt.json` entry left in place fails at every file read without stopping
+  it, and `loci audit` counts each one as a record that failed to write. The 2.x releases keep them all.
 - `loci new` no longer offers `loci init`. It ends after its three next steps and asks nothing.
 - `templates/hooks/claude-code/receipt.json`, the hook entry for `loci hook read`, leaves with it.
 
@@ -22,10 +23,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   live ones, with their pointer shown. Retired crystals stay either way.
 
 ### Fixed
-- `loci --help` and `loci overview` name every command that writes: `hook` and `wal record` were
-  missing beside `new` and `init`. `loci audit --help` names `hook read` as a writer of its log.
-- `loci init --help` and the question at the end of `loci new` give the right config file path on
-  macOS. The file itself has not moved.
+- `loci --help` and `loci overview` name every command that writes: `hook` was missing beside `new`.
 - The CLI README says where the config file goes on Linux when `$XDG_CONFIG_HOME` is set, and that
   `recall --current` is not in 2.7.0. Two old entries that called `init` read-only carry a correction.
 

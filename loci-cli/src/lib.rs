@@ -174,7 +174,8 @@ enum Cmd {
     /// anchor or a ◆ crystal, raise a tier, or set a crystal's `author:`; it never answers
     /// "allow". Each ask appends one line to ~/.loci/sessions/lifecycle.jsonl (session id,
     /// workfolder, the kind and the path inside the workfolder; never the content). It never
-    /// writes the workfolder. Outside a workfolder it is silent; a failure exits 1, never 2.
+    /// writes the workfolder. Outside a workfolder it is silent. If the line cannot be
+    /// written the ask still prints; no failure exits 2.
     Hook {
         /// Which hook the host is calling.
         #[arg(value_enum)]

@@ -11,7 +11,7 @@ release, and so may the free-text `note` values.
 
 From 3.0 the commands, flags, exit codes and `--json` keys below are frozen until 4.0. A release may
 **add** a command, a flag, an optional argument, a `--json` key or an exit code. It may not remove or rename one,
-or change what one means. Experimental commands (`audit`, `wal verify`, `recall`, `verify-cite`) are marked, and the freeze
+or change what one means. Experimental commands (`audit`, `wal verify`, `recall`, `verify-cite`, `hook gate`) are marked, and the freeze
 covers their shape only from the release that drops the mark.
 
 ## Resolving the workfolder
@@ -313,7 +313,7 @@ stderr. Exit 1: unreadable or malformed bundle (nothing on stdout).
 Argument: the event, `gate`. Optional: `--host` (`text`, the default, or
 `claude-code`) and `--log <path>` (default `~/.loci/sessions/lifecycle.jsonl`). The host's hook
 payload comes on stdin as JSON.
-It appends one line per ask: `ts`, `epoch`, `event`, `session`, `workfolder`, `detail` and
+It appends one line per ask, and one for a payload it cannot parse (below): `ts`, `epoch`, `event`, `session`, `workfolder`, `detail` and
 `transcript_bytes` (both always `null` here), and the two `gate` keys below. `session` is held to letters,
 digits, `-` and `_` (64 at most); a value outside that is stored as `null`. A new log
 and its directory are created owner-only, and a link at the log path is refused, never written
@@ -379,8 +379,9 @@ through. Keep `--log` out of any folder a model can write.
 With `--host claude-code` the answer is
 `hookSpecificOutput` with `permissionDecision: "ask"` and the reason; with `--host text` it is one
 line starting `ask: `. `--json` does not change the output.
-Outside a workfolder it reads stdin, records nothing, prints nothing and exits 0. Any failure exits 1,
-never 2 (a host may read 2 as "block") and never 3 once the arguments parse. A usage error (an
+Outside a workfolder it reads stdin, records nothing, prints nothing and exits 0. A log line
+that cannot be written is lost in silence: the ask still prints and the exit is 0. No failure exits 2
+(a host may read 2 as "block"), nor 3 once the arguments parse. A usage error (an
 unknown event) is still 3 and is caught before stdin is read.
 It never writes the workfolder.
 
@@ -396,7 +397,7 @@ These were in `loci` through every 2.x release and are not in 3.0: `loci tokens`
 events of `loci hook`. They move to `loci-host` (a working name), a separate download from loci.garden
 with sums signed by the loci release key. The `gate` event, `loci audit` and
 `loci wal verify` stay. Calling one that left is a usage error: exit 3, nothing on stdout, and never 2,
-so an old hook entry cannot read as "block". The files they wrote under `~/.loci/` stay where they are.
+so an old hook entry cannot read as "block". The files they wrote, under `~/.loci/` and `loci/config.toml` in the config folder, stay where they are.
 
 ## What the tests hold
 
