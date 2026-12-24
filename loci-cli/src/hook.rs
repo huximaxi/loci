@@ -1,43 +1,29 @@
-//! `loci hook`: an agent host's session hooks (experimental).
+//! `loci hook`: the write gate an agent host's hook calls (experimental).
 //!
-//! This file is the part core keeps: the event and host names, the arguments, the lifecycle
-//! log line and the one append that writes it. `loci hook gate` decides its ask in `gate.rs` and
-//! logs it through [`gate_line`] and [`append`]. The `start`, `compact` and `end` runner and its
-//! nudges are in `hook/lifecycle.rs`; the read receipt is `receipt.rs`.
+//! This file holds the event and host names, the arguments, the log line and the one append that
+//! writes it. `loci hook gate` decides its ask in `gate.rs` and logs it through [`gate_line`] and
+//! [`append`].
 //!
 //! A hook must not get in the host's way: any failure exits 1 (never 2, which some hosts read
-//! as "block"). Outside a workfolder, `start`, `compact` and `end` exit 0 and record nothing;
-//! `gate` and `read` say in their own files what they do there.
+//! as "block").
 
 use crate::{clock, Error, Outcome};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-mod lifecycle;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Event {
-    /// A session started (or resumed).
-    Start,
-    /// The host is about to compact the session's context.
-    Compact,
-    /// A session ended.
-    End,
     /// A file tool is about to write (PreToolUse): ask before a gated kind changes.
     Gate,
-    /// Workfolder content entered the session (opt-in egress receipt): a `Read` (PostToolUse)
-    /// or the entry file the host loads itself (SessionStart). Writes one frame per file per
-    /// session to the log `loci audit` reads. See `receipt.rs`.
-    Read,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
 pub enum Host {
     /// Plain text on stdout.
     Text,
-    /// Claude Code's hook output: JSON with `systemMessage` (and start context).
+    /// Claude Code's hook output: JSON with the permission decision.
     ClaudeCode,
 }
 
@@ -46,9 +32,7 @@ pub struct Args {
     pub event: Event,
     pub host: Host,
     pub workfolder: Option<PathBuf>,
-    /// The lifecycle log for `start`, `compact`, `end` and `gate`; `None` means
-    /// `~/.loci/sessions/lifecycle.jsonl`. `read` ignores it and appends to the egress
-    /// log `loci audit` reads (`~/.loci/wal/egress.jsonl`).
+    /// The session log; `None` means `~/.loci/sessions/lifecycle.jsonl`.
     pub log: Option<PathBuf>,
 }
 
@@ -61,28 +45,10 @@ pub(crate) struct Line {
     workfolder: String,
     detail: Option<String>,
     transcript_bytes: Option<u64>,
-    /// On `start`: a fingerprint of the review findings (absent when there were none).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    review: Option<String>,
-    /// On `start`: whether this start printed the review line.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    review_spoken: bool,
-    /// On `start`, when it printed the synthesis line: which synthesis the count ran from (the
-    /// newest synthesis file's mtime, `0` for none).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    synthesis_spoken: Option<String>,
-    /// On `start`, when it printed the unclosed line: which ended session it named
-    /// (`<session>@<end epoch>`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    unclosed_spoken: Option<String>,
-    /// On `start`, when it printed the decisions line: which handover it named (a fingerprint
-    /// of its path, `@` its mtime). Never the path itself or any of its text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    decisions_spoken: Option<String>,
-    /// On `gate`: the gated kind it asked about, or `error` for a payload it could not read.
+    /// The gated kind it asked about, or `error` for a payload it could not read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     gate: Option<String>,
-    /// On `gate`: the path inside the workfolder. Never the content.
+    /// The path inside the workfolder. Never the content.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     gate_path: Option<String>,
 }
@@ -103,28 +69,18 @@ pub(crate) fn gate_line(
         workfolder,
         detail: None,
         transcript_bytes: None,
-        review: None,
-        review_spoken: false,
-        synthesis_spoken: None,
-        unclosed_spoken: None,
-        decisions_spoken: None,
         gate: Some(kind.to_string()),
         gate_path: rel,
     }
 }
 
-/// Run one hook event, read from the host's JSON on stdin: `gate` goes to `gate.rs`, `read` to
-/// `receipt.rs`, and `start`, `compact` and `end` to the lifecycle runner. Each writes to a log
-/// outside the workfolder (see [`Args::log`]). The CLI maps every error from here to exit 1, so
-/// a hook never reads as "block"; another caller must do the same.
+/// Run one hook event, read from the host's JSON on stdin. It writes only to a log outside the
+/// workfolder (see [`Args::log`]). The CLI maps every error from here to exit 1, so a hook never
+/// reads as "block"; another caller must do the same.
 pub fn run(args: Args, _json: bool) -> Result<Outcome, Error> {
-    if args.event == Event::Gate {
-        return crate::gate::run(args);
+    match args.event {
+        Event::Gate => crate::gate::run(args),
     }
-    if args.event == Event::Read {
-        return crate::receipt::run(args);
-    }
-    lifecycle::run(args)
 }
 
 /// Host session ids: letters, digits, `-` and `_`.

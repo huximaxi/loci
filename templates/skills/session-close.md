@@ -69,32 +69,12 @@ never get recalled), the problem is upstream: sessions too small to learn
 anything, or an index too noisy to recall from. Fix those; don't drop the
 close.
 
-## Optional: let your agent host nudge you
+## Optional: let your agent host ask first
 
-The close is yours to run. If you want a reminder when it matters, `loci hook`
-(experimental) can sit in your agent host's session hooks. It records one line
-of metadata per event in `~/.loci/sessions/lifecycle.jsonl` (never transcript
-text) and only ever nudges:
+The close is yours to run. One hook, `loci hook gate` (experimental), can sit in
+your agent host beside it. It records one line of metadata per ask in
+`~/.loci/sessions/lifecycle.jsonl`, never the text:
 
-- **At start:** another session is still open on this workfolder (two writers
-  on one folder; decide who owns which files), or the last session here ended
-  with no handover written during it (the hard-interrupt case above: close
-  it first), or the latest handover records no decisions (its decisions
-  section is missing or still the placeholder; write `None.` when there
-  were none), or what `loci check` finds due for review: crystals past
-  `valid_until`, stale anchors, name clashes, entry files over budget,
-  staged proposals waiting. That
-  line speaks when the list changes, or weekly while it stands. What gets
-  promoted, extended or composted is still your call. And, after five
-  sessions since the last synthesis file, that a proposals-only synthesis
-  pass is due (`synthesis-automation.md`).
-- **Before compaction:** what the session learned is about to survive only as
-  a summary. In Claude Code the hook steers that summary instead: it asks it to
-  end with a "For the workfolder" list of format-2 lines worth keeping. On the
-  start right after, the agent is asked to append that list to
-  `.staged/<date>.md` as proposals. Accept each into a room file or delete it;
-  `loci check` names a staged file until you do (`staged.waiting`), and `loci
-  recall` never reads `.staged/`.
 - **Before a file tool writes (`gate`):** if the write would change your entry
   file, the local map, an anchor or a ◆ crystal, raise a crystal's tier, or
   set, change or remove a crystal's `author:`, the host asks you first. It only ever asks; it never lets anything through that
@@ -114,19 +94,16 @@ text) and only ever nudges:
   The list only adds: it cannot quiet one of the kinds above. `loci check`
   warns about a pattern the gate cannot read (`gated.pattern`).
 
-It never writes the workfolder, never runs a close and never retires anything.
+It never writes the workfolder.
 Outside a workfolder it stays silent. For Claude Code, add this under `"hooks"`
 in `~/.claude/settings.json` yourself; nothing installs it for you:
 
 ```json
-"SessionStart": [{"hooks": [{"type": "command", "command": "loci hook start --host claude-code"}]}],
-"PreCompact":   [{"hooks": [{"type": "command", "command": "loci hook compact --host claude-code"}]}],
-"SessionEnd":   [{"hooks": [{"type": "command", "command": "loci hook end"}]}],
-"PreToolUse":   [{"matcher": "Write|Edit|MultiEdit", "hooks": [{"type": "command", "command": "loci hook gate --host claude-code"}]}]
+"PreToolUse": [{"matcher": "Write|Edit|MultiEdit", "hooks": [{"type": "command", "command": "loci hook gate --host claude-code"}]}]
 ```
 
-Run `echo '{}' | loci hook start` once from inside your workfolder to check it
-works. Leave out any line you do not want. To stop it, delete the entries.
+Run `echo '{}' | loci hook gate` once from inside your workfolder to check it
+runs (it prints nothing). To stop it, delete the entry.
 
 ---
 

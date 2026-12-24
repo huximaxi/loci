@@ -582,7 +582,7 @@ fn frontmatter_keys(path: &std::path::Path) -> Vec<String> {
     Vec::new() // never closed: not frontmatter
 }
 
-/// The staging folder `loci hook start` asks an agent to write after a compaction. Hidden, so
+/// The staging folder an agent may append proposals to, one file per day. Hidden, so
 /// `loci recall` never answers from it; no room file, so no reader counts its lines as crystals.
 pub const STAGED_DIR: &str = ".staged";
 
@@ -1672,35 +1672,6 @@ impl Gathered {
     }
 }
 
-/// The rules `loci hook start` summarises: what is due for a person's review. `legacy.bullet` is
-/// left out: it is a format note, not something to promote, extend or compost.
-pub const REVIEW_RULES: [&str; 6] = [
-    "valid_until.due",
-    "anchor.stale",
-    "supersession.same-name",
-    "budget.entry",
-    "staged.waiting",
-    "marker.legacy",
-];
-
-/// Run [`REVIEW_RULES`] in process over an already detected workfolder, as of `as_of`. Room scope,
-/// as `loci check` defaults to. Same rules, same findings: only the output differs.
-pub fn review_findings(p: &Palace, as_of: &str) -> Result<Vec<Finding>, Error> {
-    let rules: Vec<Rule> = RULES
-        .iter()
-        .filter(|r| REVIEW_RULES.contains(&r.id))
-        .copied()
-        .collect();
-    let reading = format2::read_palace(p);
-    let ctx = Ctx {
-        palace: p,
-        reading: &reading,
-        scope: Scope::Room,
-        as_of,
-    };
-    Ok(evaluate(&rules, &ctx)?.findings)
-}
-
 pub fn run(args: Args, json: bool) -> Result<Outcome, Error> {
     if args.injection {
         let all: Vec<Rule> = RULES.iter().chain(INJECTION_RULES).copied().collect();
@@ -2136,7 +2107,16 @@ mod tests {
             }
             fs::write(inner.join("garden/first.md"), due).unwrap();
             let p = crate::palace::validate(&root).unwrap();
-            let f = review_findings(&p, "2026-12-14").unwrap();
+            let reading = format2::read_palace(&p);
+            let ctx = Ctx {
+                palace: &p,
+                reading: &reading,
+                scope: Scope::Room,
+                as_of: "2026-12-14",
+            };
+            let due_only: Vec<Rule> =
+                RULES.iter().filter(|r| r.id == "valid_until.due").copied().collect();
+            let f = evaluate(&due_only, &ctx).unwrap().findings;
             let _ = fs::remove_dir_all(&root);
             f.into_iter().map(|f| f.rule).collect::<Vec<_>>()
         };

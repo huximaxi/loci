@@ -7,6 +7,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Removed (3.0, commands)
+- `loci tokens`, `loci reads`, `loci rain`, `loci init`, `loci wal record`, and the `start`, `compact`,
+  `end` and `read` events of `loci hook`. They move to `loci-host` (a working name), a separate download
+  from loci.garden. `loci hook gate`, `loci audit` and `loci wal verify` stay. Each one that left is now
+  a usage error (exit 3), so take its hook entry out of your agent host's settings, or point it at the
+  program that has it. The 2.x releases keep them all.
+- `loci new` no longer offers `loci init`. It ends after its three next steps and asks nothing.
+- `templates/hooks/claude-code/receipt.json`, the hook entry for `loci hook read`, leaves with it.
+
 ### Added
 - `loci recall --current` leaves superseded crystals out of the answer and says how many it hid
   (`hidden_superseded` in `--json`). Without the flag nothing changes: they still rank after the

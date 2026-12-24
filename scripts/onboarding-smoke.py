@@ -156,24 +156,7 @@ def onboarding(b: Box, kit: Path):
     step("check --injection finds the planted line", any(r.startswith("injection.") for r in rules), str(rules))
     step("check edited nothing", before == {p: p.read_bytes() for p in wf.rglob("*") if p.is_file()})
 
-    # 8. Session hooks, as an agent host calls them.
-    t = b.root / "transcript.jsonl"
-    write(t, "x" * (200 * 1024))
-    pay = lambda sid, extra="": f'{{"session_id":"{sid}","transcript_path":"{t}","cwd":"ignored"{extra}}}'
-    code, out, err = b.run(["hook", "start", "--host", "claude-code"], cwd=room, stdin=pay("s1"))
-    step("hook start runs (exit 0)", code == 0, err[:200])
-    step("hook start names the due crystal", "valid_until" in out, out[:300])
-    code, out, err = b.run(["hook", "compact", "--host", "claude-code"], cwd=room, stdin=pay("s1"))
-    step("hook compact prints summary instructions", code == 0 and "For the workfolder" in out, out[:200] + err[:200])
-    code, out, err = b.run(["hook", "start", "--host", "claude-code"], cwd=room, stdin=pay("s1", ',"source":"compact"'))
-    step("start after compaction asks to stage in .staged/", code == 0 and ".staged/" in out, out[:300])
-    code, out, err = b.run(["hook", "end"], cwd=room, stdin=pay("s1"))
-    step("hook end runs", code == 0, err[:200])
-    step("hooks log only under HOME/.loci", (b.home / ".loci/sessions/lifecycle.jsonl").is_file())
-    log = (b.home / ".loci/sessions/lifecycle.jsonl").read_text()
-    step("lifecycle log holds no transcript text", "xxxx" not in log)
-
-    # 9. The gate.
+    # 8. The gate, as an agent host calls it.
     gate = lambda path, content: b.run(["hook", "gate", "--host", "claude-code"], cwd=room, stdin=json.dumps(
         {"session_id": "s2", "cwd": str(wf), "tool_name": "Write",
          "tool_input": {"file_path": str(path), "content": content}}))
@@ -184,37 +167,23 @@ def onboarding(b: Box, kit: Path):
     code, out, err = gate(room / "AGENTS.md", (room / "AGENTS.md").read_text().replace("◆ Standup: moved to 11:00", "◆ Standup: moved to 12:00"))
     step("gate asks before a ◆ crystal changes", code == 0 and '"ask"' in out, out[:200])
     step("gate never says allow", '"allow"' not in out)
+    log = b.home / ".loci/sessions/lifecycle.jsonl"
+    step("gate logs under HOME/.loci", log.is_file())
+    step("gate log holds no file text", log.is_file() and "Standup" not in log.read_text() and "replaced" not in log.read_text())
 
-    # 10. The receipt: hook read, then audit.
-    code, out, err = b.run(["hook", "read", "--host", "claude-code"], cwd=room, stdin=json.dumps(
-        {"session_id": "s3", "cwd": str(wf), "hook_event_name": "PostToolUse", "tool_name": "Read",
-         "tool_input": {"file_path": str(room / "AGENTS.md")}}))
-    step("hook read runs and never blocks", code == 0, err[:200])
+    # 9. The receipt reader. Nothing in loci writes the log, so a new home has an empty one.
     code, out, err = b.run(["audit"], cwd=room)
-    step("audit reads the receipt", code == 0, out[:200] + err[:200])
-    egress = b.home / ".loci/wal/egress.jsonl"
-    step("receipt frame written", egress.is_file() and egress.read_text().strip() != "")
-    step("receipt holds no path or content",
-         egress.is_file() and "AGENTS.md" not in egress.read_text() and "Standup" not in egress.read_text())
+    step("audit says an empty receipt is not evidence", code == 0 and "not evidence" in out, out[:200] + err[:200])
     code, out, err = b.run(["wal", "verify", str(b.root / "no-such-bundle")])
     step("wal verify refuses a missing bundle cleanly", code not in (0, 101), f"exit {code} {err[:120]}")
 
-    # 11. The local-only readers run on an empty home.
-    for cmd in (["tokens"], ["reads"], ["rain"]):
-        code, out, err = b.run(cmd, cwd=room)
-        step(f"{cmd[0]} runs on an empty home", code in (0, 2) and "panicked" not in err, f"exit {code} {err[:160]}")
-    code, out, err = b.run(["init"], cwd=room, stdin="")
-    step("init with no input exits without panic", "panicked" not in err, f"exit {code} {err[:160]}")
-
-    # 12. A legacy workfolder, migrated by the advice it is given.
+    # 10. A legacy workfolder, migrated by the advice it is given.
     old = b.root / "old-workfolder"
     write(old / "CLAUDE.md", "# Old\n\n◆ Owner: Ada\n")
     write(old / "rooms/work/CLAUDE.md", "# Work\n")
     code, c, err = b.js(["check", "--as-of", "2026-12-18"], cwd=old / "rooms/work")
     step("legacy CLAUDE.md root is named (marker.legacy)",
          c and [f["rule"] for f in c["findings"]] == ["marker.legacy"], str(c)[:300])
-    code, out, err = b.run(["hook", "start", "--host", "claude-code"], cwd=old / "rooms/work", stdin=pay("s4"))
-    step("start nudge names the marker to move", "marker to move to PALACE.md" in out, out[:300])
     write(old / "PALACE.md", (old / "CLAUDE.md").read_text())
     write(old / "CLAUDE.md", "@PALACE.md\n")
     code, c, err = b.js(["check", "--as-of", "2026-12-18"], cwd=old / "rooms/work")
@@ -223,7 +192,7 @@ def onboarding(b: Box, kit: Path):
     step("after the move the root crystal is read once",
          crystal_names(s).count("Owner") == 1, str(s)[:300])
 
-    # 13. The no-CLI door: the kit's guide points at files that exist.
+    # 11. The no-CLI door: the kit's guide points at files that exist.
     guide = kit / "SETUP-GUIDE.md"
     if guide.is_file():
         import re

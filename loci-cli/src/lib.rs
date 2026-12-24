@@ -1,12 +1,10 @@
 //! loci: read your local workfolder from the terminal.
 //!
 //! Mostly read-shaped commands. No network. No inference. No daemons.
-//! Four commands write: `new` (scaffold), `init` (config file), `wal record` (one frame
-//! to the egress log) and `hook` (a line in the session or egress log); the last two are
-//! called by an agent host's hook.
+//! Two commands write: `new` (the starter folder it makes) and `hook gate` (one line in the
+//! session log for each time it asks), which an agent host calls from an opt-in hook.
 //! Honest about what it is: a CLI that knows the workfolder layout and prints what's there.
-//! It never starts an agent runtime: `loci rain` shows the weather, and the person
-//! starts the round in their own agent.
+//! It never starts an agent runtime.
 //!
 //! The `loci` binary is a thin shell over this library (`src/bin/loci.rs`). The library API
 //! (`gate`, `palace`, `format2`, `hook`, [`exit_code`]) is **unstable**: it exists so another
@@ -15,7 +13,6 @@
 
 use clap::{CommandFactory, Parser, Subcommand};
 use serde::Serialize;
-use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
 use loci_wal::{ChainError, EgressClass, Frame, ProofBundle, Wal};
@@ -28,13 +25,9 @@ mod gated;
 pub mod gate;
 pub mod hook;
 pub mod palace;
-mod reads;
 mod recall;
 mod scaffold;
-mod tokens;
 mod verify_cite;
-mod receipt;
-mod wal_record;
 
 #[derive(Parser)]
 #[command(
@@ -44,8 +37,8 @@ mod wal_record;
     long_about = "Read your local workfolder from the terminal.\n\n\
                   loci is a local AI topology: one workfolder your AI reads and writes.\n\
                   This CLI walks the workfolder and prints what's there. Most commands\n\
-                  only read; `new` and `init` write, and the opt-in `hook` and\n\
-                  `wal record` add lines under ~/.loci/. It never starts an agent.\n\
+                  only read; `new` writes the folder it makes, and the opt-in\n\
+                  `hook gate` adds a line under ~/.loci/. It never starts an agent.\n\
                   No network, no inference, no daemons. The templates kit is the other\n\
                   door; the CLI is the terminal-native one. --workfolder and\n\
                   $LOCI_WORKFOLDER point at the workfolder, and PALACE.md at its root\n\
@@ -65,15 +58,6 @@ struct Cli {
     #[command(subcommand)]
     cmd: Cmd,
 }
-
-/// The deprecation line, one release line ahead of the move (CONTRACT.md, "Leaving at 3.0").
-const MOVES: &str = "Deprecated: this command leaves `loci` at 3.0 and moves to `loci-host` (working name), \
-a separate download from loci.garden with sums signed by the loci release key. It is published \
-with 3.0; until then nothing changes here.";
-/// The same for `hook`, where one event stays.
-const HOOK_MOVES: &str = "Deprecated: `start`, `compact`, `end` and `read` leave `loci` at 3.0 and move to \
-`loci-host` (working name), a separate download from loci.garden with sums signed by the loci \
-release key. It is published with 3.0; until then nothing changes here. `gate` stays in `loci`.";
 
 #[derive(Subcommand)]
 enum Cmd {
@@ -154,24 +138,6 @@ enum Cmd {
         #[arg(long, value_name = "PATH")]
         root: Option<PathBuf>,
     },
-    /// Approximate agent-runtime session-window status (5h rolling) from local transcripts.
-    #[command(after_help = MOVES)]
-    Tokens,
-    /// How often the agent reads the workfolder: user turns followed by a workfolder read, from local Claude Code transcripts (counts only).
-    #[command(after_help = MOVES)]
-    Reads {
-        /// Look back this many days (1-90).
-        #[arg(long, default_value_t = reads::DEFAULT_DAYS)]
-        days: u64,
-    },
-    /// Garden watering weather: window headroom + garden state + how to start a rain round.
-    #[command(after_help = MOVES)]
-    Rain {
-        /// Removed in 2.0: the CLI no longer starts an agent. Kept hidden so an old
-        /// habit gets a clear message instead of a usage error.
-        #[arg(long, hide = true)]
-        fire: bool,
-    },
     /// Scaffold a new workfolder at PATH: a starter workfolder + the lifecycle skills.
     New {
         /// Where to create the workfolder (e.g. ~/my-workfolder).
@@ -180,16 +146,10 @@ enum Cmd {
         #[arg(long)]
         force: bool,
     },
-    /// Interactive setup. Writes a config file in your config folder.
-    ///
-    /// `~/Library/Application Support/loci/config.toml` on macOS, `~/.config/loci/config.toml`
-    /// on Linux (or under $XDG_CONFIG_HOME).
-    #[command(after_help = MOVES)]
-    Init,
     /// Egress receipt (experimental): what a runtime recorded as leaving the device.
     ///
-    /// The log is written only by `loci wal record` and `loci hook read`, which an agent host
-    /// calls from an opt-in hook. Audit names the writers it saw and what none of them covers. An empty
+    /// Nothing in this CLI writes the log: another program does, called from an agent host's
+    /// opt-in hook. Audit names the writers it saw and what none of them covers. An empty
     /// receipt means nothing was recorded, not
     /// that nothing left. Frames are grouped by class with a hash-chain sanity
     /// check. For cryptographic proof, a runtime that holds the signing key exports a
@@ -202,30 +162,24 @@ enum Cmd {
         #[arg(long)]
         since: Option<String>,
     },
-    /// Egress-log tools (experimental): record a frame, verify an exported proof bundle.
+    /// Egress-log tools (experimental): verify an exported proof bundle.
     Wal {
         #[command(subcommand)]
         cmd: WalCmd,
     },
-    /// Session nudges for an agent host's hooks (experimental): open elsewhere, unclosed, compacting, gate.
+    /// The write gate for an agent host's hook (experimental): ask before a file tool changes what other sessions trust.
     ///
-    /// The host calls it on session start, before compaction and at session end, with its hook
-    /// payload on stdin. It appends one line to ~/.loci/sessions/lifecycle.jsonl (session id,
-    /// workfolder, event, the host's reason word, transcript size; never transcript text). On
-    /// start it says when another session is still open on this workfolder, or when the last
-    /// one ended with no handover written during it; before compaction it says the session will survive
-    /// only as a summary (for Claude Code: instructions that steer the summary to list what is worth
-    /// keeping, which the next start asks the agent to stage in `.staged/`). `gate`, before a file
-    /// tool writes, answers "ask" when the write would change the entry file, the local map, an
-    /// anchor or a ◆ crystal, raise a tier, or set a crystal's `author:`; it never
-    /// answers "allow". It never writes the workfolder and never closes or retires anything.
-    /// Outside a workfolder it is silent; a failure exits 1, never 2.
-    #[command(after_help = HOOK_MOVES)]
+    /// The host calls `loci hook gate` before a file tool writes, with its hook payload on
+    /// stdin. It answers "ask" when the write would change the entry file, the local map, an
+    /// anchor or a ◆ crystal, raise a tier, or set a crystal's `author:`; it never answers
+    /// "allow". Each ask appends one line to ~/.loci/sessions/lifecycle.jsonl (session id,
+    /// workfolder, the kind and the path inside the workfolder; never the content). It never
+    /// writes the workfolder. Outside a workfolder it is silent; a failure exits 1, never 2.
     Hook {
-        /// Which moment of the session this is.
+        /// Which hook the host is calling.
         #[arg(value_enum)]
         event: hook::Event,
-        /// How to print the nudge.
+        /// How to print the ask.
         #[arg(long, value_enum, default_value = "text")]
         host: hook::Host,
         /// Log path (default: ~/.loci/sessions/lifecycle.jsonl).
@@ -239,30 +193,6 @@ enum Cmd {
 
 #[derive(Subcommand)]
 enum WalCmd {
-    /// Record one egress frame (experimental): called by an agent host's hook, never by a model.
-    ///
-    /// The payload comes on stdin; it is hashed for the local audit and never kept. The
-    /// timestamp comes from the clock. A failed record appends a line to `egress.degraded`
-    /// beside the log and exits non-zero; `LOCI_WAL_DISABLED` records nothing and stamps
-    /// `egress.disabled`.
-    #[command(after_help = MOVES)]
-    Record {
-        /// How far the content travelled.
-        #[arg(long, value_enum)]
-        class: wal_record::Class,
-        /// The host it went to (`api.example.com`, `127.0.0.1`, `[::1]:11434`).
-        #[arg(long)]
-        dest: String,
-        /// What happened, as `writer.kind` words (`hook.claude-code.read`).
-        #[arg(long)]
-        event: String,
-        /// A reference to a consent record kept elsewhere.
-        #[arg(long)]
-        consent: Option<String>,
-        /// WAL path (default: ~/.loci/wal/egress.jsonl).
-        #[arg(long)]
-        wal: Option<PathBuf>,
-    },
     /// Verify an exported proof bundle offline (experimental; pure, no network).
     ///
     /// Bundles are minted by a runtime that holds the signing key; nothing in this
@@ -351,7 +281,6 @@ fn run(cli: Cli) -> Result<Outcome, Error> {
                 cli.json,
             )
         }
-        Cmd::Tokens => cmd_tokens(cli.json),
         Cmd::Recall {
             query,
             root,
@@ -381,30 +310,9 @@ fn run(cli: Cli) -> Result<Outcome, Error> {
                 cli.json,
             )
         }
-        Cmd::Reads { days } => cmd_reads(cli.palace, days, cli.json),
-        Cmd::Rain { fire } => cmd_rain(cli.palace, fire, cli.json),
         Cmd::New { path, force } => cmd_new(&path, force, cli.json),
-        Cmd::Init => cmd_init(None),
         Cmd::Audit { wal, since } => cmd_audit(wal, since, cli.json),
         Cmd::Wal { cmd } => match cmd {
-            WalCmd::Record {
-                class,
-                dest,
-                event,
-                consent,
-                wal,
-            } => {
-                return wal_record::run(
-                    wal_record::Args {
-                        class,
-                        dest,
-                        event,
-                        consent,
-                        wal,
-                    },
-                    cli.json,
-                )
-            }
             WalCmd::Verify { bundle, expect_key } => {
                 cmd_wal_verify(&bundle, expect_key.as_deref(), cli.json)
             }
@@ -448,13 +356,8 @@ const OVERVIEW_GROUPS: &[(&str, &[(&str, &str)])] = &[
         ],
     ),
     (
-        "Garden & session",
-        &[
-            ("tokens", "loci tokens"),
-            ("reads", "loci reads --days 30"),
-            ("rain", "loci rain"),
-            ("hook", "loci hook start --host claude-code"),
-        ],
+        "Session",
+        &[("hook", "loci hook gate --host claude-code")],
     ),
     (
         "Egress & proof",
@@ -465,10 +368,7 @@ const OVERVIEW_GROUPS: &[(&str, &[(&str, &str)])] = &[
     ),
     (
         "Setup",
-        &[
-            ("new", "loci new ~/my-workfolder"),
-            ("init", "loci init"),
-        ],
+        &[("new", "loci new ~/my-workfolder")],
     ),
     ("Meta", &[("overview", "loci overview")]),
 ];
@@ -601,7 +501,7 @@ fn cmd_overview(palace_arg: Option<PathBuf>, json: bool) -> Result<(), Error> {
         "loci {} · read your local workfolder from the terminal",
         env!("CARGO_PKG_VERSION")
     );
-    println!("Mostly reads (new and init write; hook and wal record log to ~/.loci/). Starts no agent. No network, no inference, no daemons.");
+    println!("Mostly reads (new writes the folder it makes; hook gate logs each ask to ~/.loci/). Starts no agent. No network, no inference, no daemons.");
     match &palace {
         Some(p) => println!("workfolder : {p}"),
         None => println!("workfolder : (none detected — pass --workfolder <path> or run inside one)"),
@@ -1375,237 +1275,6 @@ fn cmd_wal_verify(path: &Path, expect_key: Option<&str>, json: bool) -> Result<(
     }
 }
 
-
-// ── tokens + rain ────────────────────────────────────────────────────────
-
-fn fmt_tok(n: u64) -> String {
-    if n >= 1_000_000 {
-        format!("{:.1}M", n as f64 / 1e6)
-    } else if n >= 1_000 {
-        format!("{:.0}k", n as f64 / 1e3)
-    } else {
-        n.to_string()
-    }
-}
-
-fn signal_glyph(signal: &str) -> &'static str {
-    match signal {
-        "fresh" => "☔",
-        "open" => "🌦",
-        "closing" => "⏳",
-        _ => "🌫",
-    }
-}
-
-fn cmd_tokens(json: bool) -> Result<(), Error> {
-    let w = tokens::window_status();
-    if json {
-        println!("{}", serde_json::to_string_pretty(&w)?);
-        return Ok(());
-    }
-    println!("window  : {} {}", signal_glyph(&w.signal), w.state);
-    match (&w.window_start_utc, &w.window_reset_utc, w.minutes_remaining) {
-        (Some(start), Some(reset), Some(min)) => {
-            println!("started : {start}");
-            println!("resets  : {reset} ({min}m left)");
-        }
-        _ => {}
-    }
-    println!(
-        "spent   : {} total (in {} · out {} · cache-w {} · cache-r {}) over {} messages",
-        fmt_tok(w.tokens.total),
-        fmt_tok(w.tokens.input),
-        fmt_tok(w.tokens.output),
-        fmt_tok(w.tokens.cache_creation),
-        fmt_tok(w.tokens.cache_read),
-        w.messages
-    );
-    println!("note    : {}", w.note);
-    Ok(())
-}
-
-fn cmd_reads(palace_arg: Option<PathBuf>, days: u64, json: bool) -> Result<(), Error> {
-    let p = require_palace(palace_arg)?;
-    let r = reads::read_rate(&p.root, days);
-    if json {
-        println!("{}", serde_json::to_string_pretty(&r)?);
-        return Ok(());
-    }
-    let pct = |x: Option<f64>| x.map_or_else(|| "n/a".to_string(), |x| format!("{x:.1}%"));
-    println!("root     : {}", r.root);
-    println!("window   : last {} day(s), {} transcript file(s)", r.days, r.files_scanned);
-    println!("turns    : {} user turn(s) in {} session(s)", r.user_turns, r.sessions);
-    if r.user_turns == 0 {
-        println!(
-            "rates    : n/a, no user turns found in the last {} day(s) ({} transcript file(s) scanned)",
-            r.days, r.files_scanned
-        );
-        if r.files_scanned == 0 {
-            println!(
-                "           no Claude Code transcripts modified in the last {} day(s) under ~/.claude/projects, ~/.config/claude/projects or $CLAUDE_CONFIG_DIR (try a larger --days)",
-                r.days
-            );
-        }
-    } else {
-        println!(
-            "read rate: {} of turns read the workfolder ({} of {}; tool reads, the floor)",
-            pct(r.read_rate_pct),
-            r.turns_with_read,
-            r.user_turns
-        );
-        println!(
-            "touch    : {} of turns read it or ran a shell command naming it ({} of {}; a wider count; misses shell commands that spell it relative, ~, $HOME or with escaped spaces)",
-            pct(r.touch_rate_pct),
-            r.turns_with_touch,
-            r.user_turns
-        );
-    }
-    println!(
-        "activity : {} read(s) · {} write(s) · {} shell touch(es) · {} of {} session(s) read it",
-        r.palace_reads, r.palace_writes, r.shell_touches, r.sessions_with_read, r.sessions
-    );
-    println!(
-        "delegated: {} read(s) · {} write(s) by subagents (outside the rate)",
-        r.delegated_reads, r.delegated_writes
-    );
-    println!("note     : {}", r.note);
-    Ok(())
-}
-
-#[derive(Serialize)]
-struct RainGardenOut {
-    plants: usize,
-    last_rain: Option<String>,
-    last_rain_waterings: Option<usize>,
-}
-
-#[derive(Serialize)]
-struct RainOut {
-    garden: RainGardenOut,
-    window: tokens::WindowStatus,
-    /// The word to say in your own agent. A hint for the person, not a command to run.
-    start_phrase: String,
-}
-
-/// Where the garden lives: `garden/` at the workfolder root, which is where the spec and the
-/// first-session ceremony put it (a sibling of `rooms/`, not inside it). A garden inside the scan
-/// root (`_palace/garden/`) is the older shape and is read only when the root garden holds neither
-/// `plants/` nor `.rain/` and the older one does (an empty `garden/` must not hide a real one).
-fn garden_dir(p: &palace::Palace) -> PathBuf {
-    let holds = |d: &Path| d.join("plants").is_dir() || d.join(".rain").is_dir();
-    let at_root = p.root.join("garden");
-    let older = p.scan_root.join("garden");
-    if !holds(&at_root) && holds(&older) {
-        older
-    } else {
-        at_root
-    }
-}
-
-fn rain_garden(p: &palace::Palace) -> RainGardenOut {
-    let garden = garden_dir(p);
-    let plants = std::fs::read_dir(garden.join("plants"))
-        .map(|rd| {
-            rd.filter_map(|e| e.ok())
-                .filter(|e| e.path().extension().and_then(|x| x.to_str()) == Some("md"))
-                .count()
-        })
-        .unwrap_or(0);
-    // Latest archived round: garden/.rain/waterings-<date>.json
-    let mut last: Option<(String, PathBuf)> = None;
-    if let Ok(rd) = std::fs::read_dir(garden.join(".rain")) {
-        for e in rd.filter_map(|e| e.ok()) {
-            let name = e.file_name().to_string_lossy().to_string();
-            if let Some(date) = name
-                .strip_prefix("waterings-")
-                .and_then(|s| s.strip_suffix(".json"))
-            {
-                if last.as_ref().map(|(d, _)| date > d.as_str()).unwrap_or(true) {
-                    last = Some((date.to_string(), e.path()));
-                }
-            }
-        }
-    }
-    let (last_rain, last_rain_waterings) = match last {
-        Some((date, path)) => {
-            let n = std::fs::read_to_string(&path)
-                .ok()
-                .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-                .and_then(|v| v.as_array().map(|a| a.len()));
-            (Some(date), n)
-        }
-        None => (None, None),
-    };
-    RainGardenOut {
-        plants,
-        last_rain,
-        last_rain_waterings,
-    }
-}
-
-fn cmd_rain(palace_arg: Option<PathBuf>, fire: bool, json: bool) -> Result<(), Error> {
-    if fire {
-        return Err(Error::bad_input(
-            "`loci rain --fire` was removed in 2.0: the CLI no longer starts an agent. \
-             Start the round in your own agent (say `rain`); `loci rain` shows the weather."
-                .to_string(),
-        ));
-    }
-    let p = require_palace(palace_arg)?;
-    let garden = rain_garden(&p);
-    let window = tokens::window_status();
-    // A hint for the person, never executed by the CLI.
-    let start_phrase = "rain".to_string();
-
-    if json {
-        let out = RainOut {
-            garden,
-            window,
-            start_phrase,
-        };
-        println!("{}", serde_json::to_string_pretty(&out)?);
-        return Ok(());
-    }
-
-    println!("rain · garden watering round");
-    let weather = match (&window.window_reset_utc, window.minutes_remaining) {
-        (Some(reset), Some(min)) => format!(
-            "{} {} · {}m left (resets {reset}) · {} spent",
-            signal_glyph(&window.signal),
-            window.signal,
-            min,
-            fmt_tok(window.tokens.total)
-        ),
-        _ => format!(
-            "{} {} · {}",
-            signal_glyph(&window.signal),
-            window.signal,
-            window.note
-        ),
-    };
-    println!("weather : {weather}");
-    let last = match (&garden.last_rain, garden.last_rain_waterings) {
-        (Some(d), Some(n)) => format!("last rain {d} ({n} waterings)"),
-        (Some(d), None) => format!("last rain {d}"),
-        _ => "no rain on record".to_string(),
-    };
-    println!("garden  : {} plants · {last}", garden.plants);
-    println!("start   : say `rain` in your own agent (or Workflow({{ name: \"rain\" }})); loci starts nothing");
-    if window.signal == "fresh" {
-        println!("          window is fresh: full headroom. Good weather for rain.");
-    } else if window.signal == "closing" {
-        println!("          window closes soon: spare capacity expires with it.");
-    }
-    Ok(())
-}
-
-// ── init ─────────────────────────────────────────────────────────────────
-
-#[derive(serde::Serialize, serde::Deserialize)]
-struct Config {
-    palace_path: Option<String>,
-}
-
 // ── new (scaffold a workfolder) ─────────────────────────────────────────────────
 
 #[derive(Serialize)]
@@ -1671,80 +1340,7 @@ fn cmd_new(path: &Path, force: bool, json: bool) -> Result<(), Error> {
         path.display()
     );
     println!("  3. The full templates kit (roles, more skills) is at loci.garden.");
-
-    // Hand off to the config step, defaulting the workfolder path to the new workfolder.
-    if let (true, Some(dir)) = (std::io::stdin().is_terminal(), dirs::config_dir()) {
-        let file = dir.join("loci/config.toml");
-        print!("\nRecord this workfolder in {} now? (no command reads it yet) [Y/n]: ", file.display());
-        std::io::stdout().flush()?;
-        let mut buf = String::new();
-        std::io::stdin().read_line(&mut buf)?;
-        let ans = buf.trim().to_lowercase();
-        if ans.is_empty() || ans == "y" || ans == "yes" {
-            println!();
-            return cmd_init(Some(path.display().to_string()));
-        }
-    }
-    println!("\nWhen ready: loci init   (records the workfolder path; no command reads it yet)");
     Ok(())
-}
-
-fn cmd_init(default_palace: Option<String>) -> Result<(), Error> {
-    if !std::io::stdin().is_terminal() {
-        return Err(Error::bad_input(
-            "init is interactive; run from a terminal".to_string(),
-        ));
-    }
-
-    println!("loci init");
-    println!("---------");
-    println!("Interactive setup. Press Ctrl-C to abort.\n");
-
-    let default =
-        default_palace.or_else(|| std::env::current_dir().ok().map(|p| p.display().to_string()));
-    let palace_path = prompt("Workfolder path", default.as_deref())?;
-    let trimmed = palace_path.trim();
-    if !trimmed.is_empty() && palace::validate(std::path::Path::new(trimmed)).is_none() {
-        eprintln!(
-            "  warning: '{trimmed}' does not look like a workfolder (no WORKFOLDER.md, PALACE.md, CLAUDE.md or AGENTS.md at root, or no rooms). Saving anyway."
-        );
-    }
-
-    let cfg = Config {
-        palace_path: if trimmed.is_empty() {
-            None
-        } else {
-            Some(trimmed.to_string())
-        },
-    };
-
-    let cfg_dir = dirs::config_dir()
-        .ok_or_else(|| Error::io("could not resolve user config dir".to_string()))?
-        .join("loci");
-    std::fs::create_dir_all(&cfg_dir)?;
-    let cfg_path = cfg_dir.join("config.toml");
-    let serialized = toml::to_string_pretty(&cfg)
-        .map_err(|e| Error::io(format!("serialize config: {e}")))?;
-    std::fs::write(&cfg_path, serialized)?;
-    println!("\nwrote {}", cfg_path.display());
-    Ok(())
-}
-
-fn prompt(label: &str, default: Option<&str>) -> Result<String, Error> {
-    let mut out = std::io::stdout();
-    match default {
-        Some(d) => write!(out, "{label} [{d}]: ")?,
-        None => write!(out, "{label}: ")?,
-    }
-    out.flush()?;
-    let mut buf = String::new();
-    std::io::stdin().read_line(&mut buf)?;
-    let trimmed = buf.trim();
-    if trimmed.is_empty() {
-        Ok(default.unwrap_or("").to_string())
-    } else {
-        Ok(trimmed.to_string())
-    }
 }
 
 // ── helpers ─────────────────────────────────────────────────────────────
@@ -1912,7 +1508,7 @@ mod contract_tests {
         }
         assert!(paths.len() >= 12, "found too few commands: {paths:?}");
         for path in &paths {
-            // Match the whole command word: `loci read` must not be satisfied by `loci reads`.
+            // Match the whole command word: `loci read` must not be satisfied by a longer name.
             let (bare, with_args) = (format!("| `loci {path}`"), format!("| `loci {path} "));
             assert!(
                 README.contains(&bare) || README.contains(&with_args),
@@ -1925,33 +1521,8 @@ mod contract_tests {
 }
 
 #[cfg(test)]
-mod rain_tests {
+mod exit_code_tests {
     use super::*;
-
-    /// The garden is `garden/` at the workfolder root, as the spec says, also when the rooms live
-    /// under `rooms/`. A garden inside the scan root is read only when the root has none.
-    #[test]
-    fn the_garden_is_read_at_the_workfolder_root() {
-        let root = std::env::temp_dir().join(format!("loci_rain_garden_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(root.join("rooms/work")).unwrap();
-        std::fs::create_dir_all(root.join("garden/plants")).unwrap();
-        std::fs::create_dir_all(root.join("rooms/garden/plants")).unwrap();
-        std::fs::write(root.join("CLAUDE.md"), "# p\n").unwrap();
-        std::fs::write(root.join("rooms/work/CLAUDE.md"), "# w\n").unwrap();
-        std::fs::write(root.join("garden/plants/a.md"), "# a\n").unwrap();
-        std::fs::write(root.join("garden/plants/b.md"), "# b\n").unwrap();
-        std::fs::write(root.join("rooms/garden/plants/old.md"), "# old\n").unwrap();
-        let p = palace::validate(&root).expect("workfolder");
-        assert_eq!(rain_garden(&p).plants, 2, "the root garden wins over the scan-root one");
-        // No garden at the root: the older location is still read.
-        std::fs::remove_dir_all(root.join("garden")).unwrap();
-        assert_eq!(rain_garden(&p).plants, 1);
-        // An empty root garden does not hide the older one.
-        std::fs::create_dir_all(root.join("garden")).unwrap();
-        assert_eq!(rain_garden(&p).plants, 1, "an empty garden/ at the root must not win");
-        let _ = std::fs::remove_dir_all(&root);
-    }
 
     /// Every outcome maps to its documented exit code, and only an error is an error:
     /// "ran, found problems" is 4, apart from 1 (could not run), 2 (not found), 3 (bad input).
@@ -1962,37 +1533,6 @@ mod rain_tests {
         assert_eq!(exit_code(&Err(Error::io("x".into()))), 1);
         assert_eq!(exit_code(&Err(Error::not_found("x".into()))), 2);
         assert_eq!(exit_code(&Err(Error::bad_input("x".into()))), 3);
-    }
-
-    /// `--fire` is gone: it must say so (bad input, exit 3), even with no workfolder
-    /// around, rather than fail as an unknown flag. That the CLI starts no agent
-    /// rests on there being no process spawn in the crate; this test cannot see one.
-    #[test]
-    fn fire_is_refused_with_a_clear_message() {
-        let err = cmd_rain(Some(PathBuf::from("/nonexistent-loci-rain-test")), true, false)
-            .expect_err("--fire must be refused");
-        assert!(matches!(err.kind(), ErrKind::BadInput));
-        assert!(err.to_string().contains("removed in 2.0"), "got: {err}");
-    }
-
-    /// The same refusal through the real parse and dispatch: clap must accept the
-    /// hidden flag (not turn it into a usage error, exit 2) and `run` must map it
-    /// to bad input.
-    #[test]
-    fn fire_parses_and_is_refused_through_run() {
-        let cli = Cli::try_parse_from(["loci", "rain", "--fire"])
-            .expect("the hidden flag must still parse");
-        let err = run(cli).expect_err("--fire must be refused");
-        assert!(matches!(err.kind(), ErrKind::BadInput), "got: {err}");
-    }
-
-    /// The hidden flag must not show in `loci rain --help`.
-    #[test]
-    fn fire_is_hidden_from_help() {
-        let mut app = Cli::command();
-        let rain = app.find_subcommand_mut("rain").expect("rain command");
-        let help = rain.render_long_help().to_string();
-        assert!(!help.contains("--fire"), "help still advertises --fire:\n{help}");
     }
 }
 

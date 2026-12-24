@@ -161,42 +161,6 @@ fn every_json_command_emits_one_document_with_the_contract_keys() {
             ],
         ),
         (
-            vec!["tokens"],
-            vec![
-                "state",
-                "signal",
-                "tokens",
-                "messages",
-                "files_scanned",
-                "window_start_utc",
-                "window_reset_utc",
-                "minutes_remaining",
-                "note",
-            ],
-        ),
-        (
-            vec!["reads"],
-            vec![
-                "root",
-                "days",
-                "sessions",
-                "sessions_with_read",
-                "files_scanned",
-                "user_turns",
-                "turns_with_read",
-                "turns_with_touch",
-                "palace_reads",
-                "palace_writes",
-                "delegated_reads",
-                "delegated_writes",
-                "shell_touches",
-                "read_rate_pct",
-                "touch_rate_pct",
-                "note",
-            ],
-        ),
-        (vec!["rain"], vec!["window", "garden", "start_phrase"]),
-        (
             vec!["recall", "plain labels"],
             vec![
                 "framing",
@@ -264,7 +228,6 @@ fn usage_errors_are_exit_3_on_stderr_with_empty_stdout() {
         vec!["--bogus"],
         vec!["bogus"],
         vec!["read"],
-        vec!["reads", "--days", "x"],
         vec!["recall"],
         vec!["recall", "x", "--limit", "0"],
         vec!["verify-cite"],
@@ -351,8 +314,6 @@ fn errors_leave_stdout_empty_even_with_json() {
 #[test]
 fn bad_input_that_is_not_a_usage_error_is_exit_3() {
     let w = World::new("badinput");
-    // Removed flag.
-    assert_eq!(code(&w.with_palace(&["rain", "--fire"])), 3);
     // `new` into a non-empty directory without --force.
     let target = w.cwd.join("busy");
     fs::create_dir_all(&target).unwrap();
@@ -492,8 +453,8 @@ fn user_facing_text_says_workfolder_not_palace() {
     };
     let mut seen: Vec<(String, String)> = Vec::new();
     for cmd in [
-        "", "status", "crystals", "read", "handover", "check", "tokens", "reads", "rain", "recall",
-        "verify-cite", "new", "init", "audit", "overview",
+        "", "status", "crystals", "read", "handover", "check", "recall", "verify-cite", "new", "audit",
+        "hook", "overview",
     ] {
         let mut args: Vec<&str> = Vec::new();
         if !cmd.is_empty() {
@@ -505,19 +466,15 @@ fn user_facing_text_says_workfolder_not_palace() {
     }
     let o = w.run(&["wal", "verify", "--help"]);
     seen.push(("wal verify --help".into(), scrub(&o.stdout)));
-    let o = w.run(&["wal", "record", "--help"]);
-    seen.push(("wal record --help".into(), scrub(&o.stdout)));
     seen.push((
         "overview".into(),
         scrub(&w.with_palace(&["overview"]).stdout),
     ));
     seen.push(("overview, none".into(), scrub(&w.run(&["overview"]).stdout)));
     seen.push(("status".into(), scrub(&w.with_palace(&["status"]).stdout)));
-    seen.push(("reads".into(), scrub(&w.with_palace(&["reads"]).stdout)));
     for args in [
         vec!["crystals"],
         vec!["read", "decision"],
-        vec!["rain"],
         vec!["handover"],
         vec!["check"],
     ] {
@@ -615,18 +572,22 @@ fn the_contract_names_every_exit_code() {
     }
 }
 
-// The longevity contract, L3, L4, L5 and L9: each a fixed list that tightens at 3.0.
+// The longevity contract, L3, L4, L5 and L9.
 
-/// L3: the verbs that write today, by design. Every other verb reads. The first two stay at 3.0.
-const STAYS: &[&str] = &["new", "hook gate"];
-const LEAVES: &[&str] = &["hook start", "hook compact", "hook end", "hook read", "wal record", "init"];
+/// L3: the verbs that write, by design. Every other verb reads.
+const WRITERS: &[&str] = &["new", "hook gate"];
+
+/// What left at 3.0 (CONTRACT.md, "Leaving at 3.0").
+const LEFT: &[&str] = &[
+    "tokens", "reads", "rain", "init", "wal record", "hook start", "hook compact", "hook end", "hook read",
+];
 
 /// L3: every read verb, run against a workfolder and a home that both hold files.
 #[rustfmt::skip]
 const READERS: &[&[&str]] = &[
     &["status"], &["crystals"], &["read", "decision"], &["handover"], &["check"],
     &["check", "--scope", "workfolder", "--injection"], &["recall", "plain labels"],
-    &["verify-cite", ANSWER], &["tokens"], &["reads"], &["rain"], &["audit"],
+    &["verify-cite", ANSWER], &["audit"],
     &["wal", "verify", "bundle.json"], &["overview"],
 ];
 
@@ -685,7 +646,7 @@ fn l3_read_verbs_leave_every_file_as_it_was() {
     let named: BTreeSet<String> = READERS
         .iter()
         .map(|a| a[0])
-        .chain(STAYS.iter().chain(LEAVES).map(|v| v.split(' ').next().unwrap()))
+        .chain(WRITERS.iter().map(|v| v.split(' ').next().unwrap()))
         .map(String::from)
         .collect();
     assert_eq!(
@@ -699,11 +660,10 @@ fn l3_read_verbs_leave_every_file_as_it_was() {
     let text = |args: &[&str]| String::from_utf8(w.run(args).stdout).unwrap();
     let head = |s: String, to: &str| s.split(to).next().unwrap().to_string();
     let says = [head(text(&["--help"]), "Usage:"), head(text(&["overview"]), "workfolder :")];
-    for v in STAYS.iter().chain(LEAVES) {
-        let name = if v.starts_with("hook ") { "hook" } else { v };
-        assert!(what.contains(&format!("`loci {name}`")), "README does not say `loci {v}` writes");
+    for v in WRITERS {
+        assert!(what.contains(&format!("`loci {v}`")), "README does not say `loci {v}` writes");
         for (s, from) in says.iter().zip(["--help", "overview"]) {
-            assert!(s.contains(name), "`loci {from}` does not say `loci {v}` writes: {s}");
+            assert!(s.contains(v), "`loci {from}` does not say `loci {v}` writes: {s}");
         }
     }
 }
@@ -754,20 +714,11 @@ fn l4_core_source_opens_no_socket_and_links_no_http_client() {
     assert!(lock.is_empty(), "network crate locked (L4): {lock:?}");
 }
 
-/// L5: core files that read one vendor's private files today, by design, with their line counts.
-const VENDOR_READERS: &[(&str, usize, &str)] = &[
-    ("loci-cli/src/tokens.rs", 6, "scanner: leaves core at 3.0"),
-    ("loci-cli/src/lib.rs", 1, "`reads` note: leaves core at 3.0"),
-];
-
+/// L5: no core file names a vendor's private folder.
 #[test]
-fn l5_core_reads_no_vendor_private_path_beyond_the_named_files() {
+fn l5_core_reads_no_vendor_private_path() {
     let hits = grep(&tracked(CORE_SRC), ".claude/ \".claude claude/projects CLAUDE_CONFIG_DIR .codex/ \".codex .gemini/ \".gemini .cursor/ \".cursor \".aider");
-    let allowed = VENDOR_READERS
-        .iter()
-        .map(|(f, n, _)| (f.to_string(), *n))
-        .collect();
-    assert_eq!(hits, allowed, "vendor private paths in core (L5)");
+    assert!(hits.is_empty(), "vendor private paths in core (L5): {hits:?}");
 }
 
 #[test]
@@ -782,24 +733,37 @@ fn l9_core_names_the_suite_on_one_readme_line_at_most() {
     );
 }
 
-/// CONTRACT.md, "Leaving at 3.0": each leaving command's help names where it goes, the staying
-/// ones do not, and the contract lists every one.
+/// CONTRACT.md, "Leaving at 3.0": the contract lists each one, calling it is a usage error with
+/// nothing on stdout and nothing written, and no help text still offers it.
 #[test]
-fn leaving_commands_say_where_they_go() {
-    let w = World::new("leaving");
+fn what_left_at_3_0_is_gone_and_listed() {
+    let w = World::new("left");
     let contract = include_str!("../CONTRACT.md");
     let section = contract.split("## Leaving at 3.0").nth(1).and_then(|s| s.split("\n## ").next()).unwrap();
-    for cmd in ["tokens", "reads", "rain", "init", "wal record", "hook"] {
-        let mut args: Vec<&str> = cmd.split(' ').collect();
-        args.push("--help");
-        let help = String::from_utf8(w.run(&args).stdout).unwrap();
-        for want in ["Deprecated:", "3.0", "loci-host", "loci.garden", "signed"] {
-            assert!(help.contains(want), "`{cmd} --help` lacks {want}: {help}");
-        }
-        assert!(section.contains(&format!("loci {cmd}")), "CONTRACT.md does not list {cmd}");
+    let base = w.root.parent().unwrap();
+    let mut before = Default::default();
+    snapshot(base, &mut before);
+    for cmd in LEFT {
+        let args: Vec<&str> = cmd.split(' ').collect();
+        let o = w.with_palace(&args);
+        assert_eq!(code(&o), 3, "`loci {cmd}` is a usage error");
+        assert!(o.stdout.is_empty(), "`loci {cmd}`: stdout must stay empty");
+        let listed = match cmd.strip_prefix("hook ") {
+            Some(event) => format!("`{event}`"),
+            None => format!("`loci {cmd}`"),
+        };
+        assert!(section.contains(&listed), "CONTRACT.md does not list {cmd}");
     }
-    for cmd in ["status", "check", "recall", "new", "audit"] {
-        let help = String::from_utf8(w.run(&[cmd, "--help"]).stdout).unwrap();
-        assert!(!help.contains("Deprecated"), "{cmd} is not leaving");
+    let mut after = Default::default();
+    snapshot(base, &mut after);
+    assert!(before == after, "a command that left wrote a file");
+    for args in [vec!["--help"], vec!["wal", "--help"], vec!["hook", "--help"], vec!["overview"]] {
+        let help = String::from_utf8(w.run(&args).stdout).unwrap();
+        assert!(!help.contains("Deprecated"), "{args:?} still carries the 2.7 notice");
+        let words: BTreeSet<&str> = help.split(|c: char| !c.is_ascii_alphanumeric()).collect();
+        for gone in ["tokens", "reads", "rain", "init", "record", "compact"] {
+            // "Mostly reads" is the verb, not the command.
+            assert!(gone == "reads" || !words.contains(gone), "{args:?} still offers `{gone}`");
+        }
     }
 }
