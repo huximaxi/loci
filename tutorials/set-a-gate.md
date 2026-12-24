@@ -4,12 +4,11 @@ A gate is a named checkpoint: nothing ships, sends, or becomes irreversible with
 yes. It is how you tune how much your AI does on its own.
 
 A gate decides what may happen. It does not decide whether the result is right: that is
-the job of the checks (confirm-against-disk and the audit; with the CLI, `loci check` and
-`loci verify-cite` too).
+the job of the checks (confirm-against-disk; with the CLI, `loci check` and `loci verify-cite`
+too).
 A yes at the gate is not a pass on the checks.
 
-Uses: `templates/CLAUDE-master.md` (rules 4, 7, 8), `templates/palace-audit-process.md`,
-`templates/.lociignore`
+Uses: `templates/CLAUDE-master.md` (rules 4, 7, 8), `templates/.lociignore`
 
 ## Steps
 
@@ -23,19 +22,19 @@ Uses: `templates/CLAUDE-master.md` (rules 4, 7, 8), `templates/palace-audit-proc
    - Confirm against disk: the filesystem is ground truth, not memory or a stale pointer.
 3. Drop a `.lociignore` at your workfolder root so structural scans walk your memory, not
    vendored material.
-4. Run a structural audit any time by triggering `palace-audit`. It is read-only: it
-   reports drift and never reconciles on its own.
+4. Check the folder any time: `loci check`, or ask your agent to list dead paths and facts
+   written twice. Either one reports drift and changes nothing.
 
 ## You are done when
 
-Your AI pauses at the gate before irreversible moves, and an audit can flag problems
+Your AI pauses at the gate before irreversible moves, and a check can flag problems
 without changing a thing. The gate is a rule your AI reads, not a lock: it holds as well as
-your AI follows instructions, which is why the audit exists.
+your AI follows instructions, which is why the check exists.
 
 ## Next
 
-`close-and-reopen.md` (carry the trust setting across sessions) · `go-cross-tool.md`
-(the quarantine rule applies to memory arriving from other tools too).
+`close-and-reopen.md` (carry the trust setting across sessions). The
+quarantine rule covers memory arriving from other tools too.
 
 ---
 

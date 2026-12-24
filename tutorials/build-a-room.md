@@ -4,7 +4,7 @@ A room is a domain of work. Rooms keep a large workfolder legible: when you ente
 its context loads, and nothing else.
 
 Uses: `templates/room-template.md`, `templates/retrieval-hierarchy.md`,
-`templates/local-map-template.md`, `templates/_PALACE_CONTEXT.md`, `templates/tracker.json`
+`templates/local-map-template.md`, `templates/tracker.json`
 
 ## Steps
 

@@ -6,8 +6,8 @@
 > ceremony: paste the block in `templates/first-session-protocol.md` into a workfolder that holds
 > the loci kit (handed to you, or downloaded yourself; the agent downloads nothing), or point
 > an agent that can read this repo at `AGENT-SETUP.md`. This card is the everyday opener for the
-> sessions after that. A few file names keep the old word (`PALACE.md`, the marker;
-> `_PALACE_CONTEXT.md`); the prose word is "workfolder".
+> sessions after that. A few file names keep the old word (`PALACE.md` is the
+> marker); the prose word is "workfolder".
 
 ---
 
@@ -20,7 +20,7 @@
 - ✅ `templates/SOUL.md` → saved as `soul/SOUL.md`
 - ✅ At least one room file → `rooms/[room-name]/AGENTS.md` (`loci new` starts you in `rooms/main-hall/`)
 
-You start with one companion. When a recurring kind of work wants a different posture, add a role from `templates/roles/`, one at a time.
+You start with one companion. When a recurring kind of work wants a different posture, add a role: a second soul file with its own job, one at a time.
 
 See `SETUP-GUIDE.md` for the full walkthrough, or `AGENT-SETUP.md` to have your agent do it for you.
 

@@ -8,6 +8,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Removed (3.0)
+- Thirty kit files leave this repo and continue in the separate collection the README names: the
+  workflow shapes; the skills attune, handoff, prompt-check, monitor and insight-consolidation; the eval,
+  garden-health and audit processes; synthesis and scheduled tasks; the persona, peer-card, friend
+  and role templates; the entanglement, feature-helper, output-primitive, OKF and Obsidian pages; the
+  quarantine fixtures; two tutorials. `loci` works the same without them. Copies you already have are
+  yours, under MIT.
+- `templates/_PALACE_CONTEXT.md` retires: `PALACE.md` and the latest handover hold what it held.
+- `templates/palace-audit-process.md` stays as a short page that says where the audit went.
 - The empty `discoveries/` shelf retires.
 
 ### Added

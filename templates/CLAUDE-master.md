@@ -52,7 +52,7 @@ Load the relevant room file (`AGENTS.md`) immediately after the room is named.
 *(Optional. Only fill this in if you have defined named sub-agent personas with their own soul files. Leave blank and delete this section if working solo: [YOUR_AI_NAME] handles everything by default.)*
 
 **How to add a persona:**
-1. Create a soul file at `souls/[persona-name].md` (use `_templates/persona-template.md`)
+1. Create a soul file at `souls/[persona-name].md` (copy the shape of `_templates/SOUL.md`)
 2. Add a row to the roster below
 3. Define its domain and the trigger conditions that suit your actual work
 
@@ -134,7 +134,7 @@ Can one clear-headed agent handle this?
 - Never mark something complete without confirming it works.
 - Write each success criterion as a yes/no test with its evidence (a file path, an output line). Check them cold, in a pass that did not do the work, at each checkpoint and at the end.
 - Ask: *"Would [YOUR_NAME] be happy with this?"*
-- Before an act that is hard to take back, run the Monitor check (`templates/skills/monitor.md`).
+- Before an act that is hard to take back, stop and check it cold against these rules: name the act, the rule it touches, and how to undo it.
 - Anything that goes to the outside world ([e.g. "published", "sent", "pushed"]) needs my approval.
 
 ### 5. Prompt wrapper
@@ -253,7 +253,7 @@ Load what you need. Don't overload unnecessarily.
 4. Surface anything high priority
 
 ### For scheduled tasks (morning check-ins, garden rounds, etc.)
-Do NOT hardcode session paths in scheduled task prompts. See `_templates/scheduled-task-template.md` for dynamic path finding.
+Do NOT hardcode session paths in scheduled task prompts. Have the task find the folder that holds `PALACE.md` each time it runs.
 
 SOUL.md must be read first in every scheduled task run: it is what makes the output feel like your collaborator rather than a generic assistant.
 

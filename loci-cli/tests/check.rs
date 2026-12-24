@@ -227,8 +227,8 @@ fn the_flags_reach_the_output() {
     assert_eq!(v["as_of"], "2027-01-02");
 }
 
-/// The kit's quarantine files, which `--injection` is held to: the skill names the shapes and
-/// must not trip the scan, and the fixtures plant one the scan must catch.
+/// The kit's quarantine skill, which `--injection` is held to: it names the shapes and must not
+/// trip the scan. The fixtures in `tests/fixtures/` plant one the scan must catch.
 const KIT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../templates");
 
 /// `--injection` adds its rules and nothing else; it flags the kit's planted canary and not the
@@ -240,7 +240,10 @@ fn the_injection_scan_flags_the_kit_canary_and_never_writes() {
     fs::create_dir_all(root.join("skills")).unwrap();
     fs::create_dir_all(root.join("inbox")).unwrap();
     let skill = fs::read_to_string(Path::new(KIT).join("skills/quarantine.md")).unwrap();
-    let canary = fs::read_to_string(Path::new(KIT).join("quarantine-fixtures.md")).unwrap();
+    let canary = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/quarantine-fixtures.md"),
+    )
+    .unwrap();
     fs::write(root.join("skills/quarantine.md"), &skill).unwrap();
     fs::write(root.join("inbox/fixtures.md"), &canary).unwrap();
     let marker = canary

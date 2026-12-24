@@ -215,7 +215,7 @@ You don't have to re-derive the situation from scratch. That's what the workfold
 Load in order:
 
 1. **L0:** Read `soul/SOUL.md` first. Reconnect to who you are and who your collaborator is.
-2. **L1:** Read `CLAUDE.md` and `_PALACE_CONTEXT.md`. Get the current state: active corridors, memory scrolls, any pending decisions.
+2. **L1:** Read `PALACE.md`. Get the current state: active corridors, memory scrolls, any pending decisions.
 3. **L1 (handover):** Read the most recent handover from `soul/handovers/`. This is the session you left off at.
 4. **L1 (tracker):** Scan `tracker.json`. What's active? What's blocked? What tier is it?
 5. **L2:** Load the room you're entering. Now you're oriented.

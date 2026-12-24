@@ -40,6 +40,9 @@ agent set you up: [AGENT-SETUP.md](AGENT-SETUP.md).
 loci itself sends nothing anywhere. Your AI sees what it reads, so pick a local model when
 nothing may leave.
 
+Optional extras (more skills, roles, audits, scheduled passes, links to other tools) live apart, in `loci-suite`.
+Nothing here needs them.
+
 The full map is [`features/features.yaml`](features/features.yaml); the walkthroughs are in
 [`tutorials/`](tutorials/).
 

@@ -18,6 +18,11 @@ Workfolder methodology version tracker. The structural and intellectual core of 
 
 ---
 
+*Older entries below name files as they were at the time. Templates that have since left the kit are
+listed in the 3.0 entry of `CHANGELOG.md`.*
+
+---
+
 ## 2.1 candidate line · 2026-12-12 (now carried by the release number)
 
 **Any agent, same memory.** `AGENTS.md` is the pointer and the room file; `CLAUDE.md` is a one-line

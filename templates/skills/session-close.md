@@ -44,8 +44,9 @@ retroactively, first thing.
    drifted from how the work actually went. Leave untouched what doesn't
    need it; a close that rewrites everything is as suspect as one that
    rewrites nothing.
-3. **Persist.** Run `insight-consolidation.md` on anything durable from step
-   1. One fact per note, linked, indexed.
+3. **Persist.** Write down anything durable from step 1: one fact per note,
+   linked and indexed. Look for a note that already says it first, and update
+   that one instead of adding a second.
 4. **Write the close note.** Three short sentences: what you came with, what
    happened or pivoted, what crystallised or carries forward. Grounded and
    dry, not a victory lap. The open intent was a guess; this is the record.
@@ -87,7 +88,8 @@ text) and only ever nudges:
   line speaks when the list changes, or weekly while it stands. What gets
   promoted, extended or composted is still your call. And, after five
   sessions since the last synthesis file, that a proposals-only synthesis
-  pass is due (`synthesis-automation.md`).
+  pass is due: read the recent sessions together, propose links, apply
+  nothing without a yes.
 - **Before compaction:** what the session learned is about to survive only as
   a summary. In Claude Code the hook steers that summary instead: it asks it to
   end with a "For the workfolder" list of format-2 lines worth keeping. On the
@@ -132,7 +134,4 @@ works. Leave out any line you do not want. To stop it, delete the entries.
 
 ## See also
 
-- `templates/skills/insight-consolidation.md`: step 3 in long form
-- `templates/roles/orchestrator.md`: the orchestrator posture that owns the
-  close ("own the close" is one of its standing reflexes)
 - `PALACE-METHODOLOGY.md`: the memory lifecycle this discipline feeds

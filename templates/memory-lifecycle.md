@@ -8,7 +8,7 @@ type: guide
 
 *A workfolder fills, decays, and stays readable. Four principles for memory that keeps its signal, not just its volume.*
 
-Most note systems only grow. They fill until search stops working and the oldest, truest facts are buried under the newest noise. A workfolder treats memory as a living store with a full lifecycle: things enter when they earn it, fade when they stop mattering, and stay inspectable the whole way through. These four principles state that lifecycle. The mechanics live in `crystals-guide.md` (the tiers) and `garden-health-template.md` (the surfacing pass); this page is the doctrine they serve.
+Most note systems only grow. They fill until search stops working and the oldest, truest facts are buried under the newest noise. A workfolder treats memory as a living store with a full lifecycle: things enter when they earn it, fade when they stop mattering, and stay inspectable the whole way through. These four principles state that lifecycle. The mechanics live in `crystals-guide.md` (the tiers); this page is the doctrine they serve.
 
 ---
 
