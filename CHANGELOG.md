@@ -33,6 +33,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   leads out of the workfolder and printed what is there, one broken link stopped it for every handover,
   and a named pipe made it hang. Each one is skipped and named on stderr. If your `handovers/` is itself a
   link to a folder elsewhere, its files no longer count, here or in `loci check`: keep them inside.
+  A `_palace/` at the root that is a link is still followed, and stderr says where it leads.
 - `loci --help` and `loci overview` name every command that writes: `hook` was missing beside `new`.
 - The CLI README says where the config file goes on Linux when `$XDG_CONFIG_HOME` is set, and that
   `recall --current` is not in 2.7.0. Two old entries that called `init` read-only carry a correction.

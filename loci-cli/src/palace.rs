@@ -392,9 +392,32 @@ fn beats(
     modified > best.0 || (modified == best.0 && path > best.1.as_path())
 }
 
-/// Whether `path`, links followed, is in the workfolder. A broken link is not.
+/// Where the `_palace/` at the root leads, when it is a link to a folder outside the workfolder. The
+/// person set up that link in the legacy layout, so it is the one link out that is followed.
+pub(crate) fn linked_palace(p: &Palace) -> Option<PathBuf> {
+    let real = fs::canonicalize(p.root.join("_palace")).ok().filter(|r| r.is_dir())?;
+    (!real.starts_with(fs::canonicalize(&p.root).ok()?)).then_some(real)
+}
+
+/// Whether `path`, links followed, is in the workfolder. A broken link is not. A path under a
+/// `_palace/` that is a link (see [`linked_palace`]) may also be in the folder that one leads to.
 pub(crate) fn stays_inside(p: &Palace, path: &Path) -> bool {
-    matches!((fs::canonicalize(&p.root), fs::canonicalize(path)), (Ok(root), Ok(real)) if real.starts_with(&root))
+    let Ok(real) = fs::canonicalize(path) else { return false };
+    let first = path.strip_prefix(&p.root).ok().and_then(|rel| rel.components().next());
+    let in_palace = first.is_some_and(|c| c.as_os_str().eq_ignore_ascii_case("_palace"));
+    fs::canonicalize(&p.root).is_ok_and(|root| real.starts_with(root))
+        || in_palace && linked_palace(p).is_some_and(|dir| real.starts_with(dir))
+}
+
+/// The name under `_palace/` of a file that another link reached first, when `_palace/` is a link (see
+/// [`linked_palace`]): a walk that lists a folder once may list it by a name that is not followed.
+pub(crate) fn name_in_palace(p: &Palace, path: &Path) -> Option<PathBuf> {
+    let own = p.root.join("_palace");
+    if path.starts_with(&own) || stays_inside(p, path) {
+        return None;
+    }
+    let real = fs::canonicalize(path).ok()?;
+    Some(own.join(real.strip_prefix(linked_palace(p)?).ok()?))
 }
 
 /// The handovers of a workfolder, in no particular order.
@@ -428,7 +451,8 @@ impl Handovers {
 /// [`says_template`]), so a freshly copied `handover-template.md` cannot win on mtime. A real
 /// handover named that way, or kept under `templates/`, is skipped too and an older one is returned.
 /// The workfolder may be someone else's: only a regular file whose real path is inside it counts, and
-/// a linked folder that leads out is not entered. What is skipped for that is listed, never opened.
+/// a linked folder that leads out is not entered, but for a `_palace/` at the root (see
+/// [`linked_palace`]). What is skipped for that is listed, never opened.
 pub fn handovers(p: &Palace) -> Handovers {
     const LEADS_OUT: &str = "is a link that leads out of the workfolder";
     let (mut found, mut skipped) = (Vec::new(), Vec::new());

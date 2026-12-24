@@ -905,6 +905,10 @@ fn cmd_handover(palace_arg: Option<PathBuf>, json: bool) -> Result<(), Error> {
     for (marker, line, why) in names::read(&p).unwrap_or_default().problems {
         eprintln!("loci: {marker}:{line}: {}", recall::plain(&why));
     }
+    if let Some(to) = palace::linked_palace(&p) {
+        let to = recall::plain(&to.display().to_string());
+        eprintln!("loci: _palace is a link that leads out of the workfolder, to {to}. It is followed.");
+    }
     let handovers = palace::handovers(&p);
     for (path, why) in &handovers.skipped {
         eprintln!("loci: {} {why}. It is skipped.", recall::plain(&format2::rel(&p.root, path)));

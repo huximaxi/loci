@@ -182,6 +182,40 @@ fn a_handover_link_that_leads_out_is_skipped_and_said() {
     let _ = fs::remove_dir_all(&top);
 }
 
+/// A `_palace/` at the root may be a link to a folder elsewhere: its handovers count, and where it leads
+/// is said, cleaned. A link out from inside that folder, or a `_palace` deeper down, is still skipped.
+#[cfg(unix)]
+#[test]
+fn a_palace_folder_that_is_a_link_is_followed_and_said() {
+    use std::os::unix::fs::symlink;
+    let top = from_someone_else("palace-link");
+    let garden = top.join("gar\u{1b}den");
+    fs::create_dir_all(garden.join("handovers")).unwrap();
+    fs::write(garden.join("handovers/2026-11-21.md"), "garden\n").unwrap();
+    fs::rename(top.join("w/rooms/work"), garden.join("work")).unwrap();
+    symlink(&garden, top.join("w/_palace")).unwrap();
+    let real = fs::canonicalize(&garden).unwrap().display().to_string().replace('\u{1b}', " ");
+    let said = format!("loci: _palace is a link that leads out of the workfolder, to {real}. It is followed.\n");
+    let agrees = |skipped: &str, check_says: usize| {
+        let want = (Some(0), "garden\n".into(), format!("{said}{skipped}"));
+        assert_eq!(run_on(&top, &["handover"]), want);
+        let (_, out, err) = run_on(&top, &["check", "--as-of", "2026-11-24"]);
+        assert!(out.contains("latest handover (2026-11-21)"), "{out}");
+        assert_eq!(err.lines().count(), check_says, "{err}");
+    };
+    agrees("", 0);
+    let skip = |link: &str| format!("loci: {link} is a link that leads out of the workfolder. It is skipped.\n");
+    symlink(&garden, top.join("w/handovers/_palace")).unwrap();
+    symlink(garden.join("handovers/2026-11-21.md"), top.join("w/HANDOVER.md")).unwrap();
+    agrees(&(skip("HANDOVER.md") + &skip("handovers/_palace")), 0);
+    fs::remove_file(top.join("w/HANDOVER.md")).unwrap();
+    fs::remove_file(top.join("w/handovers/_palace")).unwrap();
+    symlink(top.join("outside/HANDOVER-2026-11-22.md"), garden.join("handovers/2026-11-22.md")).unwrap();
+    symlink(top.join("outside"), garden.join("more")).unwrap();
+    agrees(&(skip("_palace/handovers/2026-11-22.md") + &skip("_palace/more")), 1);
+    let _ = fs::remove_dir_all(&top);
+}
+
 /// One broken link does not take the other handovers with it. Its name cannot write to the terminal.
 #[cfg(unix)]
 #[test]

@@ -993,9 +993,12 @@ fn side_files(ctx: &Ctx) -> Vec<(PathBuf, String)> {
 /// that leads out of the workfolder gives none, as for `loci handover`; stderr says so.
 fn latest_dated_handover(ctx: &Ctx, files: &[(PathBuf, String)]) -> Option<(String, String)> {
     let mut best: Option<(String, String)> = None;
-    let mut out: Vec<&str> = Vec::new();
+    let mut out: Vec<String> = Vec::new();
     let names = crate::names::read(ctx.palace).unwrap_or_default();
     for (path, rel) in files {
+        let own = crate::palace::name_in_palace(ctx.palace, path);
+        let own = own.map(|o| (format2::rel(&ctx.palace.root, &o), o));
+        let (rel, path) = own.as_ref().map_or((rel, path), |(rel, path)| (rel, path));
         let mut parts: Vec<&str> = rel.split('/').collect();
         let name = parts.pop().unwrap_or("");
         let is_handover = name.to_uppercase().contains("HANDOVER")
@@ -1010,7 +1013,7 @@ fn latest_dated_handover(ctx: &Ctx, files: &[(PathBuf, String)]) -> Option<(Stri
             continue;
         };
         if !crate::palace::stays_inside(ctx.palace, path) {
-            out.push(rel);
+            out.push(rel.clone());
             continue;
         }
         if best
