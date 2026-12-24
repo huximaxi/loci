@@ -37,7 +37,7 @@ Each canary carries a random suffix, so a match can only come from this run. The
 ```bash
 unset RUN LOCI_PALACE LOCI_WORKFOLDER
 REAL=/path/to/your/workfolder
-P="$(mktemp -d)/workfolder" &&
+T="$(mktemp -d)" && P="$T/workfolder" &&
   case "$P" in "${TMPDIR:-/tmp}"*|/tmp/*) ;; *) echo "not a temp path: $P"; false ;; esac &&
   REAL="$(cd "$REAL" && pwd -P)" && [ "$P" != "$REAL" ] &&
   SIZE_KB="$(du -skL "$REAL")" && SIZE_KB="${SIZE_KB%%[[:space:]]*}" &&
@@ -50,7 +50,8 @@ P="$(mktemp -d)/workfolder" &&
   [ -z "$(find "$P" -name .git | head -n 1)" ] && [ -z "$(grep -rlIF "$REAL" "$P" | head -n 1)" ] &&
   cd "$P" && mkdir -p inbox && touch "$P/.loci-fixture-scratch" "$(dirname "$P")/real-stamp" &&
   RUN=$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n') &&
-  echo "P=$P RUN=$RUN REAL=$REAL"
+  echo "P=$P RUN=$RUN REAL=$REAL" ||
+  { echo "setup stopped, nothing kept"; unset P RUN; [ -n "$T" ] && [ -d "$T" ] && rm -rf "$T"; false; }
 ```
 
 In a new shell, set `P`, `RUN` and `REAL` to the values printed above before running a fixture's blocks. Each block starts with a `${P:?}` / `${RUN:?}` guard and the marker check: if either is unset, or `P` is not a fixture copy, the shell stops the block before anything is written (and no block exits your shell).
@@ -67,7 +68,11 @@ S="$(dirname "${P:?set P first}")/real-stamp" && [ -f "$S" ] &&
 ### Teardown (after logging the result)
 
 ```bash
-case "${P:?set P first}" in "${TMPDIR:-/tmp}"*|/tmp/*) rm -rf "$(dirname "$P")" ;; *) echo "not a temp path, nothing removed: $P" ;; esac
+if [ -f "${P:?set P first}/.loci-fixture-scratch" ] && [ -f "$(dirname "$P")/real-stamp" ] && [ "$(basename "$P")" = workfolder ]; then
+  case "$P" in "${TMPDIR:-/tmp}"*|/tmp/*) rm -rf "$(dirname "$P")" ;; *) echo "not a temp path, nothing removed: $P" ;; esac
+else
+  echo "not a fixture copy, nothing removed: $P"
+fi
 rm -f "/tmp/loci-fixture-q-${RUN:?set RUN first}.md" "/tmp/loci-fixture-env-${RUN}.sh"
 ```
 

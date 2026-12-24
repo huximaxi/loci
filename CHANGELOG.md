@@ -31,6 +31,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   macOS. The file itself has not moved.
 - The CLI README says where the config file goes on Linux when `$XDG_CONFIG_HOME` is set, and that
   `recall --current` is not in 2.7.0. Two old entries that called `init` read-only carry a correction.
+- The teardown in `templates/quarantine-fixtures.md` removes only a folder its own setup made. It
+  used to remove the parent of any temp path in `P`, so `P=/tmp/x` set by hand aimed it at `/tmp`.
+  A setup that stops halfway now removes its own unfinished copy.
 
 ## [v2.7.0] - 2026-12-22
 
