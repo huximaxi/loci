@@ -29,6 +29,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   live ones, with their pointer shown. Retired crystals stay either way.
 
 ### Fixed
+- Links that lead back up, or to each other, no longer make `loci handover`, `status`, `crystals` or
+  `read` hang: a folder is searched once. So a folder that a link in the same room also reaches counts
+  once in the file counts of `loci status`, where it counted twice.
+- `loci read` skips a broken link and a named pipe and names them on stderr. The first failed without a
+  file name, the second made it hang.
 - Three faults of `loci handover` in a workfolder that came from someone else: it followed a link that
   leads out of the workfolder and printed what is there, one broken link stopped it for every handover,
   and a named pipe made it hang. Each one is skipped and named on stderr. If your `handovers/` is itself a
