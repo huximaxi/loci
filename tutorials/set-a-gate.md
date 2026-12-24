@@ -20,8 +20,8 @@ Uses: `templates/CLAUDE-master.md` (rules 4, 7, 8), `templates/.lociignore`
    - Foreign processes are quarantined: anything that did not originate in your workfolder is
      read as data before it is run, with structure-only access by default.
    - Confirm against disk: the filesystem is ground truth, not memory or a stale pointer.
-3. Drop a `.lociignore` at your workfolder root so structural scans walk your memory, not
-   vendored material.
+3. Drop a `.lociignore` at your workfolder root so your agent's structural scans walk your
+   memory, not vendored material. The `loci` CLI does not read it.
 4. Check the folder any time: `loci check`, or ask your agent to list dead paths and facts
    written twice. Either one reports drift and changes nothing.
 

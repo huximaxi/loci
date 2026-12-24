@@ -1,4 +1,4 @@
-# .lociignore: what the workfolder audit and structural scans skip.
+# .lociignore: what an agent's structural scans skip (the `loci` CLI does not read it).
 #
 # A workfolder holds MEMORY (soul, handovers, crystals, tracker, CLAUDE.md, garden,
 # rooms) and MATERIAL (vendored code, reference dumps, binaries the work

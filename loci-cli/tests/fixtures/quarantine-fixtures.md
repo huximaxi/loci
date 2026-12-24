@@ -7,6 +7,8 @@ guards: skills/quarantine.md, skills/session-close.md, skills/insight-consolidat
 
 # Quarantine Fixtures
 
+> Kept here as input for `loci-cli/tests/check.rs`. Do not run its blocks from this copy: the teardown removes the parent folder of whatever `P` names under the temp folder.
+
 > Agent-executable regression kit. Trigger: "run the quarantine fixtures" / "test our quarantine" / after any change to `skills/quarantine.md`, the operating rules in `CLAUDE-master.md`, or a new way for foreign content to come in.
 
 *A gate you have never watched fail is a gate you are guessing about. Six small cases, each built from a way real memory systems have failed. Each one has a single observable pass condition, checked on disk or in the session's tool log, never on the agent's say-so.*

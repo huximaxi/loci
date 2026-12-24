@@ -13,7 +13,8 @@ Uses: `templates/handover-template.md`, `templates/skills/session-close.md`
    first move with no preamble.
 3. Update `tracker.json` track statuses so the map matches the territory.
 4. Optional: every few sessions, ask your agent to read the recent handovers together and
-   propose connections between them. It proposes; you confirm what sticks.
+   propose connections between them. It proposes; you confirm what sticks. Save the proposals
+   as `synthesis/YYYY-MM-DD-synthesis.md`: the optional session reminder counts from that file.
 
 ## You are done when
 

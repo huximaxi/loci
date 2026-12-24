@@ -89,7 +89,8 @@ text) and only ever nudges:
   promoted, extended or composted is still your call. And, after five
   sessions since the last synthesis file, that a proposals-only synthesis
   pass is due: read the recent sessions together, propose links, apply
-  nothing without a yes.
+  nothing without a yes. Save the proposals as
+  `synthesis/YYYY-MM-DD-synthesis.md`: that file resets the count.
 - **Before compaction:** what the session learned is about to survive only as
   a summary. In Claude Code the hook steers that summary instead: it asks it to
   end with a "For the workfolder" list of format-2 lines worth keeping. On the

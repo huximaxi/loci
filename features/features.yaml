@@ -57,7 +57,7 @@ feature_sets:
     value: Works across every tool, federates to no one.
     does: Plain files in a written format any tool can read; memory left by other tools is read as data, behind a gate.
     templates: [format-2.md, standards.md]
-    tutorial: tutorials/keep-your-memory-yours.md
+    tutorial: SETUP-GUIDE.md  # the section "Your agent's entry file"
 
 use_cases:
   - id: researcher
@@ -100,7 +100,7 @@ use_cases:
     for: Moving across Claude, Cursor, and Codex without lock-in.
     primary: [interop]
     supporting: [memory, context, trust]
-    start: tutorials/keep-your-memory-yours.md
+    start: SETUP-GUIDE.md  # the section "Your agent's entry file"
 
 # How to run it. The CLI is optional; the files are the point.
 run_modes:

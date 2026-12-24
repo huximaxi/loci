@@ -8,13 +8,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Removed (3.0)
-- Twenty-seven kit pages leave this repo and continue in the separate collection the README names: the
+- Twenty-seven kit pages leave the kit and continue in the separate collection the README names: the
   workflow shapes; the skills attune, handoff, prompt-check, monitor and insight-consolidation; the eval,
   garden-health and audit processes; synthesis and scheduled tasks; the persona, peer-card, friend
   and role templates; the entanglement, feature-helper, output-primitive, OKF and Obsidian pages; the
-  quarantine fixtures; two tutorials. `loci` works the same without them. Copies you already have are
+  quarantine fixtures (a copy stays as test input); the tutorials go-cross-tool and
+  name-your-companion. They can still be read at the `v2.7.0` tag. `loci` works the same without them. Copies you already have are
   yours, under MIT.
-- `templates/_PALACE_CONTEXT.md` retires: `PALACE.md` and the latest handover hold what it held.
+- `templates/_PALACE_CONTEXT.md` retires: the latest handover and `tracker.json` carry the current state.
 - `templates/palace-audit-process.md` stays as a short page that says where the audit went.
 - The `discoveries/` folder retires: it had no submissions.
 

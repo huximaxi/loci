@@ -224,7 +224,7 @@ valid_until: [DATE or EVENT]
 
 ## Pinning a Crystal
 
-Pinned crystals are protected from the garden health pass and from any agent-driven cleanup. A pinned crystal will never be flagged as stale, dormant, or a candidate for retirement - regardless of how long since it was referenced.
+Pinned crystals are protected from a review for stale crystals and from any agent-driven cleanup. A pinned crystal will never be flagged as stale, dormant, or a candidate for retirement - regardless of how long since it was referenced.
 
 **Use pinning for:**
 - Foundational truths that shouldn't be questioned in routine sessions (values, identity, core principles)

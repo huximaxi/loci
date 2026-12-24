@@ -60,7 +60,6 @@ Read-only by default. Steps 1-4 never write. Steps 5-6 write only what the human
 | Garden | A garden with at least one active plant? |
 | Personas | Soul files for any named thinking modes in use? |
 | Routines | A morning check-in or autodream configured? |
-| Output primitives | In scope, if the user exports workfolder work? |
 | Insight decay | Time-sensitive crystals marked with `valid_until`? |
 | The Gate | An explicit allow/deny split (what to stop-and-ask vs what to just-do)? |
 
@@ -81,13 +80,11 @@ Orient the delta with the `> loci-core version:` anchors.
 Offer optional features most-impactful first:
 
 1. The Gate (if no explicit allow/deny split)
-2. Output primitives (if not in use)
-3. Garden (if missing or empty)
-4. Morning check-in / daily routine (if not scheduled)
-5. Autodream (if not scheduled)
-6. Workfolder audit (if not run recently)
-7. Persona soul files (if personas are used without them)
-8. Entanglement tracking (experimental, flag as such)
+2. Garden (if missing or empty)
+3. Morning check-in / daily routine (if not scheduled)
+4. Autodream (if not scheduled)
+5. Workfolder check (`loci check`, or by hand, if not run recently)
+6. Persona soul files (if personas are used without them)
 
 One question at a time. `skip` and `skip all` always valid.
 

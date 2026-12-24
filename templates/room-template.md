@@ -89,7 +89,7 @@ session_strategy:
 
 ## Pinned Crystals
 
-*(Protected from garden health checks in this room. List by name if relevant.)*
+*(Protected from stale-crystal reviews in this room. List by name if relevant.)*
 
 - *(none yet - add as needed)*
 

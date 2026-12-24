@@ -20,7 +20,7 @@
 - ✅ `templates/SOUL.md` → saved as `soul/SOUL.md`
 - ✅ At least one room file → `rooms/[room-name]/AGENTS.md` (`loci new` starts you in `rooms/main-hall/`)
 
-You start with one companion. When a recurring kind of work wants a different posture, add a role: a second soul file with its own job, one at a time.
+You start with one companion. When a recurring kind of work wants a different posture, add a role: a second soul file with its own job, one at a time (the roster section of `templates/CLAUDE-master.md` says how).
 
 See `SETUP-GUIDE.md` for the full walkthrough, or `AGENT-SETUP.md` to have your agent do it for you.
 
