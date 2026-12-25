@@ -5,13 +5,13 @@ What a script may rely on. This page and the tests beside it (`tests/contract.rs
 If the two disagree, this page wins and the README is the bug. The Rust library behind the binary
 (`loci::*`) is not part of the contract: that API is unstable and carries no freeze.
 
-`palace` is the frozen `--json` key for the workfolder path; the key keeps its 1.x name, as do
-`palace_reads` and `palace_writes`. Human-readable output is for people and is not part of the
-freeze: its labels and wording may change in any release, and so may the free-text `note` values.
+`palace` is the frozen `--json` key for the workfolder path; the key keeps its 1.x name. Human-readable
+output is for people and is not part of the freeze: its labels and wording may change in any
+release, and so may the free-text `note` values.
 
-From 2.0 the commands, flags, exit codes and `--json` keys below are frozen until 3.0. A release may
+From 3.0 the commands, flags, exit codes and `--json` keys below are frozen until 4.0. A release may
 **add** a command, a flag, an optional argument, a `--json` key or an exit code. It may not remove or rename one,
-or change what one means. Experimental commands (`audit`, `wal verify`, `recall`, `verify-cite`) are marked, and the freeze
+or change what one means. Experimental commands (`audit`, `wal verify`, `recall`, `verify-cite`, `hook gate`) are marked, and the freeze
 covers their shape only from the release that drops the mark.
 
 ## Resolving the workfolder
@@ -36,8 +36,8 @@ A folder below the workfolder's root that holds a file named exactly `WORKFOLDER
 workfolder of its own (a copied kit and its fixtures, a seed, one kept for reference). A folder
 with the marker and no room is not one: it stays part of this workfolder and is read as before. It is not listed as one of this workfolder's rooms, and no command that
 walks this workfolder reads into it: `status`, `crystals`, `read`, `handover`, `check`
-(`--injection` included), `recall` (it counts it under `skipped_dirs`), `verify-cite` (a cite into
-it is `not_in_corpus`) and `hook start`. A link to a folder inside it is followed like any other
+(`--injection` included), `recall` (it counts it under `skipped_dirs`) and `verify-cite` (a cite into
+it is `not_in_corpus`). A link to a folder inside it is followed like any other
 link the command follows. The workfolder's own scan root (`rooms/`, or `_palace/` in the legacy
 layout, matched as the same folder on disk whatever its case) is never one, whatever it holds.
 `CLAUDE.md` or `AGENTS.md` alone does not make one: they are room files too, and a room may hold
@@ -53,7 +53,7 @@ its own reading (any root marker with a room), since it judges one file at a tim
 | `0` | Success. `--help` and `--version` are success. |
 | `1` | I/O or unexpected error (unreadable file, malformed JSON input). |
 | `2` | Not found: no workfolder, no such crystal, no handover, no room. Nothing else. |
-| `3` | Bad input: a usage error (unknown flag or command, missing or malformed argument), an ambiguous slug, a removed flag (`rain --fire`), refusing to overwrite, a file over its size cap, `init` run without a terminal. Also `wal verify` when the bundle parses and does not verify (see its section). |
+| `3` | Bad input: a usage error (unknown flag or command, missing or malformed argument), an ambiguous slug, refusing to overwrite, a file over its size cap. Also `wal verify` when the bundle parses and does not verify (see its section). |
 | `4` | Ran, found problems: a command that read your files to the end and found something that fails the run (added in 2.0.0-rc.2). For `loci check`, a `fail`: a `warn` exits 0, and a file it could not read is listed without changing the code. For `loci verify-cite`, any cite that is not `ok`, `unclaimed` and `unreadable` included: a cited file it could not read fails that cite. Its findings are its output on stdout, and it writes no `loci:` line to stderr. Not an error: `1` stays "could not run". `wal verify` is not this: a bundle that does not verify stays `3`. A script that only tests for non-zero is unaffected; one that branches on the number (a `case` with a default for "could not run", or a test for `1` meaning findings) must handle `4`. |
 
 A usage error is 3, never 2. (Before 2.0 clap's own exit 2 made a mistyped flag look like a missing
@@ -62,21 +62,20 @@ workfolder.)
 ## Output streams
 
 - A command's result goes to **stdout**. With `--json` it is one JSON document and nothing else.
-- Every error goes to **stderr** and leaves stdout empty, with two exceptions named below. A runtime
+- Every error goes to **stderr** and leaves stdout empty, with one exception named below. A runtime
   error starts with `loci: <message>` (an ambiguous slug continues with one candidate path per line).
   A usage error is clap's text (`error: ...` and a usage line).
 - `--help` and `--version` go to **stdout**.
 - `--json` never changes an exit code and never moves an error to stdout.
-- The exceptions: `wal verify` prints its verdict on stdout, `fail` included, because the verdict is
-  its output (it then exits 3 and writes the `loci:` line to stderr); and `new` writes its result to
-  stdout before it offers `init` on a terminal, so a failure in that wizard leaves stdout non-empty.
+- The exception: `wal verify` prints its verdict on stdout, `fail` included, because the verdict is
+  its output (it then exits 3 and writes the `loci:` line to stderr).
 
 ## Global flags
 
 | Flag | Meaning |
 |---|---|
 | `--workfolder <path>` (alias `--palace`) | Workfolder path. Overrides `$LOCI_WORKFOLDER`, `$LOCI_PALACE` and the walk up. |
-| `--json` | Machine-readable output, one document on stdout. Accepted by every command; `init` ignores it (interactive). |
+| `--json` | Machine-readable output, one document on stdout. Accepted by every command; `hook` ignores it. |
 | `--help`, `-h` | Help, exit 0. |
 | `--version`, `-V` | `loci <version> (loci format <n>)`, exit 0. The first two words are `loci <version>`. |
 
@@ -181,8 +180,8 @@ it resolves to is retired; `supersession.tier-down`, every live one it resolves 
 tier (◆ above ◈ above ◇); `supersession.backwards`, every live one it resolves to carries a real
 `occurred` date earlier than this crystal's real `occurred` (a missing or unreal date on either
 side is silent). A loop of pointers is none of these. `staged.waiting` (`warn`), a regular `.md` file directly
-in a real `.staged/` folder at the root that holds at least one glyph line: proposals written after a
-compaction (see `loci hook`), one finding per file, located at its first glyph line; links are not
+in a real `.staged/` folder at the root that holds at least one glyph line: proposals an agent
+left for you, one finding per file, located at its first glyph line; links are not
 followed. `marker.legacy` (`warn`), in this order: a root with no regular file named exactly
 `PALACE.md` whose `PALACE.md` path still opens a file (a disk that ignores case reading
 `palace.md`), located at that file, fixed by a rename; a `PALACE.md` that is not a regular file,
@@ -201,27 +200,6 @@ directories, `node_modules`, `target`, `cron` or a nested workfolder), up to 8 M
 alone in quotes or backticks.
 Frozen from 2.0: the keys listed above, at every level, and every released rule id. Additive: new
 keys, new rules, new flags and new `severity` values.
-
-### `loci tokens`
-
-Approximate state of the agent runtime's 5-hour window, read from local transcripts. Needs no
-workfolder.
-`--json` keys: `state`, `signal`, `tokens`, `messages`, `files_scanned`, `window_start_utc`,
-`window_reset_utc`, `minutes_remaining`, `note`.
-
-### `loci reads`
-
-How often the agent read the workfolder, counts only. Argument: `--days <n>` (default 7; `0` and anything above 90 are clamped to the range 1 to 90, not refused).
-Exit 2: no workfolder. Exit 3: `--days` is not a non-negative integer (so `-1`, `x` and an overflowing value are usage errors).
-`--json` keys: `root`, `days`, `sessions`, `sessions_with_read`, `files_scanned`, `user_turns`,
-`turns_with_read`, `turns_with_touch`, `palace_reads`, `palace_writes`, `delegated_reads`,
-`delegated_writes`, `shell_touches`, `read_rate_pct`, `touch_rate_pct`, `note`.
-
-### `loci rain`
-
-Garden watering weather. It starts nothing: the person starts the round in their own agent.
-Exit 2: no workfolder. Exit 3: `--fire` (removed in 2.0).
-`--json` keys: `window`, `garden`, `start_phrase`.
 
 ### `loci recall`
 
@@ -289,8 +267,8 @@ are not frozen until the mark is dropped.
 
 Scaffold a starter workfolder. Arguments: `<path>`, `--force`. Writes files, but never over an existing
 `CLAUDE.md` or `AGENTS.md`, even with `--force` (the text output names each one it kept); exit 3 when the target is
-not empty, or already looks like a workfolder, and `--force` is absent. On a terminal it then offers
-`init`. The starter includes `.staged/README.md`, the folder `loci hook` stages proposals in, and `garden/README.md`, plain prose
+not empty, or already looks like a workfolder, and `--force` is absent. It asks nothing.
+The starter includes `.staged/README.md`, the folder an agent leaves proposals in, and `garden/README.md`, plain prose
 with no frontmatter, so no reader counts it as a crystal. The starter `PALACE.md` carries a `gated:` list
 naming `soul/SOUL.md` and each room's entry file (`rooms/*/AGENTS.md`, `rooms/*/CLAUDE.md`); which files it names may
 change in any release, and a workfolder already made is never edited. The first room is `rooms/main-hall/`. Last it writes
@@ -299,16 +277,10 @@ change in any release, and a workfolder already made is never edited. The first 
 in it. Nothing reads the stamp yet; it is the base an updater compares against.
 `--json` keys: `palace`, `created`.
 
-### `loci init`
-
-Interactive setup wizard; writes `loci/config.toml` in your config folder (`~/Library/Application Support/`
-on macOS; `$XDG_CONFIG_HOME` or `~/.config/` on Linux). Ignores `--json`. Exit 3 when stdin is
-not a terminal. Not for scripts.
-
 ### `loci audit`
 
-**Experimental.** Egress receipt read from the local log. Arguments: `--wal <path>`, `--since
-<time>`. An empty receipt is not evidence that nothing left the device. `--since` takes a date
+**Experimental.** Egress receipt read from the local log (`~/.loci/wal/egress.jsonl`), which another
+program writes: nothing in `loci` does. Arguments: `--wal <path>`, `--since <time>`. An empty receipt is not evidence that nothing left the device. `--since` takes a date
 (`2026-01-01`, its midnight UTC) or an RFC 3339 time; an offset is moved to UTC, and `since` in the
 output is the UTC form. Anything else is exit 3.
 It names the writers whose frames fall in the window: a frame's writer is its event type without
@@ -326,32 +298,6 @@ Exit 3: the log is over its size cap, or `--since` is not a date or time.
 `writer`, `events`, `first`, `last`), `not_covered` (`null` when no frame is in the window). `note` is
 set when no frame is in the window.
 
-### `loci wal record`
-
-**Experimental.** Append one egress frame to the log `loci audit` reads. Called by an agent host's
-opt-in hook, never by a model. Arguments: `--class` (`local`, `local-network`, `external-cloud`,
-`channel`, `profile-write`), `--dest <host>`, `--event <type>`, and optionally `--consent <ref>` and
-`--wal <path>` (default `~/.loci/wal/egress.jsonl`). The payload comes on stdin: hashed in chunks
-for the local audit, then discarded; it never reaches the log, stdout or stderr. The timestamp comes
-from the clock (UTC, whole seconds). A new log and its directory are created owner-only. The log
-and both markers are opened without following links: a link at any of the three paths is refused,
-never written through. Keep `--wal` out of any folder a model can write. If another writer holds
-the log's lock for more than 5 seconds the record fails (`write-failed`) instead of waiting for the
-host to kill it.
-Each flag value is held to a small charset: `--event` lowercase letters, digits and `._-`; `--dest`
-letters, digits and `.-:[]`; `--consent` letters, digits and `._:/#@-`. A value outside it is
-refused, and the error names the rule, not the value. A path in a message has its control
-characters escaped.
-Any failure after the arguments parse appends `<ts> <reason>` to `egress.degraded` beside the log,
-the reason a fixed word (`invalid-event`, `invalid-dest`, `invalid-consent`, `stdin-read-failed`,
-`write-failed`). `LOCI_WAL_DISABLED` set to any non-empty value records nothing, appends the time to
-`egress.disabled` and exits 0; `audit` reports both markers (the latest disabled stamp).
-Exit 3: stdin is a terminal, or a flag value is refused. Exit 1: the frame could not be written.
-A usage error (an unknown `--class`, a missing flag) and a terminal on stdin are caught before
-anything is read, so they write no marker: a misconfigured hook loses every event with only the
-host's hook log to show it. Run the hook's command once by hand after installing it.
-`--json` keys: `wal`, `recorded`, `seq` (`null` when not recorded), `ts`.
-
 ### `loci wal verify`
 
 **Experimental.** Verify an exported proof bundle offline. Arguments: `<bundle>`, `--expect-key <hex>`.
@@ -363,86 +309,15 @@ stderr. Exit 1: unreadable or malformed bundle (nothing on stdout).
 
 ### `loci hook`
 
-**Experimental.** Session nudges, called by an agent host's opt-in hook, never by a model.
-Argument: the event, `start`, `compact`, `end`, `gate` or `read`. Optional: `--host` (`text`, the default, or
+**Experimental.** The write gate, called by an agent host's opt-in hook, never by a model.
+Argument: the event, `gate`. Optional: `--host` (`text`, the default, or
 `claude-code`) and `--log <path>` (default `~/.loci/sessions/lifecycle.jsonl`). The host's hook
-payload comes on stdin as JSON and is read for five fields only: `session_id`, `transcript_path`
-(only its byte size is kept), and the first present of `trigger`, `reason`, `source`. Anything else,
-or a payload that does not parse, is ignored. It never reads the transcript.
-It appends one line per call: `ts`, `epoch`, `event`, `session`, `workfolder`, `detail`,
-`transcript_bytes`. Each line is filed under the workfolder the call came from. "After" in the
-rules below means later in the log, which is append-only, not a later `epoch`: an end and a
-resume can share a second. `session` is held to letters, digits, `-` and `_` (64 at most) and `detail` to
-lowercase letters, `_` and `-` (32 at most); a value outside its rule is stored as `null`. A new log
+payload comes on stdin as JSON.
+It appends one line per ask, and one for a payload it cannot parse (below): `ts`, `epoch`, `event`, `session`, `workfolder`, `detail` and
+`transcript_bytes` (both always `null` here), and the two `gate` keys below. `session` is held to letters,
+digits, `-` and `_` (64 at most); a value outside that is stored as `null`. A new log
 and its directory are created owner-only, and a link at the log path is refused, never written
-through. Keep `--log` out of any folder a model can write. The log is read before each append, as untrusted text: each line's `ts` is rebuilt from its `epoch`, so a
-printed time comes only from a number, and a line dated more than an hour ahead is dropped; past
-16 MB only its newest 16 MB is read (the cut first line dropped), which holds every window below.
-What it prints, each a nudge and never an action:
-- `start`: another session (a different id) started on this workfolder in the last 12 hours with no
-  `end` after it in any workfolder (a session that moved into a nested workfolder ends
-  there); or other sessions ended here in the last 14 days, each having grown its transcript by
-  at least 150 KB (`LOCI_HOOK_MIN_KB`) over the run judged, and no handover accounts for them.
-  Growth is the end's size less the size at the run's start; a new session (`startup`, or no
-  source word) starts at 0, and a resume or compaction at the size its `start` line recorded.
-  Each session is judged once, by its latest `end` in any workfolder (an earlier end here, with
-  a later line of it elsewhere, is left to that one), and its starts are read in every
-  workfolder, so a session that worked in a room and ended at the root is measured from the room.
-  Its run began at its latest `start` before that end, a `start` after a compaction aside, when
-  the transcript grew by at least 150 KB since that start; otherwise at its first `start`, so a closed session reopened for a moment stays closed,
-  and a resume with no size on record is judged that way too. A handover (any file
-  `loci handover` would consider) accounts for one session only: taking the ends oldest first,
-  each takes the oldest handover not yet taken that was written during its run (a close writes
-  its handover before the session ends); then the sessions left, in the same order, take any not
-  yet taken that was written after their run began (a close run afterwards). Nine sessions
-  ending with two handovers written leaves seven named; which two closed, the log cannot tell
-  when the runs overlap. An end with no `start` on record (the hook was installed mid-session, or
-  the host sends no id) is not named. A host that sends no `transcript_path` has no size, so its
-  sessions count as small and are not named either. One session is named by its end time; more
-  are counted on one line, each end time said once, or past four times the
-  span from the first to the last, dated at both ends when it crosses days. A time on another
-  day than the start's carries its date. When a named session ended in a shutdown (at least 3
-  sessions ending in one chain, each end within 2 seconds of the one before, whatever their
-  reason word or size: a host ends every open session when it quits), the line adds how many
-  ended together and when; with several such chains, the largest. Each is said once, then again
-  after 7 days while
-  no handover accounts for it; the start line that printed it carries `unclosed_spoken`, the
-  named `<session>@<end epoch>` keys separated by spaces. The
-  open-elsewhere line is said at every start while it holds (12 hours at most). Or the latest
-  handover (the one `loci handover` would show) records no decisions: it has no heading of level 2 or deeper with
-  "decision" in it (any case), or nothing in that section but blank lines, rules and the
-  template's `[Decision]` placeholder. The section runs to the next heading of its level or higher;
-  `None.`, and anything in a fenced block inside it, counts as recorded. Only a regular file is
-  read, at most its first 1 MB; a heading in a fenced block elsewhere does not count, and setext
-  headings are not read as headings. No handover on file, or an unclosed session
-  that ended after that handover (said this start or not), keeps it silent: close that one first. That line is said once per handover, then
-  again after 7 days while it stands; the start line that printed it carries `decisions_spoken`
-  (a fingerprint of the handover's path from the root, `@` its mtime; never the path or any text,
-  so rewriting the handover makes it new). Or the
-  review rules of `loci check` (`valid_until.due`, `anchor.stale`, `supersession.same-name`,
-  `budget.entry`, `staged.waiting`, `marker.legacy`, room scope, as of today UTC) found something. That line gives counts per rule and
-  speaks on change: when the set of findings (rule and locations) differs from every set an
-  earlier start here printed, or the last start that printed this same set is 7 days old. A start
-  line then also carries `review` (a fingerprint of the set) and `review_spoken: true` when it
-  printed it. A rule that cannot run is skipped here; `loci check` reports it. Or a synthesis pass
-  is due: at least 5 (`LOCI_HOOK_SYNTHESIS_EVERY`) sessions, each with an id and a transcript of
-  at least 150 KB, have an `end` here after the newest synthesis file. A synthesis file is an `.md`
-  in a folder named `synthesis`, or a dated one (`2026-12-13-synthesis.md`) anywhere; hidden
-  folders, `node_modules`, `target` and `templates` are not searched, and a name that says
-  template is skipped. Only sessions the log saw count. That line is said once per synthesis file,
-  then again after 7 days while it stands; the start line that printed it carries
-  `synthesis_spoken` (the synthesis file's mtime, `0` with none).
-- `compact`: the session will survive only as a summary; `auto` is named when the host says so.
-  With `--host claude-code` this is plain text, not JSON: Claude Code reads a PreCompact hook's
-  stdout as instructions for the summary (and drops a `systemMessage`). The instructions ask the
-  summary to end with a section headed "For the workfolder": format-2 lines worth keeping, or
-  `None.`. Under 2,000 characters.
-- `start` after a compaction (the host's source word `compact`) also asks the agent to append that
-  section, as written, to `.staged/<YYYY-MM-DD>.md` in the workfolder under `## Staged <date> from
-  session <id>`, as proposals the person accepts into a room file or deletes. The hook itself
-  writes nothing there. `.staged/` is hidden, so `loci recall` does not read it, and it holds no
-  room file, so no reader counts its lines as crystals.
-- `end`: nothing.
+through. Keep `--log` out of any folder a model can write.
 - `gate`: called before a file tool writes (Claude Code: PreToolUse on `Write`, `Edit`,
   `MultiEdit`). It reads `session_id`, `cwd`, `tool_name` and `tool_input` (`file_path` and the
   proposed text: `content`, or `old_string`/`new_string`/`replace_all`, or `edits`) from a payload of
@@ -501,40 +376,14 @@ What it prints, each a nudge and never an action:
   the rest, is a request in `crystals-guide.md`, which nothing in core can check); and an oversize payload whose
   path lies past its first 16 MB, from a session whose folder is outside the workfolder, gets no
   answer.
-- `read`: the egress receipt's writer (Claude Code: PostToolUse on `Read`, and SessionStart). It
-  reads `session_id`, `cwd`, `hook_event_name`, `tool_name` and `tool_input.file_path` from the top
-  level of the payload (past 16 MB, the first of each key in the part read). On PostToolUse for
-  `Read` the target is that file; on SessionStart, each `CLAUDE.md` from the working folder up to the
-  filesystem root. A target counts only when it resolves, links followed, to a regular file inside a
-  workfolder. For each, it appends one frame to the log `loci audit` reads (`~/.loci/wal/egress.jsonl`)
-  through the writer `loci wal record` uses: event `hook.claude-code.read` or
-  `hook.claude-code.start`, the class and destination from the host's model route, and the hash and
-  size of the whole file's bytes, never its path or text. The class names the first stop only: a
-  local proxy that forwards to a cloud model is `local`. The route: `CLAUDE_CODE_USE_BEDROCK` is
-  `external-cloud` to `bedrock-runtime.amazonaws.com`, `CLAUDE_CODE_USE_VERTEX` to
-  `aiplatform.googleapis.com`; otherwise `ANTHROPIC_BASE_URL`'s host (userinfo dropped; an `@` past the host's end reads no host) is `local`
-  for a loopback address or `localhost`, `local-network` for a private, link-local or unique-local
-  address or a `.ts.net` name, and `external-cloud` for anything else, `unknown` when no host can be
-  read; unset, `api.anthropic.com`. One frame per file per session: a file read again unchanged in
-  the same session is not written again, a file read after it changed (size or modified time) is.
-  The files seen are kept as a hash of the path with size and modified time in `receipt-seen/<session>` beside the log, owner-only, never
-  written through a link; a host that sends no session id gets no dedupe. Anyone with the user's
-  authority can add to that list and so hide a later read: the receipt records what the hook saw,
-  it is not a guard against the user's own account. A failed write appends `<ts> <reason>` to
-  `egress.degraded` and exits 0 (1 only when even that marker cannot be written, or there is no home
-  folder; never 2); `LOCI_WAL_DISABLED` writes `egress.disabled` and no frame. A payload
-  with no event name it knows, a `Read` with no `file_path`, or bytes that are not JSON append
-  `payload-unrecognized` to `egress.degraded` (the host changed its shape); empty stdin and events it
-  skips by design (another tool, PreToolUse) do not. It
-  prints nothing and writes nothing to the session log.
-With `--host claude-code` a nudge is printed as `{"systemMessage": ...}` (on `compact`, plain text: see above), and on `start` also as
-`hookSpecificOutput.additionalContext`, so the agent sees it too. On `gate` the answer is
+With `--host claude-code` the answer is
 `hookSpecificOutput` with `permissionDecision: "ask"` and the reason; with `--host text` it is one
 line starting `ask: `. `--json` does not change the output.
-Outside a workfolder it reads stdin, records nothing, prints nothing and exits 0. Any failure exits 1,
-never 2 (a host may read 2 as "block") and never 3 once the arguments parse. A usage error (an
+Outside a workfolder it reads stdin, records nothing, prints nothing and exits 0. A log line
+that cannot be written is lost in silence: the ask still prints and the exit is 0. No failure exits 2
+(a host may read 2 as "block"), nor 3 once the arguments parse. A usage error (an
 unknown event) is still 3 and is caught before stdin is read.
-It never writes the workfolder and never closes, retires or composts anything.
+It never writes the workfolder.
 
 ### `loci overview`
 
@@ -543,13 +392,12 @@ Every command, grouped, with one example each. Alias: `loci commands`. Works wit
 
 ## Leaving at 3.0
 
-These work as written on this page through every 2.x release, and are not in `loci` 3.0: `loci tokens`,
+These were in `loci` through every 2.x release and are not in 3.0: `loci tokens`,
 `loci reads`, `loci rain`, `loci init`, `loci wal record`, and the `start`, `compact`, `end` and `read`
-events of `loci hook`. They move to `loci-host` (a working name), a separate download from loci.garden
-with sums signed by the loci release key, published with 3.0. The `gate` event, `loci audit` and
-`loci wal verify` stay. Each one's `--help` ends with this notice, and `loci hook start` also prints
-it on stderr when it runs in a workfolder. The other commands print nothing extra, so a script
-sees no change. The wording is free text.
+events of `loci hook`. They move to `loci-session`, a separate download from loci.garden
+with sums signed by the loci release key. The `gate` event, `loci audit` and
+`loci wal verify` stay. Calling one that left is a usage error: exit 3, nothing on stdout, and never 2,
+so an old hook entry cannot read as "block". The files they wrote, under `~/.loci/` and `loci/config.toml` in the config folder, stay where they are.
 
 ## What the tests hold
 
@@ -565,13 +413,14 @@ sees no change. The wording is free text.
 - This page's Exit codes table names every code from 0 to 4, and the code 4 row says what it means.
 - `wal verify` is run on a bundle that cannot verify, and must exit 3 with `result` `fail` on stdout.
   The passing path needs a signed bundle (the `loci-wal` tests cover minting and verifying), so the
-  fixture test does not run it; `init` is interactive and is not run either.
+  fixture test does not run it.
 - The longevity contract, in the same file. L3: no read verb changes a file in the workfolder or
-  the home, with or without `--json`; the verbs that write today are one named list, each marked as
-  staying (`new`, `hook gate`) or leaving core at 3.0, and every verb is on a list. L4: core source
-  names no socket type and no HTTP client crate (no network-denied run in CI). L5: only two named files name a vendor's private
-  path, each at a fixed line count, and both leave at 3.0. L9: no file but the README names the
+  the home, with or without `--json`; the verbs that write are one named list (`new`, `hook gate`), and
+  every verb is a reader or on it. L4: core source
+  names no socket type and no HTTP client crate (no network-denied run in CI). L5: no core file names a
+  vendor's private path. L9: no file but the README names the
   suite, and the README at most once.
+- What "Leaving at 3.0" lists is gone: each one is a usage error, and no `--help` names one.
 - L2 is counted by `scripts/census.py` in CI (no CHANGELOG, lockfiles or fixtures). Both counts are
   over their bars today and CI reports, not fails. The bars (kit 60 files / 7,500 lines, checker
   85 / 24,000) are enforced from 3.0, when CI adds `--enforce`.

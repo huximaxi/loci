@@ -1,7 +1,6 @@
 //! clock: UTC time without a dependency. Epoch seconds now, RFC 3339 in and out, and
-//! days from a civil date. Moved out of `tokens.rs` unchanged, so every command that
-//! tells time (check, recall, audit's `--since`, the lifecycle and WAL timestamps) keeps it
-//! when the transcript scanner leaves.
+//! days from a civil date, for every command that tells time (check, recall, audit's
+//! `--since`, the gate's log line).
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -100,7 +99,7 @@ mod tests {
     }
 
     /// Pins today's leniency and refusals, so a tidy-up that changes them fails here
-    /// before it quietly changes what `reads` and `audit --since` count.
+    /// before it quietly changes what `audit --since` counts.
     #[test]
     fn refusals_stay_refusals() {
         assert_eq!(parse_rfc3339("2026-07-02T13:51:03+0200"), None);
