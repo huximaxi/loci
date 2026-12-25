@@ -9,11 +9,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Removed (3.0, commands)
 - `loci tokens`, `loci reads`, `loci rain`, `loci init`, `loci wal record`, and the `start`, `compact`,
-  `end` and `read` events of `loci hook`. They move to `loci-host` (a working name), a separate download
-  from loci.garden. `loci hook gate`, `loci audit` and `loci wal verify` stay. Each one that left is now
-  a usage error (exit 3), so take its hook entry out of your agent host's settings, or point it at the
-  program that has it. A `receipt.json` entry left in place fails at every file read without stopping
-  it, and `loci audit` counts each one as a record that failed to write. The 2.x releases keep them all.
+  `end` and `read` events of `loci hook`. They move to `loci-session` (2.7.0 called it `loci-host`, a
+  working name), a separate download from loci.garden. `loci hook gate`, `loci audit` and
+  `loci wal verify` stay. Each one that left is now a usage error (exit 3), so take its hook entry
+  out of your agent host's settings, or point it at the program that has it. A `receipt.json` entry
+  left in place fails at every file read without stopping it, and `loci audit` counts each one as a
+  record that failed to write. The 2.x releases keep them all.
 - `loci new` no longer offers `loci init`. It ends after its three next steps and asks nothing.
 - `templates/hooks/claude-code/receipt.json`, the hook entry for `loci hook read`, leaves with it.
 - `loci new`, the starter `PALACE.md` and `loci overview` no longer say that the full kit has roles and

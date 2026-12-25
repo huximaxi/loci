@@ -394,7 +394,7 @@ Every command, grouped, with one example each. Alias: `loci commands`. Works wit
 
 These were in `loci` through every 2.x release and are not in 3.0: `loci tokens`,
 `loci reads`, `loci rain`, `loci init`, `loci wal record`, and the `start`, `compact`, `end` and `read`
-events of `loci hook`. They move to `loci-host` (a working name), a separate download from loci.garden
+events of `loci hook`. They move to `loci-session`, a separate download from loci.garden
 with sums signed by the loci release key. The `gate` event, `loci audit` and
 `loci wal verify` stay. Calling one that left is a usage error: exit 3, nothing on stdout, and never 2,
 so an old hook entry cannot read as "block". The files they wrote, under `~/.loci/` and `loci/config.toml` in the config folder, stay where they are.
