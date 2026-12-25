@@ -21,6 +21,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   more skills. Those leave it at 3.0; it keeps guides and file templates.
 
 ### Added
+- A `names:` list in `PALACE.md`, for a workfolder with its own folder names: `handovers: notes/`
+  makes the files in `notes/` count as handovers, beside the usual ones, for `loci handover` and
+  `loci check`. `loci check --json` passes the list on in a new `names` key. A name that is not used
+  is said, by the new rule `names.folder` and by `loci handover`. Without a list nothing changes.
 - `loci recall --current` leaves superseded crystals out of the answer and says how many it hid
   (`hidden_superseded` in `--json`). Without the flag nothing changes: they still rank after the
   live ones, with their pointer shown. Retired crystals stay either way.

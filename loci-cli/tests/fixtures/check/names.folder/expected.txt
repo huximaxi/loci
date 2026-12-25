@@ -1,0 +1,21 @@
+# In PALACE.md: an absolute path, `..`, `//`, a hidden folder, `templates`, a `\`, a folder that is
+# not there, a file, no value, an open quote, a key loci does not know, a list item, a second
+# `handovers` after a good one (line 15, no finding), a folder in another workfolder.
+PALACE.md:3
+PALACE.md:4
+PALACE.md:5
+PALACE.md:6
+PALACE.md:7
+PALACE.md:8
+PALACE.md:9
+PALACE.md:10
+PALACE.md:11
+PALACE.md:12
+PALACE.md:13
+PALACE.md:14
+PALACE.md:16
+PALACE.md:17
+# A folder on the `names:` line; `handovers` already named by PALACE.md; nothing indented under it.
+WORKFOLDER.md:2
+CLAUDE.md:3
+AGENTS.md:2

@@ -101,6 +101,14 @@ fn an_entry_file_edit_is_asked_and_logged_without_content() {
 }
 
 #[test]
+fn a_change_to_the_names_list_is_asked() {
+    let (home, wf) = setup_gated("names", "names:\n  handovers: notes\n");
+    let o = gate(&home, &wf, "claude-code", &edit(&wf.join("CLAUDE.md"), "handovers: notes", "handovers: people"));
+    assert!(asked(&o) && String::from_utf8_lossy(&o.stdout).contains("entry file"));
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
 fn a_plain_note_is_not_asked_and_not_logged() {
     let (home, wf) = setup("plain");
     let o = gate(&home, &wf, "claude-code", &edit(&wf.join("rooms/work/notes.md"), "plain", "◆ Owner: Bo"));
